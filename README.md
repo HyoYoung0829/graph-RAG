@@ -14,4 +14,4 @@
 
 시연 목표는 동일 질문의 기준선 답변과 GraphRAG 답변을 나란히 보여주고, 각 답변에서 조사보고서의 해당 페이지를 열 수 있게 하는 것이다. 개발 환경은 로컬 Docker, 화면은 Next.js, 검색과 평가는 Python으로 계획했다.
 
-[기획 배경·실험 로드맵·현재 작업](docs/ROADMAP.md) · [작업 방식](CONTRIBUTING.md)
+[프로젝트 기획](docs/PROJECT_BRIEF.md) · [작업 체크리스트](docs/ROADMAP.md) · [작업 방식](CONTRIBUTING.md)
