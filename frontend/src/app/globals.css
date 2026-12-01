@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+/*
+ * 색은 역할로만 쓴다.
+ * - ink/line/paper/surface: 본문, 구분선, 바탕 (차가운 뉴트럴)
+ * - primary: 주요 버튼 · action: 링크·선택 상태·포커스 (인디고)
+ * - baseline/graph: 두 검색 방식의 정체성 (데이터 시각화 검증을 통과한 쌍). 글자색으로 쓰지 않는다.
+ * - supported/unresolved/new/updated/danger: 상태. 항상 아이콘·문구와 함께 쓴다.
+ */
+@theme {
+  --font-sans: var(--font-pretendard), "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+
+  --color-paper: #f6f6f7;
+  --color-surface: #ffffff;
+  --color-sunken: #f1f1f3;
+  --color-ink: #0b0b0f;
+  --color-ink-muted: #52525b;
+  --color-ink-subtle: #6b6b76;
+  --color-line: #e6e6ea;
+  --color-line-strong: #d4d4da;
+  --color-primary: #111114;
+  --color-primary-hover: #2a2a31;
+  --color-action: #4f46e5;
+  --color-action-hover: #4338ca;
+  --color-action-soft: #eef0ff;
+  --color-focus: #4f46e5;
+
+  --color-baseline: #0891b2;
+  --color-baseline-soft: #ecfbfe;
+  --color-graph: #7c3aed;
+  --color-graph-soft: #f5f1ff;
+
+  --color-supported: #047857;
+  --color-supported-soft: #ecfdf5;
+  --color-unresolved: #a35200;
+  --color-unresolved-soft: #fff8eb;
+  --color-unresolved-line: #f7d9a6;
+  --color-new: #1d4ed8;
+  --color-new-soft: #eff5ff;
+  --color-updated: #a21caf;
+  --color-updated-soft: #fdf4ff;
+  --color-danger: #be123c;
+  --color-danger-soft: #fff1f3;
+  --color-sample: #8a4b00;
+  --color-sample-soft: #fff7e6;
+  --color-sample-line: #f5d9a8;
+
+  --shadow-card: 0 1px 2px rgb(16 16 24 / 0.04), 0 1px 1px rgb(16 16 24 / 0.02);
+  --shadow-lift: 0 1px 2px rgb(16 16 24 / 0.04), 0 8px 24px -8px rgb(16 16 24 / 0.12);
+  --shadow-float: 0 24px 64px -16px rgb(16 16 24 / 0.28), 0 2px 6px rgb(16 16 24 / 0.06);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    letter-spacing: -0.006em;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: #dcdcff;
+  }
+
+  button,
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 은은한 격자와 빛 번짐. 질문 화면 상단에만 쓴다. */
+  .hero-backdrop {
+    background-image:
+      radial-gradient(60rem 22rem at 12% -10%, rgb(8 145 178 / 0.10), transparent 60%),
+      radial-gradient(50rem 22rem at 88% -20%, rgb(124 58 237 / 0.12), transparent 60%),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.9), rgb(246 246 247 / 0));
+  }
+
+  .grid-lines {
+    background-image:
+      linear-gradient(to right, rgb(16 16 24 / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(16 16 24 / 0.045) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+  }
+
+  .skeleton {
+    background: linear-gradient(90deg, var(--color-sunken) 0%, #f9f9fa 50%, var(--color-sunken) 100%);
+    background-size: 200% 100%;
+    border-radius: 0.5rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .skeleton {
+      animation: shimmer 1.4s linear infinite;
+    }
+
+    .highlight-flash {
+      animation: highlight-flash 1.6s ease-out 1;
+    }
+  }
+}
+
+@keyframes overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sheet-in-right {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes sheet-in-bottom {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@keyframes highlight-flash {
+  0% { background-color: #fde68a; }
+  100% { background-color: var(--color-sample-soft); }
+}
