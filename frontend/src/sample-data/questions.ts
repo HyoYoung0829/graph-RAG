@@ -18,9 +18,9 @@ export const SAMPLE_QUESTIONS: ExampleQuestion[] = [
   },
   {
     id: "q-recur",
-    text: "2022년 이후 수집된 보고서에서 반복된 사고 유형은?",
+    text: "가람교통공사 노선에서 2022년 이후 반복된 사고 유형은?",
     type: "recurrence",
-    keywords: ["반복", "유형"],
+    keywords: ["가람교통공사", "반복"],
     purpose: "보고서 수가 아니라 사건 수로 세는지, 한 사건의 중간·최종 보고서를 중복 집계하지 않는지",
   },
   {

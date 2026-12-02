@@ -14,7 +14,15 @@
     "test": "node --test \"src/**/*.test.ts\""
   },
   "dependencies": {
+    "@react-sigma/core": "^5.0.6",
+    "@tanstack/react-table": "^8.21.3",
+    "@xyflow/react": "^12.12.1",
     "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "graphology": "^0.26.0",
+    "graphology-layout": "^0.6.1",
+    "graphology-layout-forceatlas2": "^0.10.1",
+    "graphology-types": "^0.24.8",
     "lucide-react": "^1.85.0",
     "motion": "^14.14.0",
     "next": "^16.4.6",
@@ -22,6 +30,9 @@
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-is": "^19.3.1",
+    "recharts": "^3.11.3",
+    "sigma": "^3.0.3",
     "tailwind-merge": "^3.7.2"
   },
   "devDependencies": {

@@ -1,7 +1,7 @@
 import type { RagDataSource } from "./data-source";
 import { sampleDataSource } from "./sample-data-source";
 
-export type { DemoScenario, DocumentDetail, CorpusOverview, RagDataSource, RequestOptions } from "./data-source";
+export type { DemoScenario, RagDataSource, RequestOptions } from "./data-source";
 export { DataSourceError } from "./data-source";
 
 /**

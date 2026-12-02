@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { caseChange, median, summarize, summarizeByType } from "./evaluation-summary.ts";
+import { buildAdjacency, neighborhood, selectSubgraph } from "./graph-view.ts";
 import { QUESTION_TYPE_ORDER } from "./labels.ts";
 import { matchExampleQuestion, normalizeQuestion } from "./question-match.ts";
 import { diffAnswers, hasChanges } from "./snapshot-diff.ts";
@@ -124,5 +125,39 @@ describe("matchExampleQuestion", () => {
   it("대응하지 않으면 null을 돌려준다", () => {
     assert.equal(matchExampleQuestion("부산역 화재 원인", questions), null);
     assert.equal(matchExampleQuestion("   ", questions), null);
+  });
+});
+
+describe("selectSubgraph", () => {
+  const graph = {
+    nodes: [
+      { id: "i1", type: "incident" as const, label: "", detail: "" },
+      { id: "r1", type: "recommendation" as const, label: "", detail: "" },
+      { id: "a1", type: "agency" as const, label: "", detail: "" },
+      { id: "f1", type: "finding" as const, label: "", detail: "" },
+      { id: "i2", type: "incident" as const, label: "", detail: "" },
+    ],
+    edges: [
+      { id: "e1", source: "i1", target: "r1", relation: "has_recommendation" as const, paragraphId: null },
+      { id: "e2", source: "r1", target: "a1", relation: "addressed_to" as const, paragraphId: null },
+      { id: "e3", source: "i1", target: "f1", relation: "has_finding" as const, paragraphId: null },
+      { id: "e4", source: "i2", target: "a1", relation: "operated_by" as const, paragraphId: null },
+    ],
+  };
+  const adjacency = buildAdjacency(graph);
+
+  it("유형 필터를 적용하고 양 끝이 남은 관계만 둔다", () => {
+    const sub = selectSubgraph(graph, adjacency, { types: ["incident", "recommendation"], focusId: null, depth: 0 });
+    assert.deepEqual(sub.nodes.map((node) => node.id).sort(), ["i1", "i2", "r1"]);
+    assert.deepEqual(sub.edges.map((edge) => edge.id), ["e1"]);
+  });
+
+  it("초점 노드 주변만 남기되 초점 노드는 유형과 관계없이 둔다", () => {
+    const sub = selectSubgraph(graph, adjacency, { types: ["incident"], focusId: "a1", depth: 2 });
+    assert.deepEqual(sub.nodes.map((node) => node.id).sort(), ["a1", "i1", "i2"]);
+  });
+
+  it("주변 범위를 단계 수로 제한한다", () => {
+    assert.deepEqual([...neighborhood(adjacency, "i1", 1)].sort(), ["f1", "i1", "r1"]);
   });
 });

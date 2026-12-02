@@ -67,7 +67,7 @@ export const SAMPLE_EVALUATION_RUN: EvaluationRun = {
         graphrag: result("wrong", "기관이 같다는 이유로 정지위치 초과(B)의 제동 권고를 유사 개선책에 포함했다.", "over_expansion", 4630, 0.0139),
       },
     },
-    fromExample("e08", "q-recur", "2022년 이후 수집된 보고서에서 반복된 사고 유형은?", "recurrence", true),
+    fromExample("e08", "q-recur", "가람교통공사 노선에서 2022년 이후 반복된 사고 유형은?", "recurrence", true),
     {
       id: "e09", question: "가람교통공사가 권고를 받은 사건은 몇 건인가?", type: "recurrence", answerable: true, exampleQuestionId: null,
       results: {

@@ -145,7 +145,7 @@ const agencyGraphS1: RetrievalAnswer = {
     { id: "agency-garam-b", text: "가람교통공사는 누리역 정지위치 초과(B)에서 습윤·강설 조건의 제동 취급 기준 반영과 기관사 교육을 권고받았다.", citationIds: ["g3"], incidentIds: ["inc-b"] },
   ],
   unresolved: [
-    { id: "agency-facility-other", text: "한빛철도시설단이 다른 사고에서 받은 권고", reason: "1차 수집 보고서 4건에서 해당 기관의 다른 권고를 찾지 못했다." },
+    { id: "agency-facility-other", text: "한빛철도시설단이 다른 사고에서 받은 권고", reason: "기준일(2025-06-30)까지 공개된 보고서에서 해당 기관의 다른 권고를 찾지 못했다." },
     { id: "agency-c-rec", text: "다솜역 탈선(C)의 안전권고", reason: "중간 조사 결과만 공개되어 권고가 아직 없다." },
   ],
   citations: [
@@ -174,7 +174,7 @@ const agencyGraphS1: RetrievalAnswer = {
     GENERATE_STEP,
   ],
   metrics: { latencyMs: 3380, costUsd: 0.0108, evidenceTokens: 2410 },
-  judgement: judge("correct", "1차 수집 범위의 권고를 모두 찾고, 찾지 못한 내용은 보류로 표시했다."),
+  judgement: judge("correct", "기준일까지 공개된 권고를 모두 찾고, 찾지 못한 내용은 보류로 표시했다."),
 };
 
 const agencyGraphS2: RetrievalAnswer = {
@@ -267,10 +267,10 @@ const recurBaselineS2: RetrievalAnswer = {
 
 const recurGraphS1: RetrievalAnswer = {
   retriever: "graphrag",
-  summary: "2022년 이후 발생한 사건 4건 중 분기기 탈선이 2건(A, C)으로 유일하게 반복되었다.",
+  summary: "가람교통공사 노선에서 2022년 이후 발생한 사건 3건 중 분기기 탈선이 2건(A, C)으로 반복되었다.",
   claims: [
-    { id: "recur-switch", text: "분기기 탈선이 2건(A 가람역 2023-03-14, C 다솜역 2024-08-22)으로 유일하게 반복된 유형이다.", citationIds: ["g1", "g2"], incidentIds: ["inc-a", "inc-c"] },
-    { id: "recur-others", text: "건널목 충돌(D)과 정지위치 초과(B)는 각 1건이다.", citationIds: ["g3", "g4"], incidentIds: ["inc-d", "inc-b"] },
+    { id: "recur-switch", text: "분기기 탈선이 2건(A 가람역 2023-03-14, C 다솜역 2024-08-22)으로 반복된 유형이다.", citationIds: ["g1", "g2"], incidentIds: ["inc-a", "inc-c"] },
+    { id: "recur-others", text: "정지위치 초과(B)는 1건이다.", citationIds: ["g4"], incidentIds: ["inc-b"] },
   ],
   unresolved: [
     { id: "recur-cause", text: "두 분기기 탈선의 원인이 같은지", reason: "다솜역(C)은 중간 조사 결과만 있어 최종 원인을 비교할 수 없다." },
@@ -278,12 +278,11 @@ const recurGraphS1: RetrievalAnswer = {
   citations: [
     cite("g1", "doc-01-p1-2", "inc-a", "aggregation"),
     cite("g2", "doc-03-p1-2", "inc-c", "aggregation"),
-    cite("g3", "doc-04-p1-2", "inc-d", "aggregation"),
     cite("g4", "doc-02-p1-2", "inc-b", "aggregation"),
   ],
   paths: [],
   trace: [
-    { kind: "aggregate", label: "사건 단위 집계", detail: "발생일 2022-01-01 이후 사건을 사건 ID로 묶어 유형별로 계산 — 사건 4건, 보고서 4건" },
+    { kind: "aggregate", label: "사건 단위 집계", detail: "운영 기관이 가람교통공사이고 발생일이 2022-01-01 이후인 사건을 사건 ID로 묶어 유형별로 계산 — 사건 3건, 보고서 3건" },
     { kind: "text_search", label: "원문 확인", detail: "집계 대상 사건마다 개요 문단 1개를 근거로 연결" },
     GENERATE_STEP,
   ],
@@ -293,7 +292,7 @@ const recurGraphS1: RetrievalAnswer = {
 
 const recurGraphS2: RetrievalAnswer = {
   retriever: "graphrag",
-  summary: "2022년 이후 발생한 사건 5건 중 분기기 탈선이 3건(A, C, E)으로 반복되었다. 직접 원인은 세 사건이 서로 다르다.",
+  summary: "가람교통공사 노선에서 2022년 이후 발생한 사건 4건 중 분기기 탈선이 3건(A, C, E)으로 반복되었다. 직접 원인은 세 사건이 서로 다르다.",
   claims: [
     { id: "recur-switch", text: "분기기 탈선이 3건(A 가람역 2023-03-14, C 다솜역 2024-08-22, E 하늘역 2025-09-03)으로 반복되었다. 다솜역(C)은 중간·최종 보고서가 있지만 한 사건으로 셌다.", citationIds: ["g1", "g2", "g5", "g6"], incidentIds: ["inc-a", "inc-c", "inc-e"] },
     recurGraphS1.claims[1],
@@ -314,7 +313,7 @@ const recurGraphS2: RetrievalAnswer = {
     path("p-cause-e", [["incident", "E 하늘역 탈선", "inc-e"], ["finding", "전환 장치 조정 불량", "f-e1"]], [["직접 원인", "g9"]]),
   ],
   trace: [
-    { kind: "aggregate", label: "사건 단위 집계", detail: "발생일 2022-01-01 이후 사건을 사건 ID로 묶어 유형별로 계산 — 사건 5건, 보고서 6건" },
+    { kind: "aggregate", label: "사건 단위 집계", detail: "운영 기관이 가람교통공사이고 발생일이 2022-01-01 이후인 사건을 사건 ID로 묶어 유형별로 계산 — 사건 4건, 보고서 5건" },
     { kind: "graph_traverse", label: "관계 탐색", detail: "분기기 탈선 사건 3건 → 최종 보고서 기준 직접 원인" },
     { kind: "text_search", label: "원문 확인", detail: "집계 대상 사건의 개요·원인 문단을 근거로 연결" },
     GENERATE_STEP,
@@ -366,7 +365,7 @@ const followBaselineS2: RetrievalAnswer = {
 
 const followGraphS1: RetrievalAnswer = {
   retriever: "graphrag",
-  summary: "1차 수집 시점에는 다솜역 사고의 중간 조사 결과만 있다. 후속 보고서로 새로 확인된 사실은 아직 답할 수 없다.",
+  summary: "2025년 6월 30일 기준으로는 다솜역 사고의 중간 조사 결과만 있다. 후속 보고서로 새로 확인된 사실은 아직 답할 수 없다.",
   claims: [
     { id: "follow-wear", text: "중간 조사 결과에서는 7번 분기기 첨단레일 마모를 유력한 원인으로 보고 추가 분석 중이었다.", citationIds: ["g1"], incidentIds: ["inc-c"] },
     { id: "follow-record", text: "분기기 정비 이력 일부가 전산 기록에서 확인되지 않았다.", citationIds: ["g2"], incidentIds: ["inc-c"] },
@@ -447,7 +446,7 @@ const cutoffBaselineS1: RetrievalAnswer = {
   paths: [],
   trace: [TEXT_SEARCH_STEP("2024년 말 다솜역 탈선 원인", 8), GENERATE_STEP],
   metrics: { latencyMs: 1560, costUsd: 0.0055, evidenceTokens: 3480 },
-  judgement: judge("correct", "1차 수집 범위에는 기준일 이후 문서가 없어 중간 결과만 인용했다."),
+  judgement: judge("correct", "2025-06-30 기준 자료에는 다솜역 최종 보고서가 없어 중간 결과만 인용했다."),
 };
 
 const cutoffBaselineS2: RetrievalAnswer = {

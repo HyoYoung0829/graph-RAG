@@ -1,4 +1,4 @@
-import type { FailureStage, GraphNodeType, QuestionType, RetrieverKind, TraceStep, Verdict } from "./types.ts";
+import type { AgencyKind, FailureStage, FindingKind, GraphNodeType, ImplementationRecord, KnowledgeRelation, ProcessingStatus, QuestionType, RetrieverKind, TraceStep, Verdict } from "./types.ts";
 
 export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
   single_incident: "단일 사건",
@@ -53,6 +53,64 @@ export const NODE_TYPE_LABEL: Record<GraphNodeType, string> = {
   agency: "기관",
   report: "보고서",
 };
+
+/**
+ * 그래프 노드 색. 사건·안전권고·기관은 색각 이상까지 구분되는 3색(검증 통과)을 쓰고,
+ * 보고서·조사 결과는 회색 계열로 둔다. 색만으로 구분하지 않도록 항상 범례와 유형 이름을 함께 쓴다.
+ */
+export const NODE_COLOR: Record<GraphNodeType, string> = {
+  incident: "#2a78d6",
+  recommendation: "#eb6834",
+  agency: "#1baf7a",
+  report: "#8e8e99",
+  finding: "#b3b3bd",
+};
+
+export const NODE_TYPE_DESCRIPTION: Record<GraphNodeType, string> = {
+  incident: "조사 대상이 된 철도사고",
+  report: "사건을 다룬 조사보고서(중간·최종)",
+  finding: "보고서가 밝힌 원인·기여 요인·관찰",
+  recommendation: "보고서가 기관에 요구한 개선 사항",
+  agency: "운영 기관과 권고를 받은 기관",
+};
+
+export const RELATION_LABEL: Record<KnowledgeRelation, string> = {
+  covers: "보고서가 다룬 사건",
+  has_finding: "사건의 조사 결과",
+  has_recommendation: "사건에 대한 안전권고",
+  addressed_to: "권고 대상 기관",
+  operated_by: "사건 노선의 운영 기관",
+  follow_up_of: "후속 보고서",
+};
+
+export const AGENCY_KIND_LABEL: Record<AgencyKind, string> = {
+  operator: "운영 기관",
+  facility: "시설 관리",
+  rolling_stock: "차량 정비",
+  regulator: "안전 감독",
+};
+
+export const FINDING_KIND_LABEL: Record<FindingKind, string> = {
+  direct_cause: "직접 원인",
+  contributing: "기여 요인",
+  observation: "중간 관찰",
+};
+
+export const IMPLEMENTATION_LABEL: Record<ImplementationRecord, string> = {
+  no_record: "이행 기록 없음",
+  plan_submitted: "이행 계획 제출",
+};
+
+export const PROCESSING_LABEL: Record<ProcessingStatus, string> = {
+  indexed: "검색·그래프 반영",
+  graph_pending: "그래프 반영 대기",
+  failed: "처리 실패",
+};
+
+/** 문단 id(예: doc-01-p4-1)에서 보고서 id를 꺼낸다. */
+export function reportIdOfParagraph(paragraphId: string) {
+  return paragraphId.slice(0, paragraphId.lastIndexOf("-p"));
+}
 
 export const TRACE_KIND_LABEL: Record<TraceStep["kind"], string> = {
   text_search: "원문 검색",

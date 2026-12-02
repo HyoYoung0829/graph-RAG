@@ -4,49 +4,61 @@
  * 노선·역·기관·사건·보고서 번호는 모두 지어낸 것이며 실제 철도사고나 조사 결과와 관계가 없다.
  * 실제 표본 조사(docs/research/)가 끝나면 이 파일이 아니라 API 응답으로 대체한다.
  */
-import type { Agency, CorpusSnapshot, DocumentPage, Incident, SourceDocument } from "../domain/types.ts";
+import type { Agency, CorpusSnapshot, DocumentPage, Finding, Incident, Recommendation, SourceDocument } from "../domain/types.ts";
+import { generateCorpus } from "./generated.ts";
 
-const DISCLAIMER = "이 문서는 화면 시연을 위해 작성한 가상의 예시이며 실제 사고·기관·조사 결과와 관계가 없다.";
+export const DISCLAIMER = "이 문서는 화면 시연을 위해 작성한 가상의 예시이며 실제 사고·기관·조사 결과와 관계가 없다.";
 
-export const SAMPLE_AGENCIES: Agency[] = [
-  { id: "ag-garam", name: "가람교통공사" },
-  { id: "ag-hanbit-facility", name: "한빛철도시설단" },
-  { id: "ag-hanbit-rolling", name: "한빛차량정비" },
-  { id: "ag-byeolbit", name: "별빛철도" },
+// ── 예시 질문의 답변이 직접 다루는 핵심 자료 ──────────────────────────────
+
+const CORE_AGENCIES: Agency[] = [
+  { id: "ag-garam", name: "가람교통공사", kind: "operator" },
+  { id: "ag-hanbit-facility", name: "한빛철도시설단", kind: "facility" },
+  { id: "ag-hanbit-rolling", name: "한빛차량정비", kind: "rolling_stock" },
+  { id: "ag-byeolbit", name: "별빛철도", kind: "operator" },
 ];
 
-export const SAMPLE_INCIDENTS: Incident[] = [
-  { id: "inc-a", marker: "A", title: "가람선 가람역 구내 탈선", occurredAt: "2023-03-14", line: "가람선", station: "가람역", category: "분기기 탈선" },
-  { id: "inc-b", marker: "B", title: "누리선 누리역 정지위치 초과", occurredAt: "2024-01-09", line: "누리선", station: "누리역", category: "정지위치 초과" },
-  { id: "inc-c", marker: "C", title: "가람선 다솜역 분기기 탈선", occurredAt: "2024-08-22", line: "가람선", station: "다솜역", category: "분기기 탈선" },
-  { id: "inc-d", marker: "D", title: "별빛선 가람역 건널목 충돌", occurredAt: "2022-11-05", line: "별빛선", station: "가람역", category: "건널목 충돌" },
-  { id: "inc-e", marker: "E", title: "누리선 하늘역 분기기 탈선", occurredAt: "2025-09-03", line: "누리선", station: "하늘역", category: "분기기 탈선" },
+const CORE_INCIDENTS: Incident[] = [
+  { id: "inc-a", code: "INC-2023-014", marker: "A", title: "가람선 가람역 구내 탈선", occurredAt: "2023-03-14", line: "가람선", station: "가람역", category: "분기기 탈선", operatorId: "ag-garam", summary: "회송 중이던 전동열차가 21번 분기기를 통과하던 중 1량이 탈선했다. 인명 피해는 없었다." },
+  { id: "inc-b", code: "INC-2024-002", marker: "B", title: "누리선 누리역 정지위치 초과", occurredAt: "2024-01-09", line: "누리선", station: "누리역", category: "정지위치 초과", operatorId: "ag-garam", summary: "강설로 젖은 레일에서 열차가 정지위치를 약 18m 지나 정차했다." },
+  { id: "inc-c", code: "INC-2024-031", marker: "C", title: "가람선 다솜역 분기기 탈선", occurredAt: "2024-08-22", line: "가람선", station: "다솜역", category: "분기기 탈선", operatorId: "ag-garam", summary: "7번 분기기에서 열차 1량이 탈선했다. 중간 조사 결과와 최종 보고서가 따로 공개되었다." },
+  { id: "inc-d", code: "INC-2022-027", marker: "D", title: "별빛선 가람역 건널목 충돌", occurredAt: "2022-11-05", line: "별빛선", station: "가람역", category: "건널목 충돌", operatorId: "ag-byeolbit", summary: "가람역 인근 건널목에서 열차가 차단기 안쪽에 멈춰 있던 화물차와 충돌했다." },
+  { id: "inc-e", code: "INC-2025-019", marker: "E", title: "누리선 하늘역 분기기 탈선", occurredAt: "2025-09-03", line: "누리선", station: "하늘역", category: "분기기 탈선", operatorId: "ag-garam", summary: "3번 분기기에서 전환 장치 밀착 불량으로 열차 1량이 탈선했다." },
 ];
 
-export const SAMPLE_DOCUMENTS: SourceDocument[] = [
-  { id: "doc-01", title: "가람역 구내 열차 탈선 조사보고서", reportNumber: "예시-2024-01", kind: "final_report", publishedAt: "2024-02-20", incidentIds: ["inc-a"], pageCount: 4, originUrl: null },
-  { id: "doc-02", title: "누리역 정지위치 초과 조사보고서", reportNumber: "예시-2024-07", kind: "final_report", publishedAt: "2024-11-15", incidentIds: ["inc-b"], pageCount: 3, originUrl: null },
-  { id: "doc-03", title: "다솜역 분기기 탈선 중간 조사 결과", reportNumber: "예시-2024-11", kind: "interim_report", publishedAt: "2024-11-28", incidentIds: ["inc-c"], pageCount: 3, originUrl: null },
-  { id: "doc-04", title: "가람역 건널목 충돌 조사보고서", reportNumber: "예시-2023-05", kind: "final_report", publishedAt: "2023-09-12", incidentIds: ["inc-d"], pageCount: 3, originUrl: null },
-  { id: "doc-05", title: "다솜역 분기기 탈선 조사보고서(최종)", reportNumber: "예시-2025-09", kind: "final_report", publishedAt: "2025-12-10", incidentIds: ["inc-c"], pageCount: 4, originUrl: null },
-  { id: "doc-06", title: "하늘역 분기기 탈선 조사보고서", reportNumber: "예시-2026-02", kind: "final_report", publishedAt: "2026-02-27", incidentIds: ["inc-e"], pageCount: 3, originUrl: null },
+const indexed = (chunkCount: number, entityCount: number, ingestedAt: string): SourceDocument["processing"] => ({ status: "indexed", chunkCount, entityCount, ingestedAt });
+
+const CORE_DOCUMENTS: SourceDocument[] = [
+  { id: "doc-01", title: "가람역 구내 열차 탈선 조사보고서", reportNumber: "예시-2024-01", kind: "final_report", publishedAt: "2024-02-20", incidentIds: ["inc-a"], pageCount: 4, originUrl: null, processing: indexed(8, 4, "2024-02-21") },
+  { id: "doc-02", title: "누리역 정지위치 초과 조사보고서", reportNumber: "예시-2024-07", kind: "final_report", publishedAt: "2024-11-15", incidentIds: ["inc-b"], pageCount: 3, originUrl: null, processing: indexed(6, 4, "2024-11-16") },
+  { id: "doc-03", title: "다솜역 분기기 탈선 중간 조사 결과", reportNumber: "예시-2024-11", kind: "interim_report", publishedAt: "2024-11-28", incidentIds: ["inc-c"], pageCount: 3, originUrl: null, processing: indexed(5, 2, "2024-11-29") },
+  { id: "doc-04", title: "가람역 건널목 충돌 조사보고서", reportNumber: "예시-2023-05", kind: "final_report", publishedAt: "2023-09-12", incidentIds: ["inc-d"], pageCount: 3, originUrl: null, processing: indexed(5, 2, "2023-09-13") },
+  { id: "doc-05", title: "다솜역 분기기 탈선 조사보고서(최종)", reportNumber: "예시-2025-09", kind: "final_report", publishedAt: "2025-12-10", incidentIds: ["inc-c"], pageCount: 4, originUrl: null, processing: indexed(8, 4, "2025-12-11") },
+  { id: "doc-06", title: "하늘역 분기기 탈선 조사보고서", reportNumber: "예시-2026-02", kind: "final_report", publishedAt: "2026-02-27", incidentIds: ["inc-e"], pageCount: 3, originUrl: null, processing: indexed(6, 2, "2026-02-28") },
 ];
 
-export const SAMPLE_SNAPSHOTS: CorpusSnapshot[] = [
-  {
-    id: "s1",
-    label: "1차 수집",
-    description: "2025년 6월 말까지 공개된 보고서 4건",
-    asOf: "2025-06-30",
-    documentIds: ["doc-04", "doc-01", "doc-02", "doc-03"],
-  },
-  {
-    id: "s2",
-    label: "후속 보고서 추가",
-    description: "다솜역 최종 보고서와 하늘역 보고서를 더한 6건",
-    asOf: "2026-03-31",
-    documentIds: ["doc-04", "doc-01", "doc-02", "doc-03", "doc-05", "doc-06"],
-  },
+const CORE_FINDINGS: Finding[] = [
+  { id: "f-a1", incidentId: "inc-a", reportId: "doc-01", kind: "direct_cause", text: "21번 분기기 첨단레일 마모로 차륜이 다른 방향으로 진입", paragraphId: "doc-01-p3-1", superseded: false },
+  { id: "f-a2", incidentId: "inc-a", reportId: "doc-01", kind: "contributing", text: "분기기 정밀 점검 주기(3개월) 미준수", paragraphId: "doc-01-p2-2", superseded: false },
+  { id: "f-b1", incidentId: "inc-b", reportId: "doc-02", kind: "direct_cause", text: "습윤 레일에서 평소와 같은 제동 개시", paragraphId: "doc-02-p2-1", superseded: false },
+  { id: "f-b2", incidentId: "inc-b", reportId: "doc-02", kind: "contributing", text: "습윤 레일 제동 취급 기준 부재", paragraphId: "doc-02-p2-2", superseded: false },
+  { id: "f-c1", incidentId: "inc-c", reportId: "doc-03", kind: "observation", text: "7번 분기기 첨단레일 마모를 유력한 원인으로 추정", paragraphId: "doc-03-p2-1", superseded: true },
+  { id: "f-c3", incidentId: "inc-c", reportId: "doc-03", kind: "observation", text: "분기기 정비 이력 일부 누락", paragraphId: "doc-03-p2-2", superseded: true },
+  { id: "f-c2", incidentId: "inc-c", reportId: "doc-05", kind: "direct_cause", text: "체결장치 볼트 이완에 따른 궤간 확대", paragraphId: "doc-05-p3-1", superseded: false },
+  { id: "f-c4", incidentId: "inc-c", reportId: "doc-05", kind: "contributing", text: "체결장치 점검 결과의 정비 이력 미입력", paragraphId: "doc-05-p2-3", superseded: false },
+  { id: "f-d1", incidentId: "inc-d", reportId: "doc-04", kind: "direct_cause", text: "장애물 검지 경보 전송 장치 고장", paragraphId: "doc-04-p2-2", superseded: false },
+  { id: "f-e1", incidentId: "inc-e", reportId: "doc-06", kind: "direct_cause", text: "전환 장치 밀착 검지 조정 불량", paragraphId: "doc-06-p2-2", superseded: false },
+];
+
+const CORE_RECOMMENDATIONS: Recommendation[] = [
+  { id: "r-a1", code: "예시-2024-01-1", incidentId: "inc-a", reportId: "doc-01", agencyId: "ag-garam", text: "분기기 정밀 점검 주기 준수 여부를 월 단위로 확인하는 관리 절차 마련", issuedAt: "2024-02-20", implementation: "plan_submitted", paragraphId: "doc-01-p4-1" },
+  { id: "r-a2", code: "예시-2024-01-2", incidentId: "inc-a", reportId: "doc-01", agencyId: "ag-hanbit-facility", text: "첨단레일 마모 판정 기준에 측정 위치와 허용 한도 명시", issuedAt: "2024-02-20", implementation: "no_record", paragraphId: "doc-01-p4-2" },
+  { id: "r-b1", code: "예시-2024-07-1", incidentId: "inc-b", reportId: "doc-02", agencyId: "ag-garam", text: "습윤·강설 조건의 제동 취급 기준 반영과 기관사 교육", issuedAt: "2024-11-15", implementation: "no_record", paragraphId: "doc-02-p3-1" },
+  { id: "r-b2", code: "예시-2024-07-2", incidentId: "inc-b", reportId: "doc-02", agencyId: "ag-hanbit-rolling", text: "활주 방지 장치 정기 점검에 응답 시간 측정 추가", issuedAt: "2024-11-15", implementation: "no_record", paragraphId: "doc-02-p3-2" },
+  { id: "r-d1", code: "예시-2023-05-1", incidentId: "inc-d", reportId: "doc-04", agencyId: "ag-byeolbit", text: "건널목 장애물 검지 경보 전송 상태를 매일 시험하는 절차 마련", issuedAt: "2023-09-12", implementation: "no_record", paragraphId: "doc-04-p3-1" },
+  { id: "r-c1", code: "예시-2025-09-1", incidentId: "inc-c", reportId: "doc-05", agencyId: "ag-garam", text: "분기기 체결장치 점검 결과를 정비 이력에 입력하고 누락을 확인하는 체계", issuedAt: "2025-12-10", implementation: "no_record", paragraphId: "doc-05-p4-1" },
+  { id: "r-c2", code: "예시-2025-09-2", incidentId: "inc-c", reportId: "doc-05", agencyId: "ag-hanbit-facility", text: "분기기 체결장치 점검 항목과 토크 기준을 정비 지침에 명시", issuedAt: "2025-12-10", implementation: "no_record", paragraphId: "doc-05-p4-2" },
+  { id: "r-e1", code: "예시-2026-02-1", incidentId: "inc-e", reportId: "doc-06", agencyId: "ag-garam", text: "전환 장치 밀착 검지 조정 결과를 정비 후 확인하는 절차 마련", issuedAt: "2026-02-27", implementation: "no_record", paragraphId: "doc-06-p3-1" },
 ];
 
 function page(documentId: string, pageNumber: number, heading: string, paragraphs: string[]): DocumentPage {
@@ -58,7 +70,7 @@ function page(documentId: string, pageNumber: number, heading: string, paragraph
   };
 }
 
-export const SAMPLE_PAGES: DocumentPage[] = [
+const CORE_PAGES: DocumentPage[] = [
   page("doc-01", 1, "개요", [
     DISCLAIMER,
     "2023년 3월 14일 09시 12분경 가람선 가람역 구내에서 회송 중이던 전동열차가 21번 분기기를 통과하던 중 1량이 탈선하였다. 인명 피해는 없었다.",
@@ -143,10 +155,39 @@ export const SAMPLE_PAGES: DocumentPage[] = [
   ]),
 ];
 
+// ── 목록·그래프 화면의 규모를 확인하기 위한 생성 자료와 합친 전체 ─────────────
+
+const generated = generateCorpus(DISCLAIMER);
+
+export const SAMPLE_AGENCIES: Agency[] = [...CORE_AGENCIES, ...generated.agencies];
+export const SAMPLE_INCIDENTS: Incident[] = [...CORE_INCIDENTS, ...generated.incidents];
+export const SAMPLE_DOCUMENTS: SourceDocument[] = [...CORE_DOCUMENTS, ...generated.documents];
+export const SAMPLE_PAGES: DocumentPage[] = [...CORE_PAGES, ...generated.pages];
+export const SAMPLE_FINDINGS: Finding[] = [...CORE_FINDINGS, ...generated.findings];
+export const SAMPLE_RECOMMENDATIONS: Recommendation[] = [...CORE_RECOMMENDATIONS, ...generated.recommendations];
+
+/** 답변에 쓸 수 있는 보고서. 처리에 실패한 보고서는 검색 대상이 아니다. */
+function searchableIdsUntil(asOf: string) {
+  return SAMPLE_DOCUMENTS
+    .filter((document) => document.publishedAt <= asOf && document.processing.status !== "failed")
+    .sort((a, b) => a.publishedAt.localeCompare(b.publishedAt))
+    .map((document) => document.id);
+}
+
+export const LATEST_AS_OF = "2026-03-31";
+const EARLIER_AS_OF = "2025-06-30";
+
+/** 자료 기준일. 앞에서부터 오래된 순서다. */
+export const SAMPLE_SNAPSHOTS: CorpusSnapshot[] = [
+  { id: "s1", label: "2025. 6. 30. 기준", description: "이날까지 공개된 보고서만 사용해 답합니다.", asOf: EARLIER_AS_OF, documentIds: searchableIdsUntil(EARLIER_AS_OF) },
+  { id: "s2", label: "최신", description: "수집한 보고서 전체를 사용해 답합니다.", asOf: LATEST_AS_OF, documentIds: searchableIdsUntil(LATEST_AS_OF) },
+];
+
+const PARAGRAPH_INDEX = new Map<string, { page: DocumentPage; paragraph: DocumentPage["paragraphs"][number] }>();
+for (const item of SAMPLE_PAGES) {
+  for (const paragraph of item.paragraphs) PARAGRAPH_INDEX.set(paragraph.id, { page: item, paragraph });
+}
+
 export function findParagraph(paragraphId: string) {
-  for (const item of SAMPLE_PAGES) {
-    const paragraph = item.paragraphs.find((candidate) => candidate.id === paragraphId);
-    if (paragraph) return { page: item, paragraph };
-  }
-  return null;
+  return PARAGRAPH_INDEX.get(paragraphId) ?? null;
 }

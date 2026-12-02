@@ -17,17 +17,20 @@ export type QuestionType =
 /** 비교하는 두 검색 방식. */
 export type RetrieverKind = "baseline" | "graphrag";
 
-/** 자료 기준 시점. 문서가 공개 순서대로 추가된 상태 하나를 뜻한다. */
+/** 자료 기준일. 이날까지 공개된 보고서만 사용해 답한다. */
 export type CorpusSnapshot = {
   id: string;
   label: string;
   description: string;
-  /** 수집 기준일 (YYYY-MM-DD). 이날까지 공개된 문서를 포함한다. */
+  /** 기준일 (YYYY-MM-DD) */
   asOf: string;
   documentIds: string[];
 };
 
 export type DocumentKind = "final_report" | "interim_report";
+
+/** 보고서를 검색·그래프에 반영한 처리 상태. */
+export type ProcessingStatus = "indexed" | "graph_pending" | "failed";
 
 export type SourceDocument = {
   id: string;
@@ -40,6 +43,15 @@ export type SourceDocument = {
   pageCount: number;
   /** 원문 PDF 주소. 예시 문서는 원문이 없으므로 null. */
   originUrl: string | null;
+  processing: {
+    status: ProcessingStatus;
+    /** 검색용으로 나눈 문단 수 */
+    chunkCount: number;
+    /** 이 보고서에서 추출해 그래프에 넣은 개체(조사 결과·안전권고) 수 */
+    entityCount: number;
+    ingestedAt: string;
+    error?: string;
+  };
 };
 
 export type DocumentPage = {
@@ -51,19 +63,116 @@ export type DocumentPage = {
 
 export type Incident = {
   id: string;
-  /** 화면에서 사건을 구분하는 짧은 표지 (A, B, ...) */
-  marker: string;
+  /** 사건 관리 번호 */
+  code: string;
+  /** 답변 화면에서 여러 사건을 구분하는 짧은 표지 (A, B, ...). 답변에 등장하는 사건에만 있다. */
+  marker?: string;
   title: string;
   /** 발생일 (YYYY-MM-DD) */
   occurredAt: string;
   line: string;
   station: string;
   category: string;
+  /** 운영 기관 */
+  operatorId: string;
+  summary: string;
 };
+
+export type AgencyKind = "operator" | "facility" | "rolling_stock" | "regulator";
 
 export type Agency = {
   id: string;
   name: string;
+  kind: AgencyKind;
+};
+
+export type FindingKind = "direct_cause" | "contributing" | "observation";
+
+/** 보고서가 밝힌 조사 결과 한 건. */
+export type Finding = {
+  id: string;
+  incidentId: string;
+  reportId: string;
+  kind: FindingKind;
+  text: string;
+  paragraphId: string;
+  /** 후속(최종) 보고서가 이 내용을 바꿨으면 true */
+  superseded: boolean;
+};
+
+export type ImplementationRecord = "no_record" | "plan_submitted";
+
+export type Recommendation = {
+  id: string;
+  code: string;
+  incidentId: string;
+  reportId: string;
+  agencyId: string;
+  text: string;
+  issuedAt: string;
+  /** 수집 자료로 확인되는 이행 관련 기록. 이행 완료를 뜻하지 않는다. */
+  implementation: ImplementationRecord;
+  paragraphId: string;
+};
+
+/** 목록 조회 결과. 서버에서 검색·정렬·페이지 나누기를 한다고 가정한다. */
+export type Page<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type SortDirection = "asc" | "desc";
+
+export type ListQuery<F extends Record<string, string | undefined>, S extends string> = {
+  search?: string;
+  filters?: Partial<F>;
+  sort?: { field: S; direction: SortDirection };
+  page: number;
+  pageSize: number;
+};
+
+/** 지식 그래프. 노드와 관계마다 원문 근거(문단)를 가질 수 있다. */
+export type KnowledgeNodeType = "incident" | "report" | "finding" | "recommendation" | "agency";
+
+export type KnowledgeNode = {
+  id: string;
+  type: KnowledgeNodeType;
+  label: string;
+  /** 노드를 설명하는 한 줄 (날짜, 기관 등) */
+  detail: string;
+};
+
+export type KnowledgeEdge = {
+  id: string;
+  source: string;
+  target: string;
+  relation: KnowledgeRelation;
+  paragraphId: string | null;
+};
+
+export type KnowledgeRelation =
+  | "covers"
+  | "has_finding"
+  | "has_recommendation"
+  | "addressed_to"
+  | "operated_by"
+  | "follow_up_of";
+
+export type KnowledgeGraph = {
+  nodes: KnowledgeNode[];
+  edges: KnowledgeEdge[];
+};
+
+export type CorpusStats = {
+  reports: number;
+  incidents: number;
+  findings: number;
+  recommendations: number;
+  agencies: number;
+  latestPublishedAt: string;
+  processing: Record<ProcessingStatus, number>;
 };
 
 /** 답변이 인용한 원문 위치. */
