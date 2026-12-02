@@ -10,8 +10,26 @@
 
 - 선행 팀 프로젝트 ‘Job 지식’의 업로드·카드 생성·하이브리드 검색·근거 표시 경로를 분석하고, 10개 프로젝트의 지식카드와 연결된 원문 청크를 대조했다. 여러 문서를 읽는 수고를 덜어 주는 카드도, 한 문서의 설명을 반복하는 카드도 있었다.
 - V2의 첫 자료 후보로 국내 철도사고 조사보고서를 선정하고, 자료 조사·검색 구현·평가를 같은 버전으로 관리할 모노레포를 구성했다.
-- **현재는 표본 조사 준비 단계다.** V2 검색 앱, 재현 가능한 실행 명령, 성능 측정값은 첫 구현과 실험이 끝나면 추가한다.
+- 공식 게시판의 보고서 PDF 158개를 확보해 원본 해시를 검증했다. 현재는 백엔드 환경을 구성하고 문서 구조 추출을 검증하는 단계다. [원본 보관 기록](docs/research/archive_summary.md)
 
 시연 목표는 동일 질문의 기준선 답변과 GraphRAG 답변을 나란히 보여주고, 각 답변에서 조사보고서의 해당 페이지를 열 수 있게 하는 것이다. 개발 환경은 로컬 Docker, 화면은 Next.js, 검색과 평가는 Python으로 계획했다.
 
 [프로젝트 기획](docs/PROJECT_BRIEF.md) · [작업 체크리스트](docs/ROADMAP.md) · [작업 방식](CONTRIBUTING.md)
+
+## 백엔드 개발 환경
+
+저장소 루트에서 Python 3.12용 의존성을 설치한다.
+
+```powershell
+uv sync --project backend --locked
+```
+
+새 클론에서는 `.env.example`을 루트 `.env`로 복사하고 `NEO4J_PASSWORD`에 8자 이상의 비밀번호를 설정한다. Docker Desktop 실행 후 다음 명령으로 Neo4j를 시작한다.
+
+```powershell
+docker compose up -d neo4j
+```
+
+Neo4j Browser는 `http://127.0.0.1:7474`, Python 드라이버는 `bolt://127.0.0.1:7687`로 연결한다. 사용자 이름은 `neo4j`다. 데이터는 Docker 볼륨에 보존되며 초기 비밀번호는 볼륨을 처음 만들 때 적용된다.
+
+KURE v3 API를 연결할 때는 `KURE_API_URL`에 임베딩 요청을 보낼 전체 주소, `KURE_API_KEY`에 발급 키, `KURE_MODEL`에 제공처의 모델 ID를 넣는다. 백엔드 스크립트는 루트에서 `uv run --project backend --env-file .env python ...`으로 실행할 수 있다.

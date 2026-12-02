@@ -2,6 +2,8 @@
 
 **현재 작업 · 국내 철도 자료 검증과 실험 설계.** 2024~2026년 게시된 공식 보고서 24건을 확보하고 일부 검색·OCR을 진단했다. [자료 채택 판단](research/dataset_decision.md) · [기본 조사](research/rail_survey.md) · [추가 조사](research/extended_survey.md) · [중간·최종 보고서](research/temporal_report_pairs.md) · [실험 설계](research/experiment_design.md) · [지식 모델 초안](research/knowledge_model.md). 다음에는 스캔 문서 처리 결과를 검토하고 독립 평가 사건을 확보해야 한다. 배경과 선택 이유는 [프로젝트 기획](PROJECT_BRIEF.md)에 기록한다.
 
+백엔드 환경은 [실행 안내](../README.md#백엔드-개발-환경)를 따른다. Docling으로 경부고속선 대전–김천구미역 사이 KTX 탈선 보고서 PDF 5~7쪽의 절 제목과 페이지를 확인했다. 다음 추출 검증은 스캔본 한글 OCR과 표 셀의 원문 위치 대조다.
+
 ## 준비
 
 - [x] V1 원본 커밋 고정, 검색 경로 분석, 활성 카드 10장과 근거 대조
