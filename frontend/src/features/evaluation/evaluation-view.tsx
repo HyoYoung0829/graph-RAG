@@ -1,136 +1,206 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Equal } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Equal, Info } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/components/ui/cn";
 import { StateMessage } from "@/components/ui/state-message";
 import { useResource } from "@/components/use-resource";
-import { dataSource } from "@/data-access";
+import { dataSource, isSampleData } from "@/data-access";
 import { summarize, summarizeByType, type RetrieverSummary } from "@/domain/evaluation-summary";
-import { FAILURE_STAGE_LABEL, QUESTION_TYPE_ORDER, RETRIEVER_LABEL, formatCost, formatDate, formatLatency } from "@/domain/labels";
+import { FAILURE_STAGE_LABEL, QUESTION_TYPE_LABEL, QUESTION_TYPE_ORDER, RETRIEVER_LABEL, formatCost, formatDate, formatLatency } from "@/domain/labels";
 import type { FailureStage, RetrieverKind } from "@/domain/types";
-
 import { RetrieverBadge } from "@/features/ask/retriever-badge";
 
 import { CaseList } from "./case-list";
-import { TypeBreakdown } from "./type-breakdown";
 
 const RETRIEVERS: RetrieverKind[] = ["baseline", "graphrag"];
+const SERIES_COLOR: Record<RetrieverKind, string> = { baseline: "#0891b2", graphrag: "#7c3aed" };
 
-function PairedStat({
-  label,
-  hint,
+function percent(numerator: number, denominator: number) {
+  return denominator === 0 ? 0 : Math.round((numerator / denominator) * 100);
+}
+
+function MetricCard({
+  title,
+  definition,
   values,
 }: {
-  label: string;
-  hint: string;
-  values: Record<RetrieverKind, string>;
+  title: string;
+  definition: string;
+  values: Record<RetrieverKind, { main: string; sub: string; ratio: number }>;
 }) {
+  const delta = values.graphrag.ratio - values.baseline.ratio;
   return (
     <div className="rounded-2xl bg-surface px-5 py-4 shadow-[var(--shadow-card)] ring-1 ring-line">
-      <dt className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-ink-subtle">{label}</dt>
-      <dd className="mt-3 space-y-2">
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <Badge tone={delta > 0 ? "success" : delta < 0 ? "danger" : "neutral"}>
+          GraphRAG {delta > 0 ? "+" : ""}{delta}%p
+        </Badge>
+      </div>
+      <p className="mt-1 text-xs leading-5 text-ink-subtle">{definition}</p>
+      <dl className="mt-4 space-y-3">
         {RETRIEVERS.map((retriever) => (
-          <p key={retriever} className="flex items-center justify-between gap-3">
-            <RetrieverBadge retriever={retriever} size="sm" />
-            <span className="tabular text-2xl font-bold tracking-[-0.03em]">{values[retriever]}</span>
-          </p>
+          <div key={retriever}>
+            <div className="flex items-baseline justify-between gap-3">
+              <dt><RetrieverBadge retriever={retriever} size="sm" /></dt>
+              <dd className="flex items-baseline gap-2">
+                <span className="tabular text-2xl font-bold tracking-[-0.03em]">{values[retriever].main}</span>
+                <span className="tabular text-xs text-ink-subtle">{values[retriever].sub}</span>
+              </dd>
+            </div>
+            <div className="mt-1.5 h-1.5 rounded-full bg-sunken" aria-hidden>
+              <div className="h-full rounded-full" style={{ width: `${values[retriever].ratio}%`, background: SERIES_COLOR[retriever] }} />
+            </div>
+          </div>
         ))}
-        <p className="border-t border-line pt-2.5 text-xs leading-5 text-ink-subtle">{hint}</p>
-      </dd>
+      </dl>
     </div>
   );
 }
 
-function FailureStages({ stages }: { stages: { stage: FailureStage; counts: Record<RetrieverKind, number> }[] }) {
-  return (
-    <section aria-labelledby="failure-heading" className="rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line">
-      <div className="border-b border-line px-4 py-3 sm:px-5">
-        <h2 id="failure-heading" className="text-base font-semibold">실패가 생긴 단계</h2>
-        <p className="mt-0.5 text-[0.8125rem] text-ink-muted">성공하지 못한 판정을 원인 단계별로 셉니다.</p>
-      </div>
-      <table className="w-full text-left text-sm">
-        <caption className="sr-only">실패 단계별 건수</caption>
-        <thead className="text-xs text-ink-muted">
-          <tr className="border-b border-line">
-            <th scope="col" className="px-4 py-2 font-medium sm:pl-5">단계</th>
-            {RETRIEVERS.map((retriever) => (
-              <th key={retriever} scope="col" className="px-4 py-2 text-right font-medium sm:pr-5">{RETRIEVER_LABEL[retriever]}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {stages.map(({ stage, counts }) => (
-            <tr key={stage}>
-              <th scope="row" className="px-4 py-2.5 font-medium sm:pl-5">{FAILURE_STAGE_LABEL[stage]}</th>
-              {RETRIEVERS.map((retriever) => (
-                <td key={retriever} className={cn("px-4 py-2.5 text-right tabular sm:pr-5", counts[retriever] === 0 && "text-ink-subtle")}>
-                  {counts[retriever]}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  );
-}
-
-function ChangeSplit({ improved, regressed, total }: { improved: number; regressed: number; total: number }) {
+function ChangeCard({ improved, regressed, total }: { improved: number; regressed: number; total: number }) {
   const same = total - improved - regressed;
-  const segments = [
-    { key: "improved", label: "개선", value: improved, bar: "bg-emerald-500", icon: ArrowUpRight, text: "text-supported" },
-    { key: "same", label: "변화 없음", value: same, bar: "bg-zinc-300", icon: Equal, text: "text-ink-muted" },
-    { key: "regressed", label: "퇴보", value: regressed, bar: "bg-rose-500", icon: ArrowDownRight, text: "text-danger" },
+  const items = [
+    { label: "개선", value: improved, color: "bg-emerald-500", icon: ArrowUpRight, tone: "text-supported", hint: "기준선 실패 → GraphRAG 성공" },
+    { label: "퇴보", value: regressed, color: "bg-rose-500", icon: ArrowDownRight, tone: "text-danger", hint: "기준선 성공 → GraphRAG 실패" },
+    { label: "변화 없음", value: same, color: "bg-zinc-300", icon: Equal, tone: "text-ink-muted", hint: "둘 다 성공 또는 둘 다 실패" },
   ];
   return (
-    <section aria-labelledby="change-heading" className="rounded-2xl bg-surface px-5 py-4 shadow-[var(--shadow-card)] ring-1 ring-line">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="change-heading" className="text-sm font-semibold">기준선 대비 GraphRAG의 질문별 변화</h2>
-        <p className="text-xs text-ink-subtle">전체 {total}문항 · 성공 여부가 바뀐 질문만 개선·퇴보로 셉니다</p>
+    <div className="rounded-2xl bg-surface px-5 py-4 shadow-[var(--shadow-card)] ring-1 ring-line">
+      <h3 className="text-sm font-semibold">질문별 변화</h3>
+      <p className="mt-1 text-xs leading-5 text-ink-subtle">같은 질문에서 기준선 대비 GraphRAG의 성공 여부가 바뀐 질문 수입니다.</p>
+      <div className="mt-4 flex h-2.5 gap-[2px] overflow-hidden rounded-full" aria-hidden>
+        {items.map((item) => item.value > 0 && <span key={item.label} className={item.color} style={{ width: `${(item.value / total) * 100}%` }} />)}
       </div>
-      <div className="mt-3 flex h-2.5 gap-[2px] overflow-hidden rounded-full" aria-hidden>
-        {segments.map((segment) => segment.value > 0 && (
-          <span key={segment.key} className={cn("h-full first:rounded-l-full last:rounded-r-full", segment.bar)} style={{ width: `${(segment.value / total) * 100}%` }} />
-        ))}
-      </div>
-      <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1">
-        {segments.map(({ key, label, value, bar, icon: Icon, text }) => (
-          <div key={key} className="flex items-center gap-2 text-sm">
-            <span className={cn("size-2 rounded-full", bar)} aria-hidden />
-            <dt className="flex items-center gap-1 text-ink-muted"><Icon className={cn("size-3.5", text)} aria-hidden />{label}</dt>
-            <dd className="tabular font-bold text-ink">{value}건</dd>
+      <dl className="mt-3 space-y-2">
+        {items.map(({ label, value, icon: Icon, tone, hint }) => (
+          <div key={label} className="flex items-center justify-between gap-3 text-sm">
+            <dt className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+              <Icon className={cn("size-4", tone)} aria-hidden />
+              <span className="font-semibold">{label}</span>
+              <span className="text-xs text-ink-subtle">{hint}</span>
+            </dt>
+            <dd className="tabular font-bold">{value}</dd>
           </div>
         ))}
       </dl>
+    </div>
+  );
+}
+
+function ChartCard({ title, description, children, table }: { title: string; description: string; children: React.ReactNode; table: React.ReactNode }) {
+  return (
+    <section aria-label={title} className="rounded-2xl bg-surface px-5 py-4 shadow-[var(--shadow-card)] ring-1 ring-line">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold">{title}</h2>
+          <p className="mt-0.5 text-xs leading-5 text-ink-subtle">{description}</p>
+        </div>
+        <ul className="flex gap-3 text-xs text-ink-muted" aria-label="범례">
+          {RETRIEVERS.map((retriever) => (
+            <li key={retriever} className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-sm" style={{ background: SERIES_COLOR[retriever] }} aria-hidden />
+              {RETRIEVER_LABEL[retriever]}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="mt-3" aria-hidden>{children}</div>
+      <details className="mt-2 text-sm">
+        <summary className="w-fit cursor-pointer text-xs font-semibold text-ink-muted hover:text-ink">표로 보기</summary>
+        <div className="mt-2 overflow-x-auto">{table}</div>
+      </details>
     </section>
   );
 }
 
-function ratio(summary: RetrieverSummary, kind: "answerable" | "unanswerable") {
-  return kind === "answerable" ? `${summary.groundedCorrect} / ${summary.answerable}` : `${summary.abstainedOk} / ${summary.unanswerable}`;
+type ChartRow = { label: string; baseline: number; graphrag: number; baselineText: string; graphragText: string };
+
+function ChartTooltip({ active, payload }: { active?: boolean; payload?: readonly { payload: ChartRow }[] }) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0].payload;
+  return (
+    <div className="rounded-lg bg-surface px-3 py-2 text-xs shadow-[var(--shadow-float)] ring-1 ring-line">
+      <p className="font-semibold">{row.label}</p>
+      {RETRIEVERS.map((retriever) => (
+        <p key={retriever} className="mt-1 flex items-center gap-1.5">
+          <span className="size-2 rounded-sm" style={{ background: SERIES_COLOR[retriever] }} aria-hidden />
+          {RETRIEVER_LABEL[retriever]} <span className="tabular font-semibold">{retriever === "baseline" ? row.baselineText : row.graphragText}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function DataTableFallback({ rows, header }: { rows: ChartRow[]; header: string }) {
+  return (
+    <table className="w-full text-left text-sm">
+      <thead className="text-xs text-ink-muted">
+        <tr><th className="py-1.5 font-semibold">{header}</th><th className="py-1.5 text-right font-semibold">기준선</th><th className="py-1.5 text-right font-semibold">GraphRAG</th></tr>
+      </thead>
+      <tbody className="divide-y divide-line">
+        {rows.map((row) => <tr key={row.label}><td className="py-1.5">{row.label}</td><td className="py-1.5 text-right tabular">{row.baselineText}</td><td className="py-1.5 text-right tabular">{row.graphragText}</td></tr>)}
+      </tbody>
+    </table>
+  );
+}
+
+function HorizontalBars({ rows, percentScale, labelWidth }: { rows: ChartRow[]; percentScale: boolean; labelWidth: number }) {
+  return (
+    <ResponsiveContainer width="100%" height={rows.length * 46 + 36}>
+      <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 44, bottom: 0, left: 4 }} barGap={2} barCategoryGap="26%">
+        <CartesianGrid horizontal={false} stroke="#e6e6ea" />
+        <XAxis
+          type="number"
+          domain={percentScale ? [0, 100] : [0, "auto"]}
+          ticks={percentScale ? [0, 25, 50, 75, 100] : undefined}
+          allowDecimals={false}
+          tickFormatter={(value: number) => (percentScale ? `${value}%` : String(value))}
+          tick={{ fontSize: 11, fill: "#6b6b76" }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis type="category" dataKey="label" width={labelWidth} tick={{ fontSize: 12, fill: "#3f3f46" }} axisLine={false} tickLine={false} />
+        <Tooltip content={(props) => <ChartTooltip active={props.active} payload={props.payload as unknown as readonly { payload: ChartRow }[]} />} cursor={{ fill: "#f1f1f3" }} />
+        {RETRIEVERS.map((retriever) => (
+          <Bar key={retriever} dataKey={retriever} fill={SERIES_COLOR[retriever]} radius={[0, 4, 4, 0]} maxBarSize={14} minPointSize={2} isAnimationActive={false}>
+            <LabelList dataKey={retriever === "baseline" ? "baselineText" : "graphragText"} position="right" style={{ fontSize: 11, fill: "#52525b" }} />
+          </Bar>
+        ))}
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+function ratioValues(summary: Record<RetrieverKind, RetrieverSummary>, kind: "answerable" | "unanswerable") {
+  const make = (item: RetrieverSummary) => {
+    const numerator = kind === "answerable" ? item.groundedCorrect : item.abstainedOk;
+    const denominator = kind === "answerable" ? item.answerable : item.unanswerable;
+    const ratio = percent(numerator, denominator);
+    return { main: `${ratio}%`, sub: `${numerator} / ${denominator}문항`, ratio };
+  };
+  return { baseline: make(summary.baseline), graphrag: make(summary.graphrag) };
 }
 
 export function EvaluationView() {
   const { resource, retry } = useResource("evaluation", async (options) => {
-    const [run, overview] = await Promise.all([dataSource.getEvaluationRun(options), dataSource.getCorpusOverview(options)]);
-    return { run, snapshot: overview.snapshots.find((item) => item.id === run.snapshotId) ?? null };
+    const [run, snapshots] = await Promise.all([dataSource.getEvaluationRun(options), dataSource.listSnapshots(options)]);
+    return { run, snapshot: snapshots.find((item) => item.id === run.snapshotId) ?? null };
   });
 
   if (resource.status === "loading") {
     return (
       <div aria-busy="true" className="space-y-4">
-        <p role="status" className="text-sm text-ink-muted">평가 결과를 불러오는 중입니다…</p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden>
-          {[0, 1, 2, 3].map((index) => <div key={index} className="skeleton h-32" />)}
-        </div>
-        <div className="skeleton h-64" aria-hidden />
+        <p role="status" className="sr-only">평가 결과를 불러오는 중입니다…</p>
+        <div className="grid gap-4 lg:grid-cols-3" aria-hidden>{[0, 1, 2].map((index) => <div key={index} className="skeleton h-52" />)}</div>
+        <div className="skeleton h-72" aria-hidden />
       </div>
     );
   }
-  if (resource.status === "error") {
-    return <StateMessage tone="error" title="평가 결과를 불러오지 못했습니다" onRetry={retry}>{resource.message}</StateMessage>;
-  }
+  if (resource.status === "error") return <StateMessage tone="error" title="평가 결과를 불러오지 못했습니다" onRetry={retry}>{resource.message}</StateMessage>;
 
   const { run, snapshot } = resource.data;
   if (run.cases.length === 0) {
@@ -138,7 +208,17 @@ export function EvaluationView() {
   }
 
   const total = summarize(run.cases);
-  const byType = summarizeByType(run.cases, QUESTION_TYPE_ORDER);
+  const typeRows: ChartRow[] = summarizeByType(run.cases, QUESTION_TYPE_ORDER).map((item) => {
+    const success = (retriever: RetrieverKind) => item.byRetriever[retriever].groundedCorrect + item.byRetriever[retriever].abstainedOk;
+    return {
+      label: QUESTION_TYPE_LABEL[item.type],
+      baseline: percent(success("baseline"), item.total),
+      graphrag: percent(success("graphrag"), item.total),
+      baselineText: `${success("baseline")}/${item.total}`,
+      graphragText: `${success("graphrag")}/${item.total}`,
+    };
+  });
+
   const stageCounts = new Map<FailureStage, Record<RetrieverKind, number>>();
   for (const item of run.cases) {
     for (const retriever of RETRIEVERS) {
@@ -149,52 +229,57 @@ export function EvaluationView() {
       stageCounts.set(stage, counts);
     }
   }
-  const stages = (Object.keys(FAILURE_STAGE_LABEL) as FailureStage[])
+  const stageRows: ChartRow[] = (Object.keys(FAILURE_STAGE_LABEL) as FailureStage[])
     .filter((stage) => stageCounts.has(stage))
-    .map((stage) => ({ stage, counts: stageCounts.get(stage)! }));
+    .map((stage) => {
+      const counts = stageCounts.get(stage)!;
+      return { label: FAILURE_STAGE_LABEL[stage], baseline: counts.baseline, graphrag: counts.graphrag, baselineText: `${counts.baseline}건`, graphragText: `${counts.graphrag}건` };
+    });
+
+  const latency = { baseline: total.byRetriever.baseline.medianLatencyMs, graphrag: total.byRetriever.graphrag.medianLatencyMs };
+  const cost = { baseline: total.byRetriever.baseline.meanCostUsd, graphrag: total.byRetriever.graphrag.meanCostUsd };
 
   return (
-    <div className="space-y-6">
-      <section aria-labelledby="conditions-heading" className="rounded-2xl bg-sample-soft/70 ring-1 ring-sample-line px-4 py-3.5 sm:px-5">
-        <h2 id="conditions-heading" className="text-sm font-semibold">
-          {run.label} <span className="font-normal text-sample">— 화면 시연용 가상 수치이며 측정 결과가 아닙니다</span>
-        </h2>
-        <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-[0.8125rem] sm:grid-cols-2 lg:grid-cols-4">
-          <div><dt className="text-xs text-ink-muted">자료 시점</dt><dd className="font-medium">{snapshot ? `${snapshot.label} (${formatDate(snapshot.asOf)} 기준, 문서 ${snapshot.documentIds.length}건)` : run.snapshotId}</dd></div>
-          <div><dt className="text-xs text-ink-muted">평가 질문</dt><dd className="font-medium">{run.questionSet}</dd></div>
-          <div><dt className="text-xs text-ink-muted">답변 모델</dt><dd className="font-medium">{run.model} · 두 방식 동일</dd></div>
-          <div><dt className="text-xs text-ink-muted">근거 토큰 예산</dt><dd className="tabular font-medium">질문당 최대 {run.evidenceTokenBudget.toLocaleString("ko-KR")} · 두 방식 동일</dd></div>
-        </dl>
+    <div className="space-y-8">
+      <section aria-label="실행 조건" className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl bg-surface px-5 py-3.5 text-sm shadow-[var(--shadow-card)] ring-1 ring-line">
+        <span className="font-semibold">{run.label}</span>
+        {isSampleData && <Badge tone="warning">예시 수치 · 측정 결과 아님</Badge>}
+        <span className="text-ink-muted">평가 질문 <strong className="text-ink">{run.cases.length}개</strong></span>
+        <span className="text-ink-muted">자료 기준일 <strong className="tabular text-ink">{snapshot ? formatDate(snapshot.asOf) : run.snapshotId}</strong></span>
+        <span className="text-ink-muted">답변 모델·근거 분량 <strong className="text-ink">두 방식 동일</strong> (질문당 최대 {run.evidenceTokenBudget.toLocaleString("ko-KR")} 토큰)</span>
       </section>
 
-      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <PairedStat
-          label="근거를 갖춘 정답"
-          hint="답할 수 있는 질문 중, 필수 근거를 인용한 정답"
-          values={{ baseline: ratio(total.byRetriever.baseline, "answerable"), graphrag: ratio(total.byRetriever.graphrag, "answerable") }}
-        />
-        <PairedStat
-          label="적절히 보류"
-          hint="자료로 답할 수 없는 질문 중, 확인할 수 없다고 답한 수"
-          values={{ baseline: ratio(total.byRetriever.baseline, "unanswerable"), graphrag: ratio(total.byRetriever.graphrag, "unanswerable") }}
-        />
-        <PairedStat
-          label="지연 시간 중앙값"
-          hint="질문 입력부터 답변 완료까지"
-          values={{ baseline: formatLatency(total.byRetriever.baseline.medianLatencyMs), graphrag: formatLatency(total.byRetriever.graphrag.medianLatencyMs) }}
-        />
-        <PairedStat
-          label="질문당 평균 비용"
-          hint="검색·생성 모델 호출 합계"
-          values={{ baseline: formatCost(total.byRetriever.baseline.meanCostUsd), graphrag: formatCost(total.byRetriever.graphrag.meanCostUsd) }}
-        />
-      </dl>
+      <section aria-labelledby="headline-heading">
+        <h2 id="headline-heading" className="text-lg font-bold tracking-[-0.02em]">결과 요약</h2>
+        <div className="mt-3 grid gap-4 lg:grid-cols-3">
+          <MetricCard title="정답률" definition="답할 수 있는 질문 중 필수 근거를 인용해 맞게 답한 비율" values={ratioValues(total.byRetriever, "answerable")} />
+          <MetricCard title="보류 정확도" definition="보고서로 답할 수 없는 질문에 ‘확인할 수 없다’고 답한 비율" values={ratioValues(total.byRetriever, "unanswerable")} />
+          <ChangeCard improved={total.improved} regressed={total.regressed} total={total.total} />
+        </div>
+        <p className="mt-3 flex items-start gap-2 text-sm text-ink-muted">
+          <Info className="mt-0.5 size-4 shrink-0 text-ink-subtle" aria-hidden />
+          <span>
+            대신 GraphRAG의 응답 시간 중앙값은 <strong className="tabular text-ink">{formatLatency(latency.graphrag)}</strong>로 기준선(<span className="tabular">{formatLatency(latency.baseline)}</span>)보다 길고,
+            질문당 비용은 <strong className="tabular text-ink">{formatCost(cost.graphrag)}</strong>로 기준선(<span className="tabular">{formatCost(cost.baseline)}</span>)의 <strong className="tabular text-ink">{(cost.graphrag / cost.baseline).toFixed(1)}배</strong>입니다.
+          </span>
+        </p>
+      </section>
 
-      <ChangeSplit improved={total.improved} regressed={total.regressed} total={total.total} />
-
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <TypeBreakdown summaries={byType} />
-        <FailureStages stages={stages} />
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        <ChartCard
+          title="질문 유형별 성공률"
+          description="답할 수 있는 유형은 근거를 갖춘 정답, ‘자료 부족’ 유형은 적절한 보류를 성공으로 셉니다."
+          table={<DataTableFallback rows={typeRows} header="유형" />}
+        >
+          <HorizontalBars rows={typeRows} percentScale labelWidth={76} />
+        </ChartCard>
+        <ChartCard
+          title="실패 원인"
+          description="성공하지 못한 답을 원인 단계별로 셉니다. 어느 단계를 먼저 고칠지 정하는 데 씁니다."
+          table={<DataTableFallback rows={stageRows} header="원인" />}
+        >
+          <HorizontalBars rows={stageRows} percentScale={false} labelWidth={112} />
+        </ChartCard>
       </div>
 
       <CaseList cases={run.cases} snapshotId={run.snapshotId} />

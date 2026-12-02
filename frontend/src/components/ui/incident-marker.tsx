@@ -21,6 +21,7 @@ export function IncidentMarker({
   decorative?: boolean;
   className?: string;
 }) {
+  if (!incident.marker) return null;
   return (
     <span
       className={cn(

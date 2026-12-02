@@ -4,6 +4,7 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronDown, Equal } from "lu
 import Link from "next/link";
 import { useId, useState } from "react";
 
+import { FilterSelect } from "@/components/ui/filter-select";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { cn } from "@/components/ui/cn";
 import { caseChange, type CaseChange } from "@/domain/evaluation-summary";
@@ -81,7 +82,7 @@ function CaseRow({ item, snapshotId }: { item: EvaluationCase; snapshotId: strin
             href={`/?q=${encodeURIComponent(item.question)}&at=${snapshotId}`}
             className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-action underline underline-offset-2 hover:text-action-hover"
           >
-            질문 화면에서 두 답변과 근거 보기
+            질문하기에서 두 답변과 근거 보기
             <ArrowRight className="size-4" aria-hidden />
           </Link>
         ) : (
@@ -97,7 +98,6 @@ type ChangeFilter = "all" | CaseChange;
 export function CaseList({ cases, snapshotId }: { cases: EvaluationCase[]; snapshotId: string }) {
   const [changeFilter, setChangeFilter] = useState<ChangeFilter>("all");
   const [typeFilter, setTypeFilter] = useState<QuestionType | "all">("all");
-  const typeSelectId = useId();
 
   const counts = { improved: 0, regressed: 0, same: 0 };
   cases.forEach((item) => { counts[caseChange(item)] += 1; });
@@ -109,7 +109,7 @@ export function CaseList({ cases, snapshotId }: { cases: EvaluationCase[]; snaps
   return (
     <section aria-labelledby="cases-heading" className="rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line">
       <div className="border-b border-line px-4 py-3 sm:px-5">
-        <h2 id="cases-heading" className="text-base font-semibold">질문별 개선·퇴보 사례</h2>
+        <h2 id="cases-heading" className="text-base font-semibold">질문별 결과</h2>
         <p className="mt-0.5 text-[0.8125rem] text-ink-muted">기준선 대비 GraphRAG의 성공 여부가 바뀐 질문만 개선·퇴보로 셉니다. 행을 열면 실패 단계와 판정 이유를 볼 수 있습니다.</p>
         <div className="mt-3 flex flex-wrap items-end gap-x-5 gap-y-3">
           <SegmentedControl
@@ -124,18 +124,12 @@ export function CaseList({ cases, snapshotId }: { cases: EvaluationCase[]; snaps
               { value: "same", label: `변화 없음 ${counts.same}` },
             ]}
           />
-          <div>
-            <label htmlFor={typeSelectId} className="mb-1.5 block text-xs font-medium text-ink-muted">질문 유형</label>
-            <select
-              id={typeSelectId}
-              value={typeFilter}
-              onChange={(event) => setTypeFilter(event.target.value as QuestionType | "all")}
-              className="h-10 rounded-md border border-line-strong bg-surface px-2.5 text-sm"
-            >
-              <option value="all">전체 유형</option>
-              {QUESTION_TYPE_ORDER.map((type) => <option key={type} value={type}>{QUESTION_TYPE_LABEL[type]}</option>)}
-            </select>
-          </div>
+          <FilterSelect
+            label="질문 유형"
+            value={typeFilter === "all" ? undefined : typeFilter}
+            options={QUESTION_TYPE_ORDER.map((type) => ({ value: type, label: QUESTION_TYPE_LABEL[type] }))}
+            onChange={(value) => setTypeFilter((value as QuestionType | null) ?? "all")}
+          />
         </div>
       </div>
 

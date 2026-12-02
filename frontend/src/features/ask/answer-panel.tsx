@@ -23,11 +23,6 @@ export type AnswerContext = {
   onOpenEvidence: (citationId: string | null) => void;
 };
 
-const TOP_GLOW: Record<RetrievalAnswer["retriever"], string> = {
-  baseline: "from-baseline/70 via-baseline/20",
-  graphrag: "from-graph/70 via-graph/20",
-};
-
 function citationNumber(answer: RetrievalAnswer, citationId: string) {
   return answer.citations.findIndex((citation) => citation.id === citationId) + 1;
 }
@@ -187,7 +182,7 @@ const VERDICT_STYLE: Record<Judgement["verdict"], { icon: typeof CheckCircle2; c
   missed: { icon: XCircle, className: "bg-danger-soft text-danger ring-danger/20" },
 };
 
-function JudgementNote({ judgement }: { judgement: Judgement }) {
+export function JudgementNote({ judgement }: { judgement: Judgement }) {
   const style = VERDICT_STYLE[judgement.verdict];
   const Icon = style.icon;
   return (
@@ -203,7 +198,7 @@ function JudgementNote({ judgement }: { judgement: Judgement }) {
   );
 }
 
-function SectionLabel({ children, count, icon }: { children: ReactNode; count?: number; icon?: ReactNode }) {
+export function SectionLabel({ children, count, icon }: { children: ReactNode; count?: number; icon?: ReactNode }) {
   return (
     <h4 className="flex items-center gap-1.5 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-ink-subtle">
       {icon}
@@ -213,40 +208,21 @@ function SectionLabel({ children, count, icon }: { children: ReactNode; count?: 
   );
 }
 
-export function AnswerPanel({
+/** 확인된 사실, 확인할 수 없는 내용, 관계 경로, 검색 과정. 질문하기 답변과 비교 화면이 함께 쓴다. */
+export function AnswerBody({
   answer,
   diff,
   context,
-  className,
+  paths,
 }: {
   answer: RetrievalAnswer;
   diff: AnswerDiff | null;
   context: AnswerContext;
-  className?: string;
+  paths: ReactNode;
 }) {
-  const headingId = `answer-${answer.retriever}`;
   const showDiff = context.showChanges && diff !== null;
-
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, ease: [0.2, 0.9, 0.3, 1], delay: answer.retriever === "graphrag" ? 0.06 : 0 }}
-      aria-labelledby={headingId}
-      className={cn("relative flex min-w-0 flex-col overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-lift)] ring-1 ring-line", className)}
-    >
-      <div className={cn("absolute inset-x-0 top-0 h-px bg-gradient-to-r to-transparent", TOP_GLOW[answer.retriever])} aria-hidden />
-      <header className="px-5 pb-4 pt-5 sm:px-6">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <h3 id={headingId}><RetrieverBadge retriever={answer.retriever} /></h3>
-          <span className="text-xs text-ink-subtle">{RETRIEVER_DESCRIPTION[answer.retriever]}</span>
-        </div>
-        <p className="mt-3.5 text-[1.0625rem] font-medium leading-8 tracking-[-0.01em] text-ink">{answer.summary}</p>
-      </header>
-
-      <div className="flex flex-1 flex-col gap-6 px-5 pb-5 sm:px-6">
-        {answer.judgement && <JudgementNote judgement={answer.judgement} />}
-
+    <>
         <section aria-label="확인된 사실">
           <SectionLabel count={answer.claims.length}>확인된 사실</SectionLabel>
           <div className="mt-2">
@@ -294,10 +270,10 @@ export function AnswerPanel({
           )}
         </section>
 
-        {answer.paths.length > 0 && (
+        {paths && (
           <section aria-label="관계 경로">
             <SectionLabel count={answer.paths.length} icon={<Route className="size-3.5" aria-hidden />}>관계 경로</SectionLabel>
-            <GraphPaths answer={answer} onOpenEvidence={context.onOpenEvidence} />
+            {paths}
           </section>
         )}
 
@@ -321,6 +297,42 @@ export function AnswerPanel({
             ))}
           </ol>
         </details>
+          </>
+  );
+}
+
+export function AnswerPanel({
+  answer,
+  diff,
+  context,
+  className,
+}: {
+  answer: RetrievalAnswer;
+  diff: AnswerDiff | null;
+  context: AnswerContext;
+  className?: string;
+}) {
+  const headingId = `answer-${answer.retriever}`;
+
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, ease: [0.2, 0.9, 0.3, 1], delay: answer.retriever === "graphrag" ? 0.06 : 0 }}
+      aria-labelledby={headingId}
+      className={cn("relative flex min-w-0 flex-col overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-lift)] ring-1 ring-line", className)}
+    >
+      <header className="px-5 pb-4 pt-5 sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <h3 id={headingId}><RetrieverBadge retriever={answer.retriever} /></h3>
+          <span className="text-xs text-ink-subtle">{RETRIEVER_DESCRIPTION[answer.retriever]}</span>
+        </div>
+        <p className="mt-3.5 text-[1.0625rem] font-medium leading-8 tracking-[-0.01em] text-ink">{answer.summary}</p>
+      </header>
+
+      <div className="flex flex-1 flex-col gap-6 px-5 pb-5 sm:px-6">
+        {answer.judgement && <JudgementNote judgement={answer.judgement} />}
+        <AnswerBody answer={answer} diff={diff} context={context} paths={answer.paths.length > 0 ? <GraphPaths answer={answer} onOpenEvidence={context.onOpenEvidence} /> : null} />
       </div>
 
       <footer className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-t border-line bg-paper/60 px-5 py-3 sm:px-6">

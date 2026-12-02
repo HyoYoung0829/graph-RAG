@@ -15,8 +15,8 @@ const pretendard = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Rail Record Lens · 철도사고 기록 비교 검토", template: "%s · Rail Record Lens" },
-  description: "철도사고 조사보고서에 대한 한국어 질문에 기준선 검색과 GraphRAG의 답변·근거를 비교합니다.",
+  title: { default: "철도사고 Graph RAG", template: "%s · 철도사고 Graph RAG" },
+  description: "철도사고 조사보고서를 근거로 답하는 사내 Graph RAG입니다.",
 };
 
 export const viewport: Viewport = {

@@ -4,6 +4,7 @@
  * 색은 역할로만 쓴다.
  * - ink/line/paper/surface: 본문, 구분선, 바탕 (차가운 뉴트럴)
  * - primary: 주요 버튼 · action: 링크·선택 상태·포커스 (인디고)
+ * - 그라디언트는 쓰지 않는다.
  * - baseline/graph: 두 검색 방식의 정체성 (데이터 시각화 검증을 통과한 쌍). 글자색으로 쓰지 않는다.
  * - supported/unresolved/new/updated/danger: 상태. 항상 아이콘·문구와 함께 쓴다.
  */
@@ -93,31 +94,14 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* 은은한 격자와 빛 번짐. 질문 화면 상단에만 쓴다. */
-  .hero-backdrop {
-    background-image:
-      radial-gradient(60rem 22rem at 12% -10%, rgb(8 145 178 / 0.10), transparent 60%),
-      radial-gradient(50rem 22rem at 88% -20%, rgb(124 58 237 / 0.12), transparent 60%),
-      linear-gradient(to bottom, rgb(255 255 255 / 0.9), rgb(246 246 247 / 0));
-  }
-
-  .grid-lines {
-    background-image:
-      linear-gradient(to right, rgb(16 16 24 / 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(16 16 24 / 0.045) 1px, transparent 1px);
-    background-size: 32px 32px;
-    mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
-  }
-
   .skeleton {
-    background: linear-gradient(90deg, var(--color-sunken) 0%, #f9f9fa 50%, var(--color-sunken) 100%);
-    background-size: 200% 100%;
+    background: var(--color-sunken);
     border-radius: 0.5rem;
   }
 
   @media (prefers-reduced-motion: no-preference) {
     .skeleton {
-      animation: shimmer 1.4s linear infinite;
+      animation: pulse-soft 1.4s ease-in-out infinite;
     }
 
     .highlight-flash {
@@ -141,9 +125,9 @@
   to { transform: none; opacity: 1; }
 }
 
-@keyframes shimmer {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 
 @keyframes highlight-flash {
