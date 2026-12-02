@@ -14,7 +14,9 @@ import pymupdf
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "docs/research/report_inventory.csv"
-PDF_DIR = Path.home() / "Downloads"
+PDF_DIR = ROOT / "data/raw"
+SURVEY_11 = {"264913", "268424", "267917", "266189", "261010", "267356",
+             "251535", "258420", "263036", "236759", "269582"}
 QUERIES = {
     "북영천화산 원인": "북영천 화산 차축 베어링 사고원인",
     "도담 성신양회 권고": "도담 성신양회 안전권고",
@@ -32,6 +34,8 @@ def main():
     pages = []
     with MANIFEST.open(encoding="utf-8-sig", newline="") as source:
         for row in csv.DictReader(source):
+            if row["게시물ID"] not in SURVEY_11:
+                continue
             path = PDF_DIR / row["다운로드파일명"]
             if hashlib.sha256(path.read_bytes()).hexdigest() != row["sha256"]:
                 raise ValueError(f"PDF hash mismatch: {path.name}")
