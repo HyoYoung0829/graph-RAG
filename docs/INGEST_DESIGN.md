@@ -260,7 +260,7 @@ backend/app/
 |---|---|---|
 | 추출용 LLM | 미정 | 한국어 구조화 출력 품질과 비용. 2단계에서 2개 이상 비교 |
 | 임베딩 | KURE v3 (`kure-v3-20261016`), 2048차원 확인 | 청크 텍스트 앞에 붙일 제목·절 경로 형식은 1단계에서 정함 |
-| OCR 엔진 | PaddleOCR·Tesseract.js를 한 쪽씩만 시험 | 스캔 보고서 몇 쪽을 손으로 교정한 정답과 비교 |
+| OCR 엔진 | 10쪽 정답 비교 완료([OCR 비교](research/ocr_engine_comparison.md)). 후보는 Docling + RapidOCR(팽창 끔, 본문 줄 유실 7.8%)과 PaddleOCR(유실 0%, 쪽당 40초) | 흐름 하나 대 유실률 중 선택 |
 | 키워드 검색 위치 | Kiwi + BM25(메모리) 구현 있음 | Neo4j 전문 검색 인덱스에는 한국어 형태소 분석기가 없다. 기준선은 기존 Kiwi BM25를 유지할 가능성이 높다 |
 | Text2Cypher 읽기 전용 보장 | 개발 DB(Desktop)는 Enterprise라 권한 설정이 가능하지만, Community로 옮길 여지를 남기려고 쓰지 않는다 | 읽기 트랜잭션(`execute_read`) 강제와 쓰기 절 차단 검사를 함께 쓴다 |
 | `neo4j-graphrag` 패키지 | 미검토 | 1단계 보고서로 스키마 기반 추출과 출처 연결이 이 설계대로 되는지 비교. 부분 채택 가능 |
