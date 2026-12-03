@@ -1,0 +1,23 @@
+from app.retrieval.keyword import KeywordIndex, Tokenizer, place_names
+
+
+def test_place_names():
+    titles = ["한국철도공사 중앙선 도담역 구내 화물열차 탈선사고", "충북선 도안-증평역 간 열차 충돌사고"]
+    names = place_names(titles)
+    assert "도담역" in names and "중앙선" in names and "충북선" in names
+    assert "증평역" in names
+
+
+def test_user_word_keeps_place_whole():
+    tok = Tokenizer(["도담역"])
+    assert "도담역" in tok("도담역에서 탈선했다")
+    assert "도담역" in tok("도담역 구내 사고")
+
+
+def test_keyword_index_ranks_exact_match_first():
+    idx = KeywordIndex(["a", "b", "c"],
+                       ["마모판이 없어 화차가 탈선했다", "기관사가 신호를 확인했다", "선로 점검 주기"],
+                       ["도담역"])
+    hits = idx.search("마모판 탈선")
+    assert hits[0].chunk_id == "a"
+    assert idx.search("은는이가") == []
