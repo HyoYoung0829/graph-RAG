@@ -41,7 +41,7 @@ flowchart LR
     direction TB
     F[가져오기·해시 검증] --> I{텍스트 층 검사<br/>pypdfium2}
     I -->|텍스트 PDF| P[Docling 파싱]
-    I -->|글자 없는 쪽 포함| O[Docling + OCR]
+    I -->|글자 없는 쪽 포함| O[Docling + RapidOCR<br/>한국어, 팽창 끔]
     P --> K{글자 깨짐 검사<br/>pypdfium2}
     K -->|정상| S[구조화<br/>절·머리글·표·페이지]
     K -->|깨짐| P2[Docling 재파싱<br/>pypdfium2 백엔드]
@@ -172,7 +172,7 @@ flowchart LR
 |---|---|---|---|
 | 1. 가져오기 | Storage 경로, 기대 해시 | 로컬 PDF | 해시가 다르면 중단하고 기록 |
 | 2. 텍스트 층 검사 (pypdfium2) | PDF | 쪽별 글자 수, OCR 대상 쪽 | 텍스트가 없는 페이지 목록을 다음 분기에 넘김 |
-| 3. 파싱 | PDF, OCR 대상 페이지 | Docling 문서 JSON | 한글 비율이 pypdfium2 텍스트보다 크게 낮으면 `pypdfium2` 백엔드로 다시 파싱([Docling 비교](research/docling_parsing_comparison.md)). OCR 실패 페이지는 `ocr_failed`로 표시하고 계속 진행 |
+| 3. 파싱 | PDF, OCR 대상 페이지 | Docling 문서 JSON | 한글 비율이 pypdfium2 텍스트보다 크게 낮으면 `pypdfium2` 백엔드로 다시 파싱([Docling 비교](research/docling_parsing_comparison.md)). OCR 결과도 한글 비율을 검사한다(언어 설정이 빠지면 에러 없이 중국어로 읽음). OCR 실패 페이지는 `ocr_failed`로 표시하고 계속 진행 |
 | 4. 구조화 | Docling JSON | 절 트리(번호 체계로 복원), 페이지 매핑, 반복 머리글·바닥글, 표, 표지 머리글의 보고서 번호 | 절을 인식하지 못하면 페이지 단위로 대체. 행이 0개인 표는 그림처럼 캡션과 위치만 남김 |
 | 5. 청킹 | 구조화 결과 | 청크 목록(JSONL) | — |
 | 6. 임베딩 | 청크 텍스트 | 벡터 | API 오류는 지수 백오프로 재시도 |
@@ -260,7 +260,7 @@ backend/app/
 |---|---|---|
 | 추출용 LLM | 미정 | 한국어 구조화 출력 품질과 비용. 2단계에서 2개 이상 비교 |
 | 임베딩 | KURE v3 (`kure-v3-20261016`), 2048차원 확인 | 청크 텍스트 앞에 붙일 제목·절 경로 형식은 1단계에서 정함 |
-| OCR 엔진 | 10쪽 정답 비교 완료([OCR 비교](research/ocr_engine_comparison.md)). 후보는 Docling + RapidOCR(팽창 끔, 본문 줄 유실 7.8%)과 PaddleOCR(유실 0%, 쪽당 40초) | 흐름 하나 대 유실률 중 선택 |
+| OCR 엔진 | **결정 (2026-12-03): Docling + RapidOCR.** `RapidOcrOptions(lang=["korean"], force_full_page_ocr=True, rapidocr_params={"Det.use_dilation": False})`. 10쪽 정답 비교에서 본문 줄 유실 7.8%, 쪽당 7초([OCR 비교](research/ocr_engine_comparison.md)) | 텍스트 PDF와 같은 Docling 흐름을 유지하려고 PaddleOCR(유실 0%, 쪽당 40초, 구조 정보 없음) 대신 택함. 평가 질문의 근거가 이미지 PDF에서 빠진 것이 확인되면 Docling OCR 플러그인으로 PaddleOCR를 연결하는 방안으로 올린다 |
 | 키워드 검색 위치 | Kiwi + BM25(메모리) 구현 있음 | Neo4j 전문 검색 인덱스에는 한국어 형태소 분석기가 없다. 기준선은 기존 Kiwi BM25를 유지할 가능성이 높다 |
 | Text2Cypher 읽기 전용 보장 | 개발 DB(Desktop)는 Enterprise라 권한 설정이 가능하지만, Community로 옮길 여지를 남기려고 쓰지 않는다 | 읽기 트랜잭션(`execute_read`) 강제와 쓰기 절 차단 검사를 함께 쓴다 |
 | `neo4j-graphrag` 패키지 | 미검토 | 1단계 보고서로 스키마 기반 추출과 출처 연결이 이 설계대로 되는지 비교. 부분 채택 가능 |
