@@ -2,6 +2,8 @@
 
 **현재 작업 · 개발하며 자료 구축.** 표본 조사(2024~2026년 게시 보고서 24건)와 게시판 전체 원본 158건 확보를 마쳤다. 이제 조사 단계를 따로 두지 않고, 원본을 처리해 문서·페이지로 돌아갈 수 있는 청크를 만드는 파이프라인을 개발하면서 자료를 쌓는다. 남은 추출 품질 확인(스캔 문서 OCR 포함)과 범위 결정, 독립 평가 사건 확보는 이 과정에서 함께 한다. [자료 채택 판단](research/dataset_decision.md) · [원본 보관](research/archive_summary.md) · [기본 조사](research/rail_survey.md) · [추가 조사](research/extended_survey.md) · [중간·최종 보고서](research/temporal_report_pairs.md) · [실험 설계](research/experiment_design.md) · [지식 모델 초안](research/knowledge_model.md). 배경과 선택 이유는 [프로젝트 기획](PROJECT_BRIEF.md)에 기록한다.
 
+백엔드 환경은 [실행 안내](../README.md#백엔드-개발-환경)를 따른다. Docling으로 경부고속선 대전–김천구미역 사이 KTX 탈선 보고서 PDF 5~7쪽의 절 제목과 페이지를 확인했다. 다음 추출 검증은 스캔본 한글 OCR과 표 셀의 원문 위치 대조다.
+
 ## 준비
 
 - [x] V1 원본 커밋 고정, 검색 경로 분석, 활성 카드 10장과 근거 대조

@@ -10,9 +10,36 @@
 
 - 선행 팀 프로젝트 ‘Job 지식’의 업로드·카드 생성·하이브리드 검색·근거 표시 경로를 분석하고, 10개 프로젝트의 지식카드와 연결된 원문 청크를 대조했다. 여러 문서를 읽는 수고를 덜어 주는 카드도, 한 문서의 설명을 반복하는 카드도 있었다.
 - V2의 첫 자료 후보로 국내 철도사고 조사보고서를 선정하고, 자료 조사·검색 구현·평가를 같은 버전으로 관리할 모노레포를 구성했다.
-- 국내 보고서 24건으로 표본 조사를 하고, 공식 게시판의 보고서 원본 158건을 확보했다. [자료 채택 판단](docs/research/dataset_decision.md) · [원본 보관](docs/research/archive_summary.md)
-- **현재는 개발 단계다.** 조사 단계를 따로 두지 않고, 원본을 처리·청크화하는 파이프라인을 만들면서 자료를 구축하고 범위를 확인한다. 실행 명령과 성능 측정값은 구현과 실험이 진행되는 대로 추가한다.
+- 국내 보고서 24건으로 표본 조사를 하고, 공식 게시판의 보고서 PDF 원본 158건을 확보해 해시를 검증했다. [자료 채택 판단](docs/research/dataset_decision.md) · [원본 보관](docs/research/archive_summary.md)
+- **현재는 개발 단계다.** 조사 단계를 따로 두지 않고, 원본을 처리·청크화하는 파이프라인을 만들면서 자료를 구축하고 범위를 확인한다. 지금은 백엔드 환경을 구성하고 문서 구조 추출을 검증하고 있다. 실행 명령과 성능 측정값은 구현과 실험이 진행되는 대로 추가한다.
 
 시연 목표는 동일 질문의 기준선 답변과 GraphRAG 답변을 나란히 보여주고, 각 답변에서 조사보고서의 해당 페이지를 열 수 있게 하는 것이다. 개발 환경은 로컬 Docker, 화면은 Next.js, 검색과 평가는 Python으로 계획했다.
 
 [프로젝트 기획](docs/PROJECT_BRIEF.md) · [작업 체크리스트](docs/ROADMAP.md) · [작업 방식](CONTRIBUTING.md)
+
+## 백엔드 개발 환경
+
+저장소 루트에서 Python 3.12용 의존성을 설치한다.
+
+```powershell
+uv sync --project backend --locked
+```
+
+새 클론에서는 `.env.example`을 루트 `.env`로 복사하고 `NEO4J_PASSWORD`에 8자 이상의 비밀번호를 설정한다. Docker Compose는 따옴표 없는 값의 `$`를 변수로 해석하므로 비밀번호는 `NEO4J_PASSWORD='비밀번호'`처럼 작은따옴표로 감싼다. 볼륨을 이미 만든 뒤라면 저장된 비밀번호를 바꾸거나 볼륨을 다시 만들어야 새 값이 적용된다. Docker Desktop 실행 후 다음 명령으로 Neo4j를 시작한다.
+
+```powershell
+docker compose up -d neo4j
+```
+
+Neo4j Browser는 `http://127.0.0.1:7474`, Python 드라이버는 `bolt://127.0.0.1:7687`로 연결한다. 사용자 이름은 `neo4j`다. 데이터는 Docker 볼륨에 보존되며 초기 비밀번호는 볼륨을 처음 만들 때 적용된다.
+
+KURE v3 API를 연결할 때는 `KURE_API_URL`에 임베딩 요청을 보낼 전체 주소, `KURE_API_KEY`에 발급 키, `KURE_MODEL`에 제공처의 모델 ID를 넣는다. 백엔드 스크립트는 루트에서 `uv run --project backend --env-file .env python ...`으로 실행할 수 있다.
+
+FastAPI와 Uvicorn은 Next.js가 호출할 Python API에 사용한다. 키워드 검색 기준선은 Kiwi로 한국어를 형태소 단위로 나눈 뒤 BM25로 점수를 계산한다. 개발 환경에는 pytest도 설치된다.
+
+기존 보고서 수집과 PDF 검증에 필요한 조사 패키지는 다음 명령으로 설치하고 표본을 검증한다.
+
+```powershell
+uv sync --project backend --locked --group research
+uv run --project backend --locked --group research python docs/research/validate_corpus.py
+```
