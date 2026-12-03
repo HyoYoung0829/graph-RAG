@@ -15,6 +15,9 @@
     rapid_paddlelike RapidOCR 단독, 검출·인식 설정을 PaddleOCR 3.7 기본값에 맞춤
                     (server 검출, 팽창 끔, box_thresh 0.6, unclip_ratio 1.5, text_score 0)
     docling_rapid_nodil  Docling + RapidOCR, 검출 영역 팽창(Det.use_dilation)을 끔
+    rapid_nodil_nocls    RapidOCR 단독, 팽창 끔 + 글자 방향 분류기(use_cls) 끔
+    docling_rapid_nodil_nocls  Docling + RapidOCR, 팽창 끔 + 글자 방향 분류기 끔
+    docling_rapid_final  Docling + RapidOCR, 팽창 끔 + 분류기 끔 + 영역 방향 감지(detect_orientation) 켬. 인제스트 설정
     docling_easy    Docling + EasyOCR (ko, en)
     paddle          PaddleOCR 3.7 단독 (korean_PP-OCRv5_mobile_rec + PP-OCRv5_server_det)
 
@@ -42,6 +45,9 @@
     uv run --project backend --group research python docs/research/ocr_compare.py run rapid_score0
     uv run --project backend --group research python docs/research/ocr_compare.py run rapid_nodil
     uv run --project backend --group research python docs/research/ocr_compare.py run rapid_paddlelike
+    uv run --project backend --group research python docs/research/ocr_compare.py run rapid_nodil_nocls
+    uv run --project backend --group research python docs/research/ocr_compare.py run docling_rapid_nodil_nocls
+    uv run --project backend --group research python docs/research/ocr_compare.py run docling_rapid_final
     uv run --project backend --group research --with easyocr python docs/research/ocr_compare.py run docling_easy
     uv run --with pypdfium2 --with paddleocr==3.7.0 --with paddlepaddle==3.3.1 python docs/research/ocr_compare.py run paddle
     uv run --with rapidfuzz python docs/research/ocr_compare.py score
@@ -95,6 +101,12 @@ def docling_converter(engine: str):
         ocr = RapidOcrOptions(lang=["korean"], force_full_page_ocr=True)
     elif engine == "docling_rapid_nodil":
         ocr = RapidOcrOptions(lang=["korean"], force_full_page_ocr=True, rapidocr_params={"Det.use_dilation": False})
+    elif engine == "docling_rapid_nodil_nocls":
+        ocr = RapidOcrOptions(lang=["korean"], force_full_page_ocr=True, use_cls=False,
+                              rapidocr_params={"Det.use_dilation": False})
+    elif engine == "docling_rapid_final":
+        ocr = RapidOcrOptions(lang=["korean"], force_full_page_ocr=True, use_cls=False, detect_orientation=True,
+                              rapidocr_params={"Det.use_dilation": False})
     else:
         ocr = EasyOcrOptions(lang=["ko", "en"], force_full_page_ocr=True)
     opts = PdfPipelineOptions(do_ocr=True, do_table_structure=True, ocr_options=ocr)
@@ -109,7 +121,7 @@ def docling_converter(engine: str):
     return run
 
 
-def rapid_engine(det: str = "mobile", text_score: float = 0.5, dilation: bool = True, **det_params):
+def rapid_engine(det: str = "mobile", text_score: float = 0.5, dilation: bool = True, cls: bool = True, **det_params):
     from rapidocr import RapidOCR
     from rapidocr.utils.typings import LangRec, ModelType, OCRVersion
 
@@ -138,6 +150,9 @@ def paddle_engine():
 def run(engine: str) -> None:
     fn = {"docling_rapid": lambda: docling_converter(engine), "docling_easy": lambda: docling_converter(engine),
           "docling_rapid_nodil": lambda: docling_converter(engine),
+          "docling_rapid_nodil_nocls": lambda: docling_converter(engine),
+          "docling_rapid_final": lambda: docling_converter(engine),
+          "rapid_nodil_nocls": lambda: rapid_engine(dilation=False, cls=False),
           "rapid": rapid_engine, "rapid_server": lambda: rapid_engine("server"),
           "rapid_score0": lambda: rapid_engine(text_score=0.0),
           "rapid_nodil": lambda: rapid_engine(dilation=False),

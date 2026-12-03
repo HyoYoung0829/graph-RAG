@@ -41,7 +41,7 @@ flowchart LR
     direction TB
     F[가져오기·해시 검증] --> I{텍스트 층 검사<br/>pypdfium2}
     I -->|텍스트 PDF| P[Docling 파싱]
-    I -->|글자 없는 쪽 포함| O[Docling + RapidOCR<br/>한국어, 팽창 끔]
+    I -->|글자 없는 쪽 포함| O[Docling + RapidOCR<br/>한국어, 팽창·방향 분류기 끔]
     P --> K{글자 깨짐 검사<br/>pypdfium2}
     K -->|정상| S[구조화<br/>절·머리글·표·페이지]
     K -->|깨짐| P2[Docling 재파싱<br/>pypdfium2 백엔드]
@@ -260,7 +260,7 @@ backend/app/
 |---|---|---|
 | 추출용 LLM | 미정 | 한국어 구조화 출력 품질과 비용. 2단계에서 2개 이상 비교 |
 | 임베딩 | KURE v3 (`kure-v3-20261016`), 2048차원 확인 | 청크 텍스트 앞에 붙일 제목·절 경로 형식은 1단계에서 정함 |
-| OCR 엔진 | **결정 (2026-12-03): Docling + RapidOCR.** `RapidOcrOptions(lang=["korean"], force_full_page_ocr=True, rapidocr_params={"Det.use_dilation": False})`. 10쪽 정답 비교에서 본문 줄 유실 7.8%, 쪽당 7초([OCR 비교](research/ocr_engine_comparison.md)) | 텍스트 PDF와 같은 Docling 흐름을 유지하려고 PaddleOCR(유실 0%, 쪽당 40초, 구조 정보 없음) 대신 택함. 평가 질문의 근거가 이미지 PDF에서 빠진 것이 확인되면 Docling OCR 플러그인으로 PaddleOCR를 연결하는 방안으로 올린다 |
+| OCR 엔진 | **결정 (2026-12-03): Docling + RapidOCR.** `RapidOcrOptions(lang=["korean"], force_full_page_ocr=True, use_cls=False, detect_orientation=True, rapidocr_params={"Det.use_dilation": False})`. 10쪽 정답 비교에서 본문 줄 유실 2.8%. 스캔본 1건(45쪽) 전체 점검에서 본문 유실 0줄, 쪽당 3.4초. 글자 방향 분류기(`use_cls`)는 바로 선 줄을 잘못 뒤집어 버리므로 끈다([OCR 비교](research/ocr_engine_comparison.md)) | 텍스트 PDF와 같은 Docling 흐름을 유지하려고 PaddleOCR(유실 0%, 쪽당 40초, 구조 정보 없음) 대신 택함. 평가 질문의 근거가 이미지 PDF에서 빠진 것이 확인되면 Docling OCR 플러그인으로 PaddleOCR를 연결하는 방안으로 올린다 |
 | 키워드 검색 위치 | Kiwi + BM25(메모리) 구현 있음 | Neo4j 전문 검색 인덱스에는 한국어 형태소 분석기가 없다. 기준선은 기존 Kiwi BM25를 유지할 가능성이 높다 |
 | Text2Cypher 읽기 전용 보장 | 개발 DB(Desktop)는 Enterprise라 권한 설정이 가능하지만, Community로 옮길 여지를 남기려고 쓰지 않는다 | 읽기 트랜잭션(`execute_read`) 강제와 쓰기 절 차단 검사를 함께 쓴다 |
 | `neo4j-graphrag` 패키지 | 미검토 | 1단계 보고서로 스키마 기반 추출과 출처 연결이 이 설계대로 되는지 비교. 부분 채택 가능 |
