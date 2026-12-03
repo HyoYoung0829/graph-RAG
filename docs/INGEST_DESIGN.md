@@ -1,0 +1,224 @@
+# 인제스트 파이프라인 설계 초안
+
+작성일 2026-12-03. 구현 전 설계 초안이다. 그래프 스키마와 단계 경계는 보고서 1건을 끝까지 처리해 본 뒤 고친다. 지식 모델의 근거는 [지식 모델 초안](research/knowledge_model.md)과 [실험 설계](research/experiment_design.md)에 있다.
+
+## 목적과 범위
+
+Supabase Storage의 철도사고 조사보고서 원본(158건)을 읽어 **Neo4j 지식 그래프와 검색 인덱스**를 만든다. 결과물은 고정된 세 가지 검색 방식이 그대로 쓸 수 있어야 한다.
+
+| 검색 방식 | 인제스트가 만들어야 하는 것 |
+|---|---|
+| 벡터 검색 | `Chunk` 노드의 임베딩과 Neo4j 벡터 인덱스. 각 청크는 보고서 버전·절·PDF 페이지로 돌아갈 수 있어야 한다. |
+| 그래프 탐색 | 사건·보고서·조사 결과·안전권고·기관 노드와 관계. 모든 도메인 노드는 근거 청크와 연결된다. |
+| Text2Cypher | 고정되고 문서화된 스키마(라벨·관계·속성 이름과 값 형식). 자유 추출로 스키마가 늘어나지 않게 한다. |
+
+글로벌 서치(커뮤니티 요약)는 이번 범위가 아니다. 필요해지면 전체 단계에 추가한다.
+
+## 설계 원칙
+
+1. **멱등성.** 같은 PDF(같은 SHA-256)와 같은 단계 버전으로 다시 실행하면 그래프와 인덱스가 바뀌지 않는다. 모든 쓰기는 고유 키 기반 `MERGE`다.
+2. **단계별 산출물 캐시.** 각 단계 결과를 `(sha256, 단계, 단계 버전)` 키로 저장한다. 청킹 규칙만 바꾸면 파싱은 다시 하지 않고, LLM 추출 비용도 반복하지 않는다.
+3. **근거 없는 사실은 적재하지 않는다.** 도메인 노드와 관계는 근거 청크와 PDF 페이지를 반드시 가진다. 근거를 확인하지 못한 추출 결과는 `needs_review`로 보류한다.
+4. **규칙 우선, LLM은 필요한 곳만.** 보고서 번호·날짜·권고 목록·수신 기관처럼 문서 구조에서 결정되는 값은 규칙으로 뽑는다. LLM은 조사 결과와 권고의 연결, 과거 사건 참조처럼 문맥 판단이 필요한 관계에 쓴다.
+5. **시점 정보 보존.** 사고 발생일, 보고서 표기일, 게시판 등록일, 수집 시각을 서로 다른 속성으로 둔다. 질의 시점 필터가 벡터 검색과 그래프 탐색에 똑같이 적용될 수 있어야 한다.
+
+## 전체 구조
+
+```mermaid
+flowchart LR
+  subgraph SRC[원본]
+    ST[(Supabase Storage<br/>reports/게시물ID/sha256.pdf)]
+    MF[[manifests/railway_archive.json]]
+  end
+
+  subgraph RUN[일괄 실행기 · Python]
+    DS[대상 선정<br/>manifest ↔ 처리 기록 비교]
+    Q[문서 큐<br/>동시 실행 수 제한]
+    LG[(처리 기록<br/>SQLite)]
+  end
+
+  subgraph DOC[문서 1건 처리 · LangGraph]
+    direction TB
+    F[가져오기·해시 검증] --> I{텍스트 층 검사}
+    I -->|텍스트 PDF| P[Docling 파싱]
+    I -->|스캔 페이지 포함| O[Docling + OCR]
+    P --> S[구조화<br/>절·머리글·표·페이지]
+    O --> S
+    S --> C[청킹]
+    C --> E[임베딩 · KURE]
+    S --> R[규칙 추출<br/>표지·권고·수신 기관]
+    C --> X[LLM 추출 · LangChain<br/>조사 결과·연결·참조]
+    R --> V{검증<br/>스키마·근거 인용}
+    X --> V
+    V -->|실패, 재시도 횟수 남음| X
+    V -->|실패, 횟수 초과| HR[검토 대기]
+    V -->|통과| W[그래프 적재<br/>MERGE]
+    E --> W
+  end
+
+  subgraph GLB[전체 단계 · Python]
+    ER[개체 해소<br/>기관 별칭·사건 병합 후보]
+    IX[인덱스·제약 생성]
+    QA[적재 점검 보고서]
+  end
+
+  subgraph STORE[저장소]
+    N4[(Neo4j<br/>그래프 + 벡터 인덱스)]
+    AR[(단계 산출물<br/>data/processed/ingest)]
+  end
+
+  MF --> DS
+  DS --> Q --> F
+  ST --> F
+  F -. 상태 .-> LG
+  W -. 상태 .-> LG
+  W --> N4
+  S & C & E & R & X -. 캐시 .-> AR
+  N4 --> ER --> N4
+  N4 --> IX
+  N4 --> QA
+```
+
+역할 분담은 다음과 같다.
+
+| 구성 | 담당 | 쓰는 도구 | 이유 |
+|---|---|---|---|
+| 일괄 실행기 | 대상 선정, 동시 실행, 실패 문서 재실행, 처리 기록 | Python (`asyncio`), SQLite | 문서 목록을 다루는 일은 LangGraph 그래프 하나의 실행 단위와 맞지 않는다. |
+| 문서 1건 처리 | 가져오기부터 그래프 적재까지 | LangGraph | OCR 분기와 "추출 → 검증 → 재추출" 반복 루프가 실제로 있다. |
+| LLM 추출 | 구조화 출력, 모델 교체 | LangChain (`with_structured_output`) | 추출 모델을 바꿔 가며 비교하는 실험을 같은 코드로 한다. |
+| 전체 단계 | 개체 해소, 인덱스, 점검 | Python + Cypher | 모든 문서가 적재된 뒤에만 할 수 있는 작업이다. |
+
+각 단계의 로직은 LangGraph를 import하지 않는 일반 함수로 둔다. LangGraph 노드는 그 함수를 호출하고 상태를 갱신하는 얇은 래퍼다.
+
+## 그래프 스키마
+
+```mermaid
+flowchart LR
+  R[Report] -->|HAS_VERSION| RV[ReportVersion]
+  RV -->|HAS_SECTION| SE[Section]
+  SE -->|HAS_CHUNK| CH[Chunk]
+  CH -->|NEXT| CH
+  R -->|ABOUT| IN[Incident]
+  R -->|REFERENCES| IN
+  FI[Finding] -->|STATED_IN| R
+  FI -->|ABOUT| IN
+  RE[Recommendation] -->|ISSUED_IN| R
+  RE -->|ADDRESSED_TO| OR[Organization]
+  RE -->|BASED_ON| FI
+  FI -->|EVIDENCED_BY| CH
+  RE -->|EVIDENCED_BY| CH
+  CH -->|MENTIONS| IN
+  CH -->|MENTIONS| OR
+```
+
+### 문서 계층 (규칙으로 생성, LLM 불필요)
+
+| 라벨 | 고유 키 | 주요 속성 |
+|---|---|---|
+| `Report` | `report_id` (게시물 ID) | `title`, `report_no`(예: ARAIB/R 2026-6), `stage`(`preliminary`·`final`), `board_registered_on`, `report_dated_on` |
+| `ReportVersion` | `sha256` | `storage_path`, `collected_at`, `page_count`, `parse_status`, `ocr_pages` |
+| `Section` | `section_id` (sha256 + 절 경로) | `heading`, `path`(예: `2.분석 > 2.3 신호`), `kind`(`overview`·`facts`·`analysis`·`conclusion`·`recommendation`·`other`), `order` |
+| `Chunk` | `chunk_id` (sha256 + 순번 + 청커 버전) | `text`, `page_start`, `page_end`(1부터 시작하는 PDF 페이지), `printed_pages`, `has_table`, `header_text`, `embedding`, `chunker_version` |
+
+### 도메인 계층 (규칙 + LLM 추출)
+
+| 라벨 | 고유 키 | 주요 속성 | 추출 방법 |
+|---|---|---|---|
+| `Incident` | `incident_id` (내부 ID) | `occurred_on`, `line`, `location`, `train_no`, `incident_type`, `date_conflict` | 표지·사고 개요에서 규칙 추출. 사건 병합은 전체 단계에서 |
+| `Finding` | `finding_id` (sha256 + 순번) | `text`, `kind`(`cause`·`contributing_factor`·`fact`), `review_status` | LLM, 결론 절 대상 |
+| `Recommendation` | `recommendation_id` (sha256 + 권고 번호) | `number`, `text`, `kind`(`urgent`·`final`), `review_status` | 권고 절에서 규칙 추출, 실패하면 LLM |
+| `Organization` | `org_id` (정규화 이름) | `name`, `aliases` | 권고 수신자에서 규칙 추출, 별칭은 전체 단계에서 정리 |
+
+### 관계 규칙
+
+- `Recommendation -[:BASED_ON]-> Finding`은 **원문이 명시적으로 연결할 때만** 만든다. 같은 보고서에 있다는 이유만으로 연결하지 않는다.
+- `Report -[:REFERENCES]-> Incident`는 다른 사건을 명시적으로 언급한 경우다(예: 북영천–화산 보고서 표 29의 영천삼각선 사고).
+- `EVIDENCED_BY` 관계는 `page`와 `quote`(근거 인용 원문) 속성을 가진다.
+- 모든 도메인 노드와 관계는 `extractor`(규칙·모델 이름)와 `extract_version`을 가진다. 다시 추출할 때 덮어쓰지 않고 버전을 구분할 수 있게 한다.
+
+### 지식 모델 초안과의 차이
+
+[지식 모델 초안](research/knowledge_model.md)은 모든 사실을 일반화된 `Claim`·`Evidence` 노드로 표현한다. 이 설계는 `Finding`·`Recommendation`처럼 **구체적인 라벨이 곧 주장**이 되도록 바꿨다.
+
+이유는 Text2Cypher 때문이다. `(:Claim {type:'recommendation'})`처럼 한 단계 감싼 스키마는 생성되는 Cypher가 길어지고 틀리기 쉽다. 대신 출처와 검토 상태는 각 노드의 속성과 `EVIDENCED_BY` 관계로 유지한다. 사고일처럼 원문끼리 충돌하는 속성만 예외로 둔다. 충돌이 있으면 `Incident.date_conflict = true`로 표시하고, 각 표기를 `(:DateClaim)-[:EVIDENCED_BY]->(:Chunk)`로 보존한다.
+
+## 단계별 입출력
+
+| 단계 | 입력 | 출력 (캐시) | 실패 처리 |
+|---|---|---|---|
+| 1. 가져오기 | Storage 경로, 기대 해시 | 로컬 PDF | 해시가 다르면 중단하고 기록 |
+| 2. 텍스트 층 검사 | PDF | 페이지별 텍스트 유무·글꼴 매핑 이상 | 텍스트가 없는 페이지 목록을 다음 분기에 넘김 |
+| 3. 파싱 | PDF, OCR 대상 페이지 | Docling 문서 JSON | OCR 실패 페이지는 `ocr_failed`로 표시하고 계속 진행 |
+| 4. 구조화 | Docling JSON | 절 트리, 페이지 매핑, 반복 머리글·바닥글, 표 | 절을 인식하지 못하면 페이지 단위로 대체 |
+| 5. 청킹 | 구조화 결과 | 청크 목록(JSONL) | — |
+| 6. 임베딩 | 청크 텍스트 | 벡터 | API 오류는 지수 백오프로 재시도 |
+| 7. 규칙 추출 | 구조화 결과 | 보고서·사건 메타데이터, 권고 목록, 수신 기관 | 필수 값이 없으면 LLM 추출 대상으로 넘김 |
+| 8. LLM 추출 | 결론·권고 절 청크, 스키마 | 조사 결과, 권고–조사 결과 연결, 사건 참조 | — |
+| 9. 검증 | 추출 결과, 청크 | 통과·실패 사유 | 실패하면 사유를 넣어 8단계 재시도(최대 2회), 그래도 실패하면 검토 대기 |
+| 10. 적재 | 위 산출물 전체 | Neo4j 노드·관계 | 트랜잭션 단위는 문서 1건. 실패하면 문서 전체를 롤백하고 기록 |
+
+### 청킹 규칙
+
+- 절 경계를 넘지 않는다. 절이 길면 문단 단위로 나누고, 앞 청크와 일부를 겹친다.
+- 각 청크에 보고서 제목과 절 경로를 앞에 붙여 임베딩한다. 원문 텍스트는 따로 저장해 근거 표시에 쓴다.
+- 표는 표 단위로 청크를 만들고, 표 제목과 표 밖 단위 표기를 함께 넣는다.
+- **반복 머리글은 본문에서 떼어 `header_text` 속성으로 보관한다.** 서울역 보고서의 잘못된 머리글이 도안–증평 검색을 오염시킨 사례가 있다([추가 조사](research/extended_survey.md)).
+- 청크 크기와 겹침은 기준선 실험에서 정한다. 초기값은 한국어 기준 약 500~800자다.
+
+### 검증 규칙
+
+- 출력이 스키마(Pydantic)를 통과하는가?
+- 추출 항목마다 `quote`가 해당 청크 원문에 실제로 있는가? 공백만 정규화하고 비교한다.
+- `BASED_ON` 연결이 같은 보고서 안의 항목끼리인가?
+- 권고 번호가 중복되거나 누락되지 않았는가? 규칙 추출 결과와 개수를 대조한다.
+
+## 전체 단계
+
+1. **개체 해소.** 기관은 별칭 사전과 정규화 규칙으로 합친다(예: "한국철도공사", "코레일"). 사건은 발생일·노선·위치·열차 번호가 모두 일치할 때만 자동으로 합친다. 일부만 일치하면 `POSSIBLY_SAME` 후보 관계를 만들고 사람이 판단한다. 북영천–금호와 북영천–화산처럼 비슷하지만 다른 사건은 자동 병합하면 안 된다.
+2. **인덱스와 제약.** 고유 키 제약, `Chunk.embedding` 벡터 인덱스, 날짜 속성 인덱스를 만든다.
+3. **점검 보고서.** 문서별 페이지·청크·노드 수, OCR 페이지 수, 검토 대기 항목, 근거 없는 노드 수(0이어야 함)를 남긴다.
+
+## 처리 기록과 재실행
+
+SQLite 처리 기록(`data/processed/ingest/ledger.sqlite`)에 문서별·단계별 상태, 단계 버전, 소요 시간, 오류를 남긴다.
+
+- 기본 실행은 기록에 없거나 실패한 문서만 처리한다.
+- 특정 단계의 버전을 올리면 그 단계부터 다시 처리한다.
+- LangGraph 상태에는 문서 ID와 산출물 경로만 담는다. 청크 본문과 벡터 같은 큰 데이터는 넣지 않는다.
+
+Neo4j 적재는 성공했는데 처리 기록 갱신이 실패할 수 있다. 이때 다시 실행해도 `MERGE` 덕분에 결과가 같으므로, 처리 기록이 아니라 그래프를 기준으로 복구할 수 있다.
+
+## 코드 배치 (예정)
+
+```
+backend/app/
+  ingest/
+    stages/        단계별 순수 함수 (fetch, inspect, parse, structure, chunk, embed, extract_rules, extract_llm, validate, load)
+    flow.py        문서 1건 처리 LangGraph 구성
+    runner.py      일괄 실행기와 처리 기록
+    resolve.py     개체 해소
+    indexes.py     제약·인덱스 생성
+  graph/
+    schema.py      노드·관계·추출 출력의 Pydantic 모델 (Text2Cypher 스키마 설명의 단일 출처)
+    schema.cypher  제약·인덱스 정의
+```
+
+## 구현 순서
+
+1. **보고서 1건, 문서 계층만:** 가져오기 → 파싱 → 구조화 → 청킹 → 임베딩 → 적재. 벡터 검색으로 원문 페이지가 돌아오는지 확인한다.
+2. **같은 1건에 도메인 계층 추가:** 규칙 추출 → LLM 추출 → 검증. 사람이 만든 정답 목록과 대조한다.
+3. **시간 쌍과 참조 사례 포함 5건 안팎:** 개체 해소와 `REFERENCES` 관계를 확인한다.
+4. **텍스트 PDF 전체**, 그다음 **스캔 PDF(OCR) 포함 158건 전체**.
+5. 이 그래프 위에서 벡터 검색, 그래프 탐색, Text2Cypher 검색을 구현한다.
+
+## 결정이 필요한 항목
+
+| 항목 | 현재 상태 | 결정 기준 |
+|---|---|---|
+| 추출용 LLM | 미정 | 한국어 구조화 출력 품질과 비용. 2단계에서 2개 이상 비교 |
+| 임베딩 | KURE v3 API (URL·키·모델 ID 미입력) | 벡터 차원을 확인한 뒤 인덱스 생성 |
+| OCR 엔진 | PaddleOCR·Tesseract.js를 한 쪽씩만 시험 | 스캔 보고서 몇 쪽을 손으로 교정한 정답과 비교 |
+| 키워드 검색 위치 | Kiwi + BM25(메모리) 구현 있음 | Neo4j 전문 검색 인덱스에는 한국어 형태소 분석기가 없다. 기준선은 기존 Kiwi BM25를 유지할 가능성이 높다 |
+| Text2Cypher 읽기 전용 보장 | Neo4j 5 Community는 세부 권한(RBAC)이 없다 | 읽기 트랜잭션(`execute_read`) 강제와 쓰기 절 차단 검사를 함께 쓴다 |
+| `neo4j-graphrag` 패키지 | 미검토 | 1단계 보고서로 스키마 기반 추출과 출처 연결이 이 설계대로 되는지 비교. 부분 채택 가능 |
+| 원문 재배포 | 공개 저장소에 PDF·본문을 올리지 않음 | 산출물 캐시(`data/processed/`)도 Git에서 제외 |
