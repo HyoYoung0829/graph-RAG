@@ -35,7 +35,7 @@ Neo4j Browser는 `http://127.0.0.1:7474`, Python 드라이버는 `bolt://127.0.0
 
 KURE v3 API를 연결할 때는 `KURE_API_URL`에 임베딩 요청을 보낼 전체 주소, `KURE_API_KEY`에 발급 키, `KURE_MODEL`에 제공처의 모델 ID를 넣는다. 백엔드 스크립트는 루트에서 `uv run --project backend --env-file .env python ...`으로 실행할 수 있다.
 
-FastAPI와 Uvicorn은 Next.js가 호출할 Python API에 사용한다. 키워드 검색 기준선은 Kiwi로 한국어를 형태소 단위로 나눈 뒤 BM25로 점수를 계산한다. 개발 환경에는 pytest도 설치된다.
+FastAPI와 Uvicorn은 Next.js가 호출할 Python API에 사용한다. 키워드 검색 기준선은 Kiwi로 한국어를 형태소 단위로 나눈 뒤 bm25s로 BM25 점수를 계산한다. 개발 환경에는 pytest도 설치된다.
 
 기존 보고서 수집과 PDF 검증에 필요한 조사 패키지는 다음 명령으로 설치하고 표본을 검증한다.
 
