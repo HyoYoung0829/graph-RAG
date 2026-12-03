@@ -39,10 +39,13 @@ flowchart LR
 
   subgraph DOC[문서 1건 처리 · LangGraph]
     direction TB
-    F[가져오기·해시 검증] --> I{텍스트 층 검사}
+    F[가져오기·해시 검증] --> I{텍스트 층 검사<br/>pypdfium2}
     I -->|텍스트 PDF| P[Docling 파싱]
-    I -->|스캔 페이지 포함| O[Docling + OCR]
-    P --> S[구조화<br/>절·머리글·표·페이지]
+    I -->|글자 없는 쪽 포함| O[Docling + OCR]
+    P --> K{글자 깨짐 검사<br/>pypdfium2}
+    K -->|정상| S[구조화<br/>절·머리글·표·페이지]
+    K -->|깨짐| P2[Docling 재파싱<br/>pypdfium2 백엔드]
+    P2 --> S
     O --> S
     S --> C[청킹]
     C --> E[임베딩 · KURE]
@@ -83,12 +86,33 @@ flowchart LR
 
 | 구성 | 담당 | 쓰는 도구 | 이유 |
 |---|---|---|---|
+| PDF 검사 | OCR 대상 판별, 파싱 결과의 글자 깨짐 검사 | pypdfium2 | 내용은 뽑지 않는 검사 전용. 아래 "파서 역할" 참고 |
 | 일괄 실행기 | 대상 선정, 동시 실행, 실패 문서 재실행, 처리 기록 | Python (`asyncio`), SQLite | 문서 목록을 다루는 일은 LangGraph 그래프 하나의 실행 단위와 맞지 않는다. |
 | 문서 1건 처리 | 가져오기부터 그래프 적재까지 | LangGraph | OCR 분기와 "추출 → 검증 → 재추출" 반복 루프가 실제로 있다. |
 | LLM 추출 | 구조화 출력, 모델 교체 | LangChain (`with_structured_output`) | 추출 모델을 바꿔 가며 비교하는 실험을 같은 코드로 한다. |
 | 전체 단계 | 개체 해소, 인덱스, 점검 | Python + Cypher | 모든 문서가 적재된 뒤에만 할 수 있는 작업이다. |
 
 각 단계의 로직은 LangGraph를 import하지 않는 일반 함수로 둔다. LangGraph 노드는 그 함수를 호출하고 상태를 갱신하는 얇은 래퍼다.
+
+### 파서 역할: Docling과 pypdfium2
+
+**문서 내용을 뽑는 도구는 Docling 하나다.** 청크·표·절 구조는 모두 Docling 결과에서 나온다. pypdfium2는 Docling 앞뒤에서 검사만 하고, 그 텍스트는 청크나 그래프에 들어가지 않는다.
+
+| 시점 | 검사 | 왜 Docling만으로 안 되는가 |
+|---|---|---|
+| 파싱 전 | 쪽별 글자 수로 OCR 대상 판별 (30자 미만인 쪽이 절반 이상이면 이미지 PDF) | 이미지 PDF는 글자가 수십 개 조각 이미지로 쪼개져 있어 Docling의 이미지 면적 기준 OCR이 걸릴지 보장이 없다. 반대로 텍스트 PDF의 사진에까지 OCR이 돌면 느려지고 잡음이 섞인다. |
+| 파싱 후 | Docling 결과와 pypdfium2 텍스트의 한글 비율 비교. 크게 낮으면 Docling을 pypdfium2 백엔드로 재파싱 | 깨진 결과도 글자 수는 정상이라 Docling 출력만 봐서는 알 수 없다. 원본과 비교해야 한다. |
+
+근거 (2026-12-03 측정, [Docling 비교](research/docling_parsing_comparison.md)):
+
+- Docling 기본 백엔드는 `Acrobat Distiller with ezUniHFT`로 만든 텍스트 PDF 5건에서 한글을 전부 깨뜨렸다(한글 비율 0). 같은 5건을 pypdfium2는 정상으로 읽는다(0.75~0.86).
+- pypdfium2로 158건 7,164쪽의 쪽별 글자 수를 다시 세었더니 이미지 PDF 판정이 PyMuPDF와 28건 모두 같았다. 걸린 시간은 36초(쪽당 약 5ms)다. Docling은 쪽당 약 1.15초다.
+
+PyMuPDF가 아니라 pypdfium2를 쓰는 이유:
+
+- **라이선스.** PyMuPDF는 AGPL-3.0(또는 유료 상용)이다. 네트워크 서비스로 제공하면 소스 공개 의무가 생길 수 있어 사내 시스템에서는 피하는 편이다. pypdfium2는 Apache-2.0/BSD 계열이다.
+- **의존성.** pypdfium2는 Docling을 설치할 때 이미 함께 들어온다. 새 의존성이 없다.
+- PyMuPDF는 `docs/research/` 분석 스크립트에서만 쓰고 인제스트 코드에는 넣지 않는다.
 
 ## 그래프 스키마
 
@@ -147,8 +171,8 @@ flowchart LR
 | 단계 | 입력 | 출력 (캐시) | 실패 처리 |
 |---|---|---|---|
 | 1. 가져오기 | Storage 경로, 기대 해시 | 로컬 PDF | 해시가 다르면 중단하고 기록 |
-| 2. 텍스트 층 검사 | PDF | 페이지별 텍스트 유무·글꼴 매핑 이상 | 텍스트가 없는 페이지 목록을 다음 분기에 넘김 |
-| 3. 파싱 | PDF, OCR 대상 페이지 | Docling 문서 JSON | 한글 비율이 PyMuPDF보다 크게 낮으면 `pypdfium2` 백엔드로 다시 파싱([Docling 비교](research/docling_parsing_comparison.md)). OCR 실패 페이지는 `ocr_failed`로 표시하고 계속 진행 |
+| 2. 텍스트 층 검사 (pypdfium2) | PDF | 쪽별 글자 수, OCR 대상 쪽 | 텍스트가 없는 페이지 목록을 다음 분기에 넘김 |
+| 3. 파싱 | PDF, OCR 대상 페이지 | Docling 문서 JSON | 한글 비율이 pypdfium2 텍스트보다 크게 낮으면 `pypdfium2` 백엔드로 다시 파싱([Docling 비교](research/docling_parsing_comparison.md)). OCR 실패 페이지는 `ocr_failed`로 표시하고 계속 진행 |
 | 4. 구조화 | Docling JSON | 절 트리(번호 체계로 복원), 페이지 매핑, 반복 머리글·바닥글, 표, 표지 머리글의 보고서 번호 | 절을 인식하지 못하면 페이지 단위로 대체. 행이 0개인 표는 그림처럼 캡션과 위치만 남김 |
 | 5. 청킹 | 구조화 결과 | 청크 목록(JSONL) | — |
 | 6. 임베딩 | 청크 텍스트 | 벡터 | API 오류는 지수 백오프로 재시도 |
