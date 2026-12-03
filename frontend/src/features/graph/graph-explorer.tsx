@@ -139,7 +139,7 @@ function Overview({ graph, adjacency, nodes, onSelect }: { graph: KnowledgeGraph
     <div className="space-y-5 px-5 py-5">
       <div className="flex items-start gap-3 rounded-xl bg-paper px-3.5 py-3 text-[0.8125rem] leading-5 text-ink-muted ring-1 ring-inset ring-line">
         <MousePointerClick className="mt-0.5 size-4 shrink-0" aria-hidden />
-        <p>점을 누르면 연결된 사건·권고·기관과 그 관계의 근거 문단을 볼 수 있습니다. 왼쪽에서 이름으로 찾을 수도 있습니다.</p>
+        <p>점을 누르면 연결된 사건·권고·기관과 그 관계의 근거 문단을 볼 수 있습니다. 이름으로 찾으면 선택한 항목의 주변 연결부터 볼 수 있습니다.</p>
       </div>
       <section>
         <h3 className="text-xs font-semibold text-ink-subtle">그래프의 구성</h3>
@@ -223,7 +223,7 @@ export function GraphExplorer() {
   if (resource.status === "error") return <StateMessage tone="error" title="지식 그래프를 불러오지 못했습니다" onRetry={retry}>{resource.message}</StateMessage>;
 
   return (
-    <div className="grid gap-4 lg:h-[calc(100dvh-14rem)] lg:min-h-[36rem] lg:grid-cols-[16.5rem_minmax(0,1fr)] xl:grid-cols-[16.5rem_minmax(0,1fr)_22rem]">
+    <div className="grid gap-4 lg:h-[calc(100dvh-14rem)] lg:min-h-[36rem] lg:grid-cols-[16.5rem_minmax(0,1fr)] xl:grid-cols-[13.5rem_minmax(0,1fr)_18rem]">
       <aside aria-label="그래프 필터" className="order-2 space-y-5 lg:order-none overflow-y-auto rounded-2xl bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-line">
         <div>
           <SearchInput label="노드 찾기" value={search} onChange={setSearch} placeholder="사건, 기관, 권고 번호…" delay={120} />
@@ -232,7 +232,7 @@ export function GraphExplorer() {
               {matches.length === 0 && <li className="px-2 py-1.5 text-xs text-ink-subtle">찾은 노드가 없습니다.</li>}
               {matches.map((node) => (
                 <li key={node.id}>
-                  <button type="button" onClick={() => { select(node.id); setSearch(""); }} className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-sunken">
+                  <button type="button" onClick={() => { update({ node: node.id, depth: "1" }); setSearch(""); }} className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-sunken">
                     <TypeDot type={node.type} className="mt-1.5" />
                     <span className="min-w-0">
                       <span className="block truncate text-[0.8125rem] font-medium">{node.label}</span>

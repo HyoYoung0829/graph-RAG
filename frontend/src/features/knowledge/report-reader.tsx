@@ -128,10 +128,10 @@ export function ReportReader({ id }: { id: string }) {
                   const cited = paragraph.id === citedParagraphId;
                   const active = paragraph.id === activeParagraphId;
                   return (
-                    <div key={paragraph.id} className={cn("relative rounded-lg", extracted.length > 0 && "border-l-2 border-[#eb6834]/50 pl-3")}>
+                    <div key={paragraph.id} className={cn("relative rounded-lg", extracted.length > 0 && "border-l-2 border-action/35 pl-3")}>
                       {(cited || extracted.length > 0) && (
                         <p className="mb-1 flex flex-wrap items-center gap-1.5 text-[0.6875rem] font-semibold text-ink-subtle">
-                          {cited && <span className="inline-flex items-center gap-1 text-sample"><Quote className="size-3" aria-hidden />답변이 인용한 문단</span>}
+                          {cited && <span className="inline-flex items-center gap-1 text-action"><Quote className="size-3" aria-hidden />답변이 인용한 문단</span>}
                           {extracted.map((entry) => (
                             <span key={entry.item.id}>{entry.kind === "finding" ? `추출: ${FINDING_KIND_LABEL[entry.item.kind]}` : "추출: 안전권고"}</span>
                           ))}
@@ -142,7 +142,7 @@ export function ReportReader({ id }: { id: string }) {
                         tabIndex={-1}
                         className={cn(
                           "rounded-md text-[0.9375rem] leading-8 outline-none transition-colors",
-                          (cited || active) && "highlight-flash -mx-2 bg-sample-soft px-2 py-1 ring-1 ring-sample-line",
+                          (cited || active) && "highlight-flash -mx-2 bg-action-soft px-2 py-1 ring-1 ring-action/30",
                         )}
                       >
                         {paragraph.text}
@@ -167,7 +167,7 @@ export function ReportReader({ id }: { id: string }) {
               <ul className="mt-1.5 space-y-1.5">
                 {findings.map((finding) => (
                   <li key={finding.id}>
-                    <button type="button" onClick={() => select(finding.paragraphId)} className={cn("w-full rounded-lg px-3 py-2 text-left ring-1 transition-colors", activeParagraphId === finding.paragraphId ? "bg-sample-soft ring-sample-line" : "ring-line hover:bg-paper")}>
+                    <button type="button" onClick={() => select(finding.paragraphId)} className={cn("w-full rounded-lg px-3 py-2 text-left ring-1 transition-colors", activeParagraphId === finding.paragraphId ? "bg-action-soft ring-action/30" : "ring-line hover:bg-paper")}>
                       <span className="flex flex-wrap items-center gap-1.5"><FindingKindBadge kind={finding.kind} />{finding.superseded && <Badge tone="info">후속 보고서에서 바뀜</Badge>}</span>
                       <span className="mt-1 block text-[0.8125rem] font-medium leading-5">{finding.text}</span>
                     </button>
@@ -181,7 +181,7 @@ export function ReportReader({ id }: { id: string }) {
               <ul className="mt-1.5 space-y-1.5">
                 {recommendations.map((recommendation) => (
                   <li key={recommendation.id}>
-                    <button type="button" onClick={() => select(recommendation.paragraphId)} className={cn("w-full rounded-lg px-3 py-2 text-left ring-1 transition-colors", activeParagraphId === recommendation.paragraphId ? "bg-sample-soft ring-sample-line" : "ring-line hover:bg-paper")}>
+                    <button type="button" onClick={() => select(recommendation.paragraphId)} className={cn("w-full rounded-lg px-3 py-2 text-left ring-1 transition-colors", activeParagraphId === recommendation.paragraphId ? "bg-action-soft ring-action/30" : "ring-line hover:bg-paper")}>
                       <span className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
                         <span className="font-mono">{recommendation.code}</span>
                         <ImplementationBadge value={recommendation.implementation} />

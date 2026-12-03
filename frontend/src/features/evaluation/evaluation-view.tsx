@@ -246,7 +246,7 @@ export function EvaluationView() {
         {isSampleData && <Badge tone="warning">예시 수치 · 측정 결과 아님</Badge>}
         <span className="text-ink-muted">평가 질문 <strong className="text-ink">{run.cases.length}개</strong></span>
         <span className="text-ink-muted">자료 기준일 <strong className="tabular text-ink">{snapshot ? formatDate(snapshot.asOf) : run.snapshotId}</strong></span>
-        <span className="text-ink-muted">답변 모델·근거 분량 <strong className="text-ink">두 방식 동일</strong> (질문당 최대 {run.evidenceTokenBudget.toLocaleString("ko-KR")} 토큰)</span>
+        <details className="ml-auto"><summary className="font-semibold text-action">비교 조건</summary><p className="mt-2"><span className="text-ink-muted">답변 모델·근거 분량 <strong className="text-ink">두 방식 동일</strong> (질문당 최대 {run.evidenceTokenBudget.toLocaleString("ko-KR")} 토큰)</span></p></details>
       </section>
 
       <section aria-labelledby="headline-heading">

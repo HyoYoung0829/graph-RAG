@@ -14,7 +14,7 @@ type NavItem = { href: string; label: string; icon: typeof Search; match: (path:
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "검색",
-    items: [{ href: "/", label: "질문하기", icon: MessageSquareText, match: (path) => path === "/" }],
+    items: [{ href: "/", label: "문서에 질문", icon: MessageSquareText, match: (path) => path === "/" }],
   },
   {
     label: "지식 베이스",
@@ -38,8 +38,8 @@ function Brand() {
     <Link href="/" className="flex items-center gap-2.5 rounded-lg">
       <BrandMark className="size-8 shrink-0" />
       <span className="leading-tight">
-        <span className="block text-[0.9375rem] font-bold tracking-[-0.02em]">철도사고 Graph RAG</span>
-        <span className="block text-xs text-ink-subtle">사내 조사보고서 검색</span>
+        <span className="block text-[0.9375rem] font-bold tracking-[-0.02em]">철도안전 자료실</span>
+        <span className="block text-xs text-ink-subtle">GraphRAG Workspace</span>
       </span>
     </Link>
   );
@@ -67,7 +67,7 @@ function SearchButton({ onOpen, className }: { onOpen: () => void; className?: s
       )}
     >
       <Search className="size-4" aria-hidden />
-      <span className="flex-1 text-left">사건·보고서·권고 찾기</span>
+      <span className="flex-1 text-left">자료 바로 찾기</span>
       <kbd className="rounded bg-sunken px-1.5 font-sans text-[0.6875rem] font-semibold text-ink-muted ring-1 ring-line">Ctrl K</kbd>
     </button>
   );
@@ -79,7 +79,7 @@ export function SiteSidebar() {
   const palette = useCommandPalette();
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-surface px-3 py-5 lg:flex">
+    <aside className="desk-sidebar sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-5 lg:flex">
       <SkipLink />
       <div className="px-2"><Brand /></div>
       <SearchButton onOpen={palette.open} className="mt-5" />

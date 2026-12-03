@@ -89,9 +89,9 @@ function ClaimItem({ answer, claim, context, change }: { answer: RetrievalAnswer
               ))}
             </span>
           </p>
-          {(claim.incidentIds.length > 0 || visibleChange) && (
+          {((context.incidents.size > 1 && claim.incidentIds.length > 0) || visibleChange) && (
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              {claim.incidentIds.map((id) => {
+              {context.incidents.size > 1 && claim.incidentIds.map((id) => {
                 const incident = context.incidents.get(id);
                 return incident ? <IncidentMarker key={id} incident={incident} /> : null;
               })}
@@ -238,7 +238,7 @@ export function AnswerBody({
           )}
         </section>
 
-        <section aria-label="아직 확인할 수 없는 내용">
+        {(answer.unresolved.length > 0 || (showDiff && diff.resolved.length > 0)) && <section aria-label="아직 확인할 수 없는 내용">
           <SectionLabel count={answer.unresolved.length}>아직 확인할 수 없는 내용</SectionLabel>
           {answer.unresolved.length === 0 ? (
             <p className="mt-2 text-[0.8125rem] leading-6 text-ink-subtle">
@@ -268,7 +268,7 @@ export function AnswerBody({
               </ul>
             </div>
           )}
-        </section>
+        </section>}
 
         {paths && (
           <section aria-label="관계 경로">

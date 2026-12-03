@@ -49,11 +49,11 @@ export function SampleDataCard() {
   if (!isSampleData) return null;
   return (
     <section aria-label="예시 데이터 안내" className="rounded-xl border border-line bg-paper/70 p-3">
-      <DemoBadge />
+      <details><summary className="flex items-center justify-between text-xs text-ink-muted"><DemoBadge /><span>시연 설정</span></summary>
       <p className="mt-2 text-xs leading-5 text-ink-muted">
         노선·역·기관·사건·보고서와 지연·비용·채점 수치는 화면 시연용으로 지어낸 값이며 실제 조사·측정 결과가 아닙니다.
       </p>
-      <ScenarioSelect className="mt-2.5" />
+      <ScenarioSelect className="mt-2.5" /></details>
     </section>
   );
 }

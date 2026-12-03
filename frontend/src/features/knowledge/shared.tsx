@@ -11,7 +11,7 @@ import type { DocumentKind, FindingKind, ImplementationRecord, ProcessingStatus 
 /** 목록 위의 검색·필터 줄 */
 export function ListToolbar({ children, activeCount, onReset }: { children: ReactNode; activeCount: number; onReset: () => void }) {
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2">
+    <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-surface p-3.5">
       {children}
       {activeCount > 0 && (
         <button type="button" onClick={onReset} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-ink-muted hover:bg-sunken hover:text-ink">
@@ -54,7 +54,7 @@ export function ImplementationBadge({ value }: { value: ImplementationRecord }) 
 export function DetailSection({ id, title, count, description, children }: { id: string; title: string; count?: number; description?: ReactNode; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-24">
-      <h2 id={`${id}-heading`} className="flex items-baseline gap-2 text-lg font-bold tracking-[-0.02em]">
+      <h2 id={`${id}-heading`} className="flex items-baseline gap-2 border-b border-line pb-2 text-lg font-bold tracking-[-0.02em]">
         {title}
         {count !== undefined && <span className="tabular text-sm font-semibold text-ink-subtle">{count}</span>}
       </h2>

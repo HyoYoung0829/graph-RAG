@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, FileStack, GitFork, Layers3, ListChecks, ScanSearch } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
@@ -18,15 +18,15 @@ import { useAsk } from "./use-ask";
 
 function ExampleList({ questions, onAsk }: { questions: ExampleQuestion[]; onAsk: (text: string) => void }) {
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line">
+    <ul className="question-grid">
       {questions.map((question) => (
         <li key={question.id}>
           <button
             type="button"
             onClick={() => onAsk(question.text)}
-            className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+            className="question-tile group"
           >
-            <Badge tone="outline" className="w-[5.5rem] shrink-0 justify-center">{QUESTION_TYPE_LABEL[question.type]}</Badge>
+            <Badge tone="outline" className="question-type">{QUESTION_TYPE_LABEL[question.type]}</Badge>
             <span className="min-w-0 flex-1 text-sm font-medium">{question.text}</span>
             <ArrowRight className="size-4 shrink-0 text-ink-subtle transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
           </button>
@@ -52,31 +52,34 @@ function AskEntry({
   onSnapshotChange: (id: string) => void;
 }) {
   return (
-    <div className="mx-auto max-w-2xl pt-2 lg:pt-12">
-      <h1 className="text-[1.75rem] font-bold leading-tight tracking-[-0.035em] sm:text-[2rem]">조사보고서에 질문하세요</h1>
-      <p className="mt-2 text-[0.9375rem] leading-7 text-ink-muted">
-        철도사고 조사보고서 <strong className="font-semibold text-ink">{stats.reports.toLocaleString("ko-KR")}건</strong>에서 답을 찾습니다. 답변의 문장마다 근거가 된 보고서와 쪽을 함께 보여주고, 보고서로 확인할 수 없는 내용은 따로 표시합니다.
-      </p>
-      <div className="mt-6">
+    <div className="search-desk">
+      <section className="search-cover">
+        <div className="cover-heading"><div>
+          <p className="cover-scope"><ScanSearch size={17} aria-hidden /> 철도안전 지식검색</p>
+          <h1>조사보고서에 질문하세요</h1>
+          <p className="cover-description">사건의 원인부터 안전권고까지, 답변과 원문 근거를 함께 확인하세요.</p>
+        </div>
+        <svg className="rail-map" viewBox="0 0 260 108" fill="none" aria-hidden="true">
+          <g stroke="currentColor" strokeWidth="2"><path d="M0 88h49l48-48h71l30-30h62M0 66h40l48-48h53l61 61h58M30 108l50-50h67l48 48h65"/></g>
+          {[[49,88],[97,40],[168,40],[88,18],[141,18],[202,79],[147,58]].map(([x,y]) => <circle key={x} cx={x} cy={y} r="4" fill="#103d3b" stroke="currentColor" strokeWidth="2"/>)}
+        </svg></div>
         <QuestionInput initialText="" snapshots={snapshots} snapshotId={snapshotId} onAsk={onAsk} onSnapshotChange={onSnapshotChange} />
-      </div>
-
-      <section aria-labelledby="examples-heading" className="mt-10">
-        <h2 id="examples-heading" className="text-sm font-semibold">예시 질문</h2>
-        {isSampleData && (
-          <p className="mt-1 text-xs leading-5 text-ink-subtle">
-            예시 데이터 모드에서는 답변을 생성하지 않고, 아래 질문(같은 핵심어를 담은 입력 포함)에만 미리 준비한 답변을 보여줍니다.
-          </p>
-        )}
-        <div className="mt-3"><ExampleList questions={questions} onAsk={onAsk} /></div>
+        <p className="cover-count"><FileStack size={14} aria-hidden /> 선택한 기준일의 검색 대상 <strong>{snapshots.find(item => item.id === snapshotId)?.documentIds.length}건</strong></p>
       </section>
-
-      <p className="mt-8 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-subtle">
-        <span>사건 <Link href="/incidents" className="font-semibold text-ink hover:underline">{stats.incidents.toLocaleString("ko-KR")}건</Link></span>
-        <span>안전권고 <Link href="/recommendations" className="font-semibold text-ink hover:underline">{stats.recommendations.toLocaleString("ko-KR")}건</Link></span>
-        <span>보고서 <Link href="/reports" className="font-semibold text-ink hover:underline">{stats.reports.toLocaleString("ko-KR")}건</Link></span>
-        <span className="tabular">마지막 공개 보고서 {formatDate(stats.latestPublishedAt)}</span>
-      </p>
+      <div className="desk-columns"><section aria-labelledby="examples-heading">
+        <h2 id="examples-heading" className="desk-title">업무별 질문</h2>
+        {isSampleData && <p className="desk-note">예시 질문을 선택하면 준비된 답변과 인용 문단을 확인할 수 있습니다.</p>}
+        <ExampleList questions={questions} onAsk={onAsk} />
+      </section>
+      <aside className="collection"><h2 className="desk-title">자료 보관함</h2>
+        <p className="desk-note">최근 보고서 공개일 {formatDate(stats.latestPublishedAt)}</p>
+        {[
+          { label: "조사보고서", href: "/reports", count: stats.reports, icon: BookOpen },
+          { label: "사건 기록", href: "/incidents", count: stats.incidents, icon: Layers3 },
+          { label: "안전권고", href: "/recommendations", count: stats.recommendations, icon: ListChecks },
+        ].map(({label,href,count,icon: Icon}) => <Link key={href} href={href} className="collection-row"><Icon size={19} aria-hidden/><span>{label}</span><strong>{count}</strong><ArrowUpRight size={13} aria-hidden/></Link>)}
+        <Link href="/graph" className="graph-entry"><GitFork size={18} aria-hidden/> 지식 그래프 탐색 <ArrowRight size={15} aria-hidden/></Link>
+      </aside></div>
     </div>
   );
 }

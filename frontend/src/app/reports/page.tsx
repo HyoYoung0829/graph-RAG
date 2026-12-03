@@ -11,7 +11,7 @@ export default function ReportsPage() {
     <>
       <PageHeader
         title="보고서"
-        description="수집한 조사보고서와 처리 상태입니다. 처리가 끝난 보고서만 답변과 지식 그래프에 쓰이며, 반영 대기·실패 보고서는 여기서 확인합니다."
+        description="보고서 제목이나 사건 번호로 원문을 찾고, 검색과 그래프에 반영된 상태를 확인하세요."
       />
       <Suspense fallback={<p role="status" className="text-sm text-ink-muted">보고서 목록을 준비하는 중입니다…</p>}>
         <ReportList />
