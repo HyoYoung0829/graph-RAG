@@ -189,6 +189,14 @@ flowchart LR
 2. **인덱스와 제약.** 고유 키 제약, `Chunk.embedding` 벡터 인덱스, 날짜 속성 인덱스를 만든다.
 3. **점검 보고서.** 문서별 페이지·청크·노드 수, OCR 페이지 수, 검토 대기 항목, 근거 없는 노드 수(0이어야 함)를 남긴다.
 
+## Neo4j 운영 방식
+
+- **개발과 시연 모두 Neo4j Desktop의 DB 하나를 쓴다.** 2026.10.2 Enterprise(Desktop 기본 포함, 로컬 개발용), `bolt://127.0.0.1:7687`. 적재 결과를 Desktop 화면에서 직접 확인한다.
+- **시연은 Docker로 백엔드·프론트만 띄운다.** 컨테이너는 `bolt://host.docker.internal:7687`로 Desktop DB에 접속한다. Desktop DB가 localhost 접속만 받으면 접속 주소 설정을 연다(시연 구성 때 확인).
+- **`compose.yaml`의 Neo4j 서비스는 선택형으로 남긴다.** 다른 PC에서 실행할 때만 함께 띄운다. 이때 이미지는 Desktop과 같은 버전의 Community로 맞추고, 호스트 포트는 Desktop과 겹치지 않게 바꾼다.
+- **코드는 Community에서도 되는 기능만 쓴다.** 여러 DB, 세부 권한(RBAC), 병렬 런타임 같은 Enterprise 전용 기능에 의존하지 않는다. APOC·GDS 플러그인은 현재 설치돼 있지 않다.
+- 임베딩은 KURE v3(`kure-v3-20261016`) **2048차원**이다. 벡터 인덱스 차원은 이 값으로 만든다.
+
 ## 처리 기록과 재실행
 
 SQLite 처리 기록(`data/processed/ingest/ledger.sqlite`)에 문서별·단계별 상태, 단계 버전, 소요 시간, 오류를 남긴다.
@@ -227,9 +235,9 @@ backend/app/
 | 항목 | 현재 상태 | 결정 기준 |
 |---|---|---|
 | 추출용 LLM | 미정 | 한국어 구조화 출력 품질과 비용. 2단계에서 2개 이상 비교 |
-| 임베딩 | KURE v3 API (URL·키·모델 ID 미입력) | 벡터 차원을 확인한 뒤 인덱스 생성 |
+| 임베딩 | KURE v3 (`kure-v3-20261016`), 2048차원 확인 | 청크 텍스트 앞에 붙일 제목·절 경로 형식은 1단계에서 정함 |
 | OCR 엔진 | PaddleOCR·Tesseract.js를 한 쪽씩만 시험 | 스캔 보고서 몇 쪽을 손으로 교정한 정답과 비교 |
 | 키워드 검색 위치 | Kiwi + BM25(메모리) 구현 있음 | Neo4j 전문 검색 인덱스에는 한국어 형태소 분석기가 없다. 기준선은 기존 Kiwi BM25를 유지할 가능성이 높다 |
-| Text2Cypher 읽기 전용 보장 | Neo4j 5 Community는 세부 권한(RBAC)이 없다 | 읽기 트랜잭션(`execute_read`) 강제와 쓰기 절 차단 검사를 함께 쓴다 |
+| Text2Cypher 읽기 전용 보장 | 개발 DB(Desktop)는 Enterprise라 권한 설정이 가능하지만, Community로 옮길 여지를 남기려고 쓰지 않는다 | 읽기 트랜잭션(`execute_read`) 강제와 쓰기 절 차단 검사를 함께 쓴다 |
 | `neo4j-graphrag` 패키지 | 미검토 | 1단계 보고서로 스키마 기반 추출과 출처 연결이 이 설계대로 되는지 비교. 부분 채택 가능 |
 | 원문 재배포 | 공개 저장소에 PDF·본문을 올리지 않음 | 산출물 캐시(`data/processed/`)도 Git에서 제외 |
