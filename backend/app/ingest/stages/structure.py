@@ -1,0 +1,262 @@
+"""4. 구조화: Docling 결과에서 절 트리·본문 블록·쪽 정보·보고서 메타데이터를 만든다.
+
+Docling은 제목 계층을 주지 않고(모두 같은 수준), 번호 제목을 놓치거나(본문·목록 항목으로 분류) 본문에 인용된
+다른 문서의 조항 번호를 제목으로 잡기도 한다. 그래서 번호 체계(1. / 1.2 / 1.2.3)로 트리를 다시 만든다.
+
+- 제목 후보: Docling `section_header`, 그리고 번호로 시작하는 짧은 본문·목록 항목(마침표로 끝나는 문장은 제외).
+- 번호 연속성 검사: 현재 위치의 하위(…1), 같은 수준 다음 번호, 상위 수준 다음 번호만 받는다(누락 1개까지 허용).
+  어긋나면 본문으로 남긴다(예: 2.2.2.1 다음의 `12.8 철도차량 제작감독`은 인용된 기준 조항).
+- 첫 번호 제목 앞의 번호 없는 제목은 앞부분 절(표지·차례·제목·개요)이 된다. 그 뒤의 번호 없는 제목
+  (`(2) …` 같은 괄호 소제목 포함)은 본문으로 남긴다.
+- 쪽번호(바닥글)가 있는 마지막 쪽 뒤는 뒤표지로 따로 묶는다.
+"""
+from __future__ import annotations
+
+import re
+from collections import Counter
+from dataclasses import asdict, dataclass, field
+
+from docling_core.types.doc import (ContentLayer, DocItemLabel, DoclingDocument, ListItem, PictureItem,
+                                    TableItem, TextItem)
+
+VERSION = "structure-v1"
+
+NUMBERED = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2})*)\.?\s*(?=\D)(.*)$")
+FOOTNOTE_REF = re.compile(r"(?<=[가-힣A-Za-z)])\d{1,2}\)")  # 제목에 붙은 각주 번호: 가드암9) → 가드암
+PRINTED_PAGE = re.compile(r"^\s*-\s*(\d+)\s*-\s*$")
+REPORT_NO = re.compile(r"ARAIB\s*/\s*R?\s*'?\s*(\d{2,4})\s*[-–]\s*(\d{1,3})", re.I)
+CAPTION_NO = re.compile(r"^\s*[\[<〈]\s*(그림|사진|표)\s*\d")
+UNIT_NOTE = re.compile(r"단위\s*[:：]")
+MAX_HEADING_CHARS = 45
+
+KIND_BY_TITLE = [("개요", "overview"), ("제목", "overview"), ("사실", "facts"), ("분석", "analysis"),
+                 ("결론", "conclusion"), ("권고", "recommendation")]
+
+
+@dataclass
+class Section:
+    section_id: str
+    order: int
+    number: str | None
+    heading: str
+    level: int
+    path: str
+    kind: str
+    parent: str | None
+    page: int
+    toc: bool = False  # 차례. 청크를 만들지 않는다
+
+
+@dataclass
+class Block:
+    kind: str  # text | table | figure | footnote
+    text: str
+    page: int
+    section_id: str
+    label: str
+    page_end: int | None = None
+
+
+@dataclass
+class Structured:
+    title: str
+    report_no_raw: str | None
+    report_no: str | None
+    page_headers: dict[int, list[str]]
+    printed_pages: dict[int, str]
+    sections: list[Section]
+    blocks: list[Block]
+    notes: list[str] = field(default_factory=list)
+    version: str = VERSION
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def _kind(title: str) -> str:
+    t = re.sub(r"\s", "", title)
+    return next((k for key, k in KIND_BY_TITLE if key in t), "other")
+
+
+def _clean_heading(text: str) -> str:
+    text = re.sub(r"\s+", " ", FOOTNOTE_REF.sub("", text)).strip()
+    if len(text) > 2 and all(len(t) == 1 for t in text.split(" ")):  # 자간을 벌린 제목: 차 례 → 차례
+        text = text.replace(" ", "")
+    return text
+
+
+def normalize_report_no(raw: str | None) -> str | None:
+    m = REPORT_NO.search(raw or "")
+    if not m:
+        return None
+    year = int(m.group(1))
+    year = year + 2000 if year < 100 else year
+    return f"ARAIB/R {year}-{int(m.group(2))}"
+
+
+def _raw_text(item: TextItem) -> str:
+    """목록 항목은 Docling이 번호(marker)를 떼어 text에 둔다. 번호가 있는 원문(orig)을 쓴다."""
+    if isinstance(item, ListItem) and item.orig and item.marker and item.orig.lstrip().startswith(item.marker):
+        return item.orig.strip()
+    return item.text.strip()
+
+
+def _accept(number: tuple[int, ...], current: tuple[int, ...]) -> bool:
+    """번호가 현재 위치에서 이어질 수 있는가. 누락된 제목 1개까지 허용한다."""
+    if not current:
+        return len(number) == 1 and number[0] in (1, 2)
+    for depth in range(len(current) + 1, 0, -1):  # 하위 → 같은 수준 → 상위 순
+        if len(number) != depth:
+            continue
+        prefix = current[:depth - 1]
+        if number[:-1] != prefix:
+            continue
+        prev = current[depth - 1] if depth <= len(current) else 0
+        if prev < number[-1] <= prev + 2:
+            return True
+    return False
+
+
+def _heading_candidate(item: TextItem, text: str) -> tuple[int, ...] | None:
+    m = NUMBERED.match(text)
+    if not m:
+        return None
+    title = m.group(2).strip()
+    if not title or not re.match(r"[가-힣A-Za-z(]", title):
+        return None
+    if item.label != DocItemLabel.SECTION_HEADER:
+        # 본문·목록 항목은 짧은 제목 꼴일 때만. 번호 붙은 문단(3.1.1 사고 열차는 …였다.)은 제외
+        if len(text) > MAX_HEADING_CHARS or re.search(r"(다|것)\.?\s*$", title):
+            return None
+    return tuple(int(x) for x in m.group(1).split("."))
+
+
+def structure(doc: DoclingDocument, sha256: str, fallback_title: str) -> Structured:
+    notes: list[str] = []
+
+    # 머리글·쪽번호(furniture)
+    page_headers: dict[int, list[str]] = {}
+    printed: dict[int, str] = {}
+    for item, _ in doc.iterate_items(included_content_layers={ContentLayer.FURNITURE}):
+        if not isinstance(item, TextItem) or not item.prov:
+            continue
+        page = item.prov[0].page_no
+        if item.label == DocItemLabel.PAGE_HEADER:
+            page_headers.setdefault(page, []).append(item.text.strip())
+        elif item.label == DocItemLabel.PAGE_FOOTER and (m := PRINTED_PAGE.match(item.text)):
+            printed[page] = m.group(1)
+    last_numbered_page = max(printed) if printed else None
+
+    all_headers = [h for hs in page_headers.values() for h in hs]
+    report_no_raw = next((h for h in all_headers if REPORT_NO.search(h)), None)
+    long_headers = Counter(h for h in all_headers if len(h) >= 10 and not REPORT_NO.search(h))
+    title = long_headers.most_common(1)[0][0] if long_headers else fallback_title
+
+    sections: list[Section] = []
+    blocks: list[Block] = []
+    by_number: dict[tuple[int, ...], Section] = {}
+    current: tuple[int, ...] = ()
+    body_started = False
+    back_cover: Section | None = None
+
+    def add_section(number: tuple[int, ...] | None, heading: str, page: int) -> Section:
+        order = len(sections)
+        if number:
+            parent = by_number.get(number[:-1])
+            level = len(number)
+            num = ".".join(map(str, number))
+            label = f"{num} {heading}" if len(number) > 1 else f"{num}.{heading}"
+        else:
+            parent, level, num, label = None, 1, None, heading
+        path = f"{parent.path} > {label}" if parent else label
+        if parent:
+            kind = parent.kind
+        else:  # 앞부분 절은 제목 대신 그 쪽의 짧은 머리글(예: 제목, 개요)로도 판단한다
+            topic = " ".join(h for h in page_headers.get(page, []) if len(h) < 10)
+            kind = _kind(heading) if _kind(heading) != "other" else _kind(topic)
+        sec = Section(section_id=f"{sha256}:{VERSION}:{order:04d}", order=order, number=num, heading=heading,
+                      level=level, path=path, kind=kind, parent=parent.section_id if parent else None, page=page,
+                      toc=re.sub(r"\s", "", heading) in ("차례", "목차"))
+        sections.append(sec)
+        if number:
+            by_number[number] = sec
+        return sec
+
+    cur_sec: Section | None = None
+
+    def add_block(kind: str, text: str, page: int, label: str) -> None:
+        nonlocal back_cover, cur_sec
+        if cur_sec is None:  # 첫 제목 앞의 글
+            cur_sec = add_section(None, "표지", page)
+        sec = cur_sec
+        if last_numbered_page and page > last_numbered_page and body_started:
+            if back_cover is None:
+                back_cover = add_section(None, "뒤표지", page)
+            sec = back_cover
+        if not text.strip():
+            return
+        blocks.append(Block(kind=kind, text=text.strip(), page=page, section_id=sec.section_id, label=label))
+
+    for item, _ in doc.iterate_items():
+        if not item.prov:
+            continue
+        page = item.prov[0].page_no
+
+        if isinstance(item, TableItem):
+            caption = item.caption_text(doc).strip()
+            rows = item.data.num_rows if item.data else 0
+            if rows == 0:  # 그림 안 캡처 표: 캡션과 위치만
+                add_block("figure", caption, page, "table_empty")
+            else:
+                md = item.export_to_markdown(doc)  # 캡션이 이미 앞에 들어 있다
+                # 표 바로 앞의 짧은 단위 표기(예: (단위: 천원))를 표에 붙인다
+                if blocks and blocks[-1].kind == "text" and len(blocks[-1].text) < 40 \
+                        and UNIT_NOTE.search(blocks[-1].text) and blocks[-1].page == page:
+                    md = blocks.pop().text + "\n" + md
+                if caption and caption not in md:
+                    md = caption + "\n" + md
+                add_block("table", md.strip(), page, "table")
+                pages = sorted({p.page_no for p in item.prov})
+                if len(pages) > 1 and blocks:
+                    blocks[-1].page_end = pages[-1]
+            continue
+        if isinstance(item, PictureItem):
+            caption = item.caption_text(doc).strip()
+            if not caption:  # 회전된 쪽은 캡션이 그림 안 글자로 들어간다
+                inner = [c.resolve(doc) for c in item.children]
+                caption = next((t.text for t in inner if isinstance(t, TextItem) and CAPTION_NO.match(t.text)), "")
+            add_block("figure", caption, page, "picture")
+            continue
+        if not isinstance(item, TextItem):
+            continue
+        parent = item.parent.resolve(doc) if item.parent else None
+        if item.label == DocItemLabel.CAPTION and isinstance(parent, (TableItem, PictureItem)):
+            continue  # 표·그림 블록에 이미 들어감
+        if isinstance(parent, PictureItem):
+            continue  # 그림 안 글자는 버린다
+
+        text = _raw_text(item)
+        number = _heading_candidate(item, text)
+        if number and _accept(number, current):
+            heading = _clean_heading(NUMBERED.match(text).group(2))
+            cur_sec = add_section(number, heading, page)
+            current, body_started = number, True
+            continue
+        if number and item.label == DocItemLabel.SECTION_HEADER:
+            notes.append(f"{page}쪽 제목 후보 '{text[:30]}' — 번호가 이어지지 않아 본문으로 둠")
+        if item.label in (DocItemLabel.SECTION_HEADER, DocItemLabel.TITLE) and not body_started:
+            cur_sec = add_section(None, _clean_heading(text), page)
+            continue
+
+        if isinstance(item, ListItem) and not item.marker and blocks and blocks[-1].label == "list_item" \
+                and cur_sec and blocks[-1].section_id == cur_sec.section_id:
+            blocks[-1].text += " " + text  # 쪽·줄이 바뀌며 끊긴 목록 항목
+            if page != blocks[-1].page:
+                blocks[-1].page_end = page
+            continue
+        kind = "footnote" if item.label == DocItemLabel.FOOTNOTE else "text"
+        add_block(kind, text, page, item.label.value)
+
+    return Structured(title=title, report_no_raw=report_no_raw, report_no=normalize_report_no(report_no_raw),
+                      page_headers=page_headers, printed_pages={p: printed[p] for p in sorted(printed)},
+                      sections=sections, blocks=blocks, notes=notes)
