@@ -1,4 +1,4 @@
-"""선택한 OCR 방식(Docling + RapidOCR, 한국어, 팽창 끔)을 이미지 PDF 1건 전체에 돌려 보는 점검.
+"""선택한 OCR 방식(Docling + RapidOCR, 한국어, 팽창 끔, 글자 방향 분류기 끔, 영역 방향 감지 켬)을 이미지 PDF 1건 전체에 돌려 보는 점검.
 
 10쪽 비교([ocr_engine_comparison.md])의 수치가 문서 전체에서도 유지되는지 본다.
 문서 전체의 정답은 없으므로 두 가지로 대신한다.
@@ -9,7 +9,7 @@
                 줄 위치가 Docling이 그림으로 분류한 영역 안이면 '그림 안', 아니면 '본문'으로 나눈다.
 
 실행 (저장소 루트):
-    uv run --project backend --group research --with rapidfuzz python docs/research/ocr_fulldoc_check.py 162930
+    uv run --project backend --group research --with rapidfuzz python docs/research/ocr_fulldoc_check.py 162930 [cls]
 """
 from __future__ import annotations
 
@@ -24,6 +24,10 @@ ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data/raw/archive"
 OUT = ROOT / "data/processed/ocr_fulldoc"
 SCALE = 2
+# 글자 방향 분류기. 켜면 바로 선 줄을 180도로 잘못 돌려 읽고 깨진 결과를 신뢰도 기준으로 버린다.
+# 분류기 대신 Docling의 영역 방향 감지(detect_orientation)로 90·180·270도 회전된 쪽을 다시 읽는다.
+# 처음 점검(분류기 켬, 방향 감지 끔)과 비교하려면 두 번째 인자로 cls를 준다.
+USE_CLS = len(sys.argv) > 2 and sys.argv[2] == "cls"
 
 
 def norm(s: str) -> str:
@@ -41,13 +45,14 @@ def docling_pages(pdf: Path):
     from docling.document_converter import DocumentConverter, PdfFormatOption
     from docling_core.types.doc import ContentLayer, PictureItem, TableItem
 
-    ocr = RapidOcrOptions(lang=["korean"], force_full_page_ocr=True, rapidocr_params={"Det.use_dilation": False})
+    ocr = RapidOcrOptions(lang=["korean"], force_full_page_ocr=True, use_cls=USE_CLS, detect_orientation=not USE_CLS,
+                          rapidocr_params={"Det.use_dilation": False})
     opts = PdfPipelineOptions(do_ocr=True, do_table_structure=True, ocr_options=ocr)
     conv = DocumentConverter(format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=opts)})
     t = time.perf_counter()
     doc = conv.convert(pdf).document
     sec = time.perf_counter() - t
-    (OUT / f"{pdf.parent.name}.json").write_text(json.dumps(doc.export_to_dict(), ensure_ascii=False), encoding="utf-8")
+    (OUT / f"{pdf.parent.name}{'_cls' if USE_CLS else ''}.json").write_text(json.dumps(doc.export_to_dict(), ensure_ascii=False), encoding="utf-8")
 
     pages: dict[int, dict] = {}
     for item, _ in doc.iterate_items(included_content_layers={ContentLayer.BODY, ContentLayer.FURNITURE}):
@@ -77,7 +82,7 @@ def rapid_lines(pdf: Path, n: int):
     pdf_doc = pdfium.PdfDocument(pdf)
     out = {}
     for i in range(n):
-        r = eng(pdf_doc[i].render(scale=SCALE).to_numpy())
+        r = eng(pdf_doc[i].render(scale=SCALE).to_pil().convert("RGB"), use_cls=False)
         # 상자 중심을 PDF 좌표(pt, 왼쪽 위 원점)로
         out[i + 1] = [(t, (sum(x for x, _ in b) / 4 / SCALE, sum(y for _, y in b) / 4 / SCALE))
                       for t, b in zip(r.txts or [], r.boxes if r.boxes is not None else [])]
@@ -109,7 +114,8 @@ def main(board_id: str) -> None:
             "hangul": hangul_ratio(text), "ref_lines": ref_n, "pictures": len(pg["pictures"]), "tables": pg["tables"],
             "lost_body": lost_body, "lost_pic": lost_pic,
         })
-    (OUT / f"{board_id}_pages.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+    tag = "_cls" if USE_CLS else ""
+    (OUT / f"{board_id}{tag}_pages.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
 
     print(f"{board_id}: {n}쪽, Docling 변환 {sec:.0f}초 (쪽당 {sec / n:.1f}초)")
     print(f"{'쪽':>3} {'글자':>5} {'단독':>5} {'한글':>5} {'그림':>3} {'표':>2} {'본문유실':>4} {'그림안':>4}")
