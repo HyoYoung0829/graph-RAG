@@ -11,6 +11,7 @@ dependencies = [
     "uvicorn>=0.55.0",
     "kiwipiepy>=0.25.1",
     "bm25s>=0.3.17",
+    "onnxruntime>=1.32.0",
 ]
 
 [dependency-groups]

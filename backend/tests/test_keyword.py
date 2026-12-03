@@ -21,3 +21,13 @@ def test_keyword_index_ranks_exact_match_first():
     hits = idx.search("마모판 탈선")
     assert hits[0].chunk_id == "a"
     assert idx.search("은는이가") == []
+
+
+def test_rrf_rewards_agreement():
+    from app.retrieval.hybrid import rrf
+    from app.retrieval.keyword import Hit
+    a = [Hit("x", 9.0, 1), Hit("y", 5.0, 2)]
+    b = [Hit("y", 0.9, 1), Hit("z", 0.8, 2)]
+    fused = rrf(a, b, k=3)
+    assert [h.chunk_id for h in fused] == ["y", "x", "z"]
+    assert [h.rank for h in fused] == [1, 2, 3]
