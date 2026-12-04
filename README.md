@@ -13,7 +13,7 @@
 - 국내 보고서 24건으로 표본 조사를 하고, 공식 게시판의 보고서 PDF 원본 158건을 확보해 해시를 검증했다. [자료 채택 판단](docs/research/dataset_decision.md) · [원본 보관](docs/research/archive_summary.md)
 - **현재는 개발 단계다.** 조사 단계를 따로 두지 않고, 원본을 처리·청크화하는 파이프라인을 만들면서 자료를 구축하고 범위를 확인한다. 지금은 백엔드 환경을 구성하고 문서 구조 추출을 검증하고 있다. 실행 명령과 성능 측정값은 구현과 실험이 진행되는 대로 추가한다.
 
-시연 목표는 동일 질문의 기준선 답변과 GraphRAG 답변을 나란히 보여주고, 각 답변에서 조사보고서의 해당 페이지를 열 수 있게 하는 것이다. 개발 환경은 로컬 Docker, 화면은 Next.js, 검색과 평가는 Python으로 계획했다.
+시연 목표는 동일 질문의 기준선 답변과 GraphRAG 답변을 나란히 보여주고, 각 답변에서 조사보고서의 해당 페이지를 열 수 있게 하는 것이다. 그래프 DB는 로컬 Neo4j Desktop, 화면은 Next.js, 검색과 평가는 Python으로 계획했다. 시연 때는 백엔드·화면만 Docker로 띄운다.
 
 [프로젝트 기획](docs/PROJECT_BRIEF.md) · [작업 체크리스트](docs/ROADMAP.md) · [작업 방식](CONTRIBUTING.md)
 
@@ -25,13 +25,15 @@
 uv sync --project backend --locked
 ```
 
-새 클론에서는 `.env.example`을 루트 `.env`로 복사하고 `NEO4J_PASSWORD`에 8자 이상의 비밀번호를 설정한다. Docker Compose는 따옴표 없는 값의 `$`를 변수로 해석하므로 비밀번호는 `NEO4J_PASSWORD='비밀번호'`처럼 작은따옴표로 감싼다. 볼륨을 이미 만든 뒤라면 저장된 비밀번호를 바꾸거나 볼륨을 다시 만들어야 새 값이 적용된다. Docker Desktop 실행 후 다음 명령으로 Neo4j를 시작한다.
+새 클론에서는 `.env.example`을 루트 `.env`로 복사한다.
+
+그래프 DB는 **Neo4j Desktop**의 로컬 DB를 쓴다(2026.10.2). Desktop에서 DB를 만들어 실행하고, `.env`의 `NEO4J_URI`에 `bolt://127.0.0.1:7687`, `NEO4J_USER`에 `neo4j`, `NEO4J_PASSWORD`에 그 DB의 비밀번호를 넣는다. 적재 결과는 Desktop에서 그 DB의 Query 화면(Neo4j Browser)을 열어 확인한다. 시연 때 Docker로 띄우는 백엔드는 `bolt://host.docker.internal:7687`로 같은 DB에 접속한다. 운영 방식은 [인제스트 설계](docs/INGEST_DESIGN.md#neo4j-운영-방식)에 있다.
+
+`compose.yaml`의 Neo4j 서비스는 Desktop이 없는 PC에서만 쓰는 선택형이다. 같은 포트(7474, 7687)를 쓰므로 Desktop DB를 끈 뒤 띄운다. 이때 `NEO4J_PASSWORD`는 8자 이상이어야 하고, Docker Compose는 따옴표 없는 값의 `$`를 변수로 해석하므로 `NEO4J_PASSWORD='비밀번호'`처럼 작은따옴표로 감싼다.
 
 ```powershell
 docker compose up -d neo4j
 ```
-
-Neo4j Browser는 `http://127.0.0.1:7474`, Python 드라이버는 `bolt://127.0.0.1:7687`로 연결한다. 사용자 이름은 `neo4j`다. 데이터는 Docker 볼륨에 보존되며 초기 비밀번호는 볼륨을 처음 만들 때 적용된다.
 
 KURE v3 API를 연결할 때는 `KURE_API_URL`에 임베딩 요청을 보낼 전체 주소, `KURE_API_KEY`에 발급 키, `KURE_MODEL`에 제공처의 모델 ID를 넣는다. 백엔드 스크립트는 루트에서 `uv run --project backend --env-file .env python ...`으로 실행할 수 있다.
 
