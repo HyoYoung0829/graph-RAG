@@ -4,11 +4,17 @@ Docling은 제목 계층을 주지 않고(모두 같은 수준), 번호 제목�
 다른 문서의 조항 번호를 제목으로 잡기도 한다. 그래서 번호 체계(1. / 1.2 / 1.2.3)로 트리를 다시 만든다.
 
 - 제목 후보: Docling `section_header`, 그리고 번호로 시작하는 짧은 본문·목록 항목(마침표로 끝나는 문장은 제외).
-- 번호 연속성 검사: 현재 위치의 하위(…1), 같은 수준 다음 번호, 상위 수준 다음 번호만 받는다(누락 1개까지 허용).
-  어긋나면 본문으로 남긴다(예: 2.2.2.1 다음의 `12.8 철도차량 제작감독`은 인용된 기준 조항).
+- 번호 연속성: 앞 제목의 하위(…1), 같은 수준 다음 번호, 상위 수준 다음 번호만 이어진다(누락 1개까지 허용).
+- 후보를 앞에서부터 하나씩 받지 않고, 문서 전체에서 가장 길게 이어지는 번호 사슬을 고른다(Docling 제목은
+  가중치 2, 본문·목록 항목은 1). 하나씩 받으면 본문에 인용된 문서의 번호(269328 69쪽 `3. 과업의 특별지침`)가
+  우연히 이어질 때 그 뒤의 진짜 제목(2.1.8 … 3. 결론, 4. 안전권고)이 전부 거부된다(structure-v1의 오류).
+  사슬에 들지 못한 후보는 본문으로 남긴다(예: 2.2.2.1 다음의 `12.8 철도차량 제작감독`은 인용된 기준 조항).
+  단, Docling 제목이면서 번호가 바로 이어지는 후보는 건너뛰지 않는다(부록 번호로 새는 것을 막는다).
+- 번호 제목이 나온 뒤의 `[붙임]`·`[붙임2] …`·`부록` 표지는 부록 절(kind=appendix)을 연다. 부록은 번호를 새로
+  매기므로 그 뒤의 번호는 본문 사슬 후보에서 빼고 본문으로 둔다. 표지 없이 붙은 부록은 가려내지 못한다.
 - 첫 번호 제목 앞의 번호 없는 제목은 앞부분 절(표지·차례·제목·개요)이 된다. 그 뒤의 번호 없는 제목
   (`(2) …` 같은 괄호 소제목 포함)은 본문으로 남긴다.
-- 쪽번호(바닥글)가 있는 마지막 쪽 뒤는 뒤표지로 따로 묶는다.
+- 쪽번호(바닥글)가 있는 마지막 쪽 뒤는 뒤표지로 따로 묶는다. 부록 안에서는 문서의 마지막 쪽만 뒤표지로 본다.
 """
 from __future__ import annotations
 
@@ -19,7 +25,7 @@ from dataclasses import asdict, dataclass, field
 from docling_core.types.doc import (ContentLayer, DocItemLabel, DoclingDocument, ListItem, PictureItem,
                                     TableItem, TextItem)
 
-VERSION = "structure-v1"
+VERSION = "structure-v2"
 
 NUMBERED = re.compile(r"^\s*(\d{1,2}(?:\.\d{1,2})*)\.?\s*(?=\D)(.*)$")
 FOOTNOTE_REF = re.compile(r"(?<=[가-힣A-Za-z)])\d{1,2}\)")  # 제목에 붙은 각주 번호: 가드암9) → 가드암
@@ -27,10 +33,12 @@ PRINTED_PAGE = re.compile(r"^\s*-\s*(\d+)\s*-\s*$")
 REPORT_NO = re.compile(r"ARAIB\s*/\s*R?\s*'?\s*(\d{2,4})\s*[-–]\s*(\d{1,3})", re.I)
 CAPTION_NO = re.compile(r"^\s*[\[<〈]\s*(그림|사진|표)\s*\d")
 UNIT_NOTE = re.compile(r"단위\s*[:：]")
+APPENDIX = re.compile(r"^\s*(\[\s*(붙\s*임|부\s*록)\s*\d*\s*\]|(붙\s*임|부\s*록)\s*\d*\s*$)")
 MAX_HEADING_CHARS = 45
 
 KIND_BY_TITLE = [("개요", "overview"), ("제목", "overview"), ("사실", "facts"), ("분석", "analysis"),
-                 ("결론", "conclusion"), ("권고", "recommendation")]
+                 ("결론", "conclusion"), ("권고", "recommendation"), ("붙임", "appendix"),
+                 ("부록", "appendix")]
 
 
 @dataclass
@@ -117,6 +125,35 @@ def _accept(number: tuple[int, ...], current: tuple[int, ...]) -> bool:
     return False
 
 
+def select_headings(cands: list[tuple[tuple[int, ...], bool]]) -> set[int]:
+    """번호가 이어지는 가장 무거운 사슬을 고른다. cands: (번호, Docling 제목 여부). 고른 후보의 위치를 돌려준다.
+
+    Docling이 제목으로 본 후보가 번호도 바로 이어지면 건너뛰지 않는다. 그러지 않으면 본문 끝(3.2 → 4 → 4.1)을
+    건너뛰고 번호를 새로 매긴 부록(3.1.1 → … → 4 → 4.1)으로 이어지는 더 긴 사슬이 이긴다.
+    """
+    n = len(cands)
+    # limit[j]: j 다음에 올 수 있는 가장 먼 위치(바로 이어지는 첫 Docling 제목)
+    limit = [next((k for k in range(j + 1, n) if cands[k][1] and _accept(cands[k][0], cands[j][0])), n)
+             for j in range(n)]
+    best: list[float] = [0.0] * n
+    prev: list[int | None] = [None] * n
+    for i, (num, is_header) in enumerate(cands):
+        w = 2.0 if is_header else 1.0
+        if _accept(num, ()):
+            best[i] = w
+        for j in range(i):
+            if best[j] and i <= limit[j] and best[j] + w > best[i] and _accept(num, cands[j][0]):
+                best[i], prev[i] = best[j] + w, j
+    if not n or not max(best):
+        return set()
+    i: int | None = max(range(n), key=lambda k: (best[k], -k))
+    chosen = set()
+    while i is not None:
+        chosen.add(i)
+        i = prev[i]
+    return chosen
+
+
 def _heading_candidate(item: TextItem, text: str) -> tuple[int, ...] | None:
     m = NUMBERED.match(text)
     if not m:
@@ -146,6 +183,7 @@ def structure(doc: DoclingDocument, sha256: str, fallback_title: str) -> Structu
         elif item.label == DocItemLabel.PAGE_FOOTER and (m := PRINTED_PAGE.match(item.text)):
             printed[page] = m.group(1)
     last_numbered_page = max(printed) if printed else None
+    last_page = max(doc.pages) if doc.pages else None
 
     all_headers = [h for hs in page_headers.values() for h in hs]
     report_no_raw = next((h for h in all_headers if REPORT_NO.search(h)), None)
@@ -155,7 +193,6 @@ def structure(doc: DoclingDocument, sha256: str, fallback_title: str) -> Structu
     sections: list[Section] = []
     blocks: list[Block] = []
     by_number: dict[tuple[int, ...], Section] = {}
-    current: tuple[int, ...] = ()
     body_started = False
     back_cover: Section | None = None
 
@@ -182,14 +219,38 @@ def structure(doc: DoclingDocument, sha256: str, fallback_title: str) -> Structu
             by_number[number] = sec
         return sec
 
+    def skip(item, parent) -> bool:
+        return (item.label == DocItemLabel.CAPTION and isinstance(parent, (TableItem, PictureItem)))             or isinstance(parent, PictureItem)
+
+    # 1차: 부록 표지를 찾고, 그 앞의 제목 후보에서 이어지는 사슬을 고른다
+    cand_refs: list[str] = []
+    cands: list[tuple[tuple[int, ...], bool]] = []
+    appendix_refs: set[str] = set()
+    for item, _ in doc.iterate_items():
+        if not item.prov or not isinstance(item, TextItem):
+            continue
+        if skip(item, item.parent.resolve(doc) if item.parent else None):
+            continue
+        text = _raw_text(item)
+        if cands and APPENDIX.match(text):
+            appendix_refs.add(item.self_ref)
+        if appendix_refs:
+            continue
+        if number := _heading_candidate(item, text):
+            cand_refs.append(item.self_ref)
+            cands.append((number, item.label == DocItemLabel.SECTION_HEADER))
+    headings = {cand_refs[i] for i in select_headings(cands)}
+
     cur_sec: Section | None = None
+    in_appendix = False
 
     def add_block(kind: str, text: str, page: int, label: str) -> None:
         nonlocal back_cover, cur_sec
         if cur_sec is None:  # 첫 제목 앞의 글
             cur_sec = add_section(None, "표지", page)
         sec = cur_sec
-        if last_numbered_page and page > last_numbered_page and body_started:
+        # 쪽번호 없는 부록 쪽이 이어질 수 있어, 부록 안에서는 마지막 쪽만 뒤표지로 본다
+        if last_numbered_page and page > last_numbered_page and body_started                 and (not in_appendix or page == last_page):
             if back_cover is None:
                 back_cover = add_section(None, "뒤표지", page)
             sec = back_cover
@@ -230,17 +291,20 @@ def structure(doc: DoclingDocument, sha256: str, fallback_title: str) -> Structu
         if not isinstance(item, TextItem):
             continue
         parent = item.parent.resolve(doc) if item.parent else None
-        if item.label == DocItemLabel.CAPTION and isinstance(parent, (TableItem, PictureItem)):
-            continue  # 표·그림 블록에 이미 들어감
-        if isinstance(parent, PictureItem):
-            continue  # 그림 안 글자는 버린다
+        if skip(item, parent):
+            continue  # 표·그림 캡션은 블록에 이미 들어감, 그림 안 글자는 버린다
 
         text = _raw_text(item)
-        number = _heading_candidate(item, text)
-        if number and _accept(number, current):
+        if item.self_ref in appendix_refs:
+            in_appendix = True
+            cur_sec = add_section(None, _clean_heading(text), page)
+            cur_sec.kind = "appendix"
+            continue
+        number = None if in_appendix else _heading_candidate(item, text)
+        if number and item.self_ref in headings:
             heading = _clean_heading(NUMBERED.match(text).group(2))
             cur_sec = add_section(number, heading, page)
-            current, body_started = number, True
+            body_started = True
             continue
         if number and item.label == DocItemLabel.SECTION_HEADER:
             notes.append(f"{page}쪽 제목 후보 '{text[:30]}' — 번호가 이어지지 않아 본문으로 둠")

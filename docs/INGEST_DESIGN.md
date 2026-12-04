@@ -143,10 +143,11 @@ flowchart LR
 |---|---|---|
 | `Report` | `report_id` (게시물 ID) | `title`, `report_no_raw`(원문 표기, 예: `ARAIB/ R '08 - 08`), `report_no`(정규화, 예: `ARAIB/R 2008-8`. 중간보고서 등 없으면 null), `stage`(`preliminary`·`final`), `board_registered_on`, `report_dated_on` |
 | `ReportVersion` | `sha256` | `storage_path`, `collected_at`, `page_count`, `parse_status`, `parser_backend`(`docling_parse`·`pypdfium2`), `ocr_pages` |
-| `Section` | `section_id` (sha256 + 구조화 버전 + 문서 내 순번) | `number`(예: `1.6.1`, 번호 없으면 null), `heading`, `level`(최상위 1), `path`(예: `2.분석 > 2.3 신호`), `kind`(`overview`·`facts`·`analysis`·`conclusion`·`recommendation`·`other`), `order` |
+| `Section` | `section_id` (sha256 + 구조화 버전 + 문서 내 순번) | `number`(예: `1.6.1`, 번호 없으면 null), `heading`, `level`(최상위 1), `path`(예: `2.분석 > 2.3 신호`), `kind`(`overview`·`facts`·`analysis`·`conclusion`·`recommendation`·`appendix`·`other`), `order` |
 | `Chunk` | `chunk_id` (sha256 + 순번 + 청커 버전) | `text`(원문만), `kind`(`text`·`table`·`figure`), `page_start`, `page_end`(1부터 시작하는 PDF 페이지), `printed_pages`, `header_text`, `from_ocr`, `embedding`, `embedding_model`, `embed_format_version`, `chunker_version` |
 
 - `section_id`에 절 제목을 쓰지 않는다. 제목은 OCR 오타·띄어쓰기에 따라 달라지고, 부록에서 같은 제목이 반복될 수 있다.
+- 절 트리는 번호 체계로 다시 만든다. 번호가 이어지는 후보를 앞에서부터 하나씩 받지 않고 문서 전체에서 가장 길게 이어지는 사슬을 고른다. 하나씩 받으면 본문에 인용된 다른 문서의 번호가 우연히 이어질 때 그 뒤 진짜 제목이 전부 거부된다(structure-v1, 269328). 번호를 새로 매기는 부록은 `[붙임]`·`부록` 표지로 끊어 `appendix` 절 하나로 묶는다. 표지 없이 붙은 부록(259542, 261010)은 아직 가려내지 못한다.
 - 최상위 절만 `ReportVersion -[:HAS_SECTION]->`로, 하위 절은 `Section -[:HAS_SUBSECTION]->`로 잇는다.
 - 청크는 가장 깊은 절에만 `HAS_CHUNK`로 붙는다. `NEXT`는 절 경계와 상관없이 문서 전체 읽기 순서로 잇는다. 앞뒤 문맥 확장이 절 경계에서 끊기지 않게 한다.
 - `figure` 청크는 그림 캡션과 위치만 담는다. 회전된 쪽처럼 캡션이 그림 안 글자로 들어간 경우 `[그림N]`으로 시작하는 줄을 캡션으로 본다.

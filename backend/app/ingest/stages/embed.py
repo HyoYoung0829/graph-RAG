@@ -1,18 +1,19 @@
 """6. 임베딩: KURE v3 API(OpenAI 호환 /embeddings)로 청크 벡터를 만든다.
 
-입력은 embed_text()(보고서 제목 + 절 경로 + 원문). 결과는 (sha256, 청커 버전, 임베딩 형식, 모델) 단위로 캐시한다.
+입력은 embed_text()(보고서 제목 + 절 경로 + 원문). 결과는 문서(sha256)·임베딩 형식·모델별로, 입력 텍스트 해시를 키로 캐시한다.
 KURE v3는 질의와 문서를 다르게 인코딩하도록 학습되어, input_type(query·document)을 넣어야 한다.
 넣지 않으면 서버가 학습 접두어를 붙이지 않아 검색 품질이 크게 떨어진다(1단계에서 확인).
 """
 from __future__ import annotations
 
+import hashlib
 import time
 
 import httpx
 
 from .. import cache
 from ..config import env
-from .chunk import EMBED_FORMAT, VERSION as CHUNK_VERSION, Chunk, embed_text
+from .chunk import EMBED_FORMAT, Chunk, embed_text
 
 BATCH = 8  # API 한도: input 최대 8개
 RETRIES = 5
@@ -51,14 +52,24 @@ class Embedder:
         raise RuntimeError("unreachable")
 
 
+def _key(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def embed(chunks: list[Chunk], sha256: str, title: str) -> tuple[dict[str, list[float]], str]:
-    """chunk_id → 벡터, 모델 이름."""
+    """chunk_id → 벡터, 모델 이름.
+
+    캐시는 임베딩 입력 텍스트의 해시로 찾는다. 청크 ID가 같아도 절 경로·본문이 바뀌면(구조화 수정 등) 다시
+    임베딩하고, 바뀌지 않은 청크는 재사용한다.
+    """
     embedder = Embedder()
-    version = f"{CHUNK_VERSION}.{EMBED_FORMAT}.{embedder.model}.document"
-    cached = cache.load_json(sha256, "embed", version)
-    if cached and set(cached) == {c.chunk_id for c in chunks}:
-        return cached, embedder.model
-    vecs = embedder([embed_text(c, title) for c in chunks], "document")
-    result = {c.chunk_id: v for c, v in zip(chunks, vecs)}
-    cache.save_json(sha256, "embed", version, result)
-    return result, embedder.model
+    version = f"{EMBED_FORMAT}.{embedder.model}.document"
+    cached: dict[str, list[float]] = cache.load_json(sha256, "embed", version) or {}
+    texts = {c.chunk_id: embed_text(c, title) for c in chunks}
+    missing = sorted({_key(t): t for t in texts.values() if _key(t) not in cached}.items())
+    if missing:
+        vecs = embedder([t for _, t in missing], "document")
+        cached.update({k: v for (k, _), v in zip(missing, vecs)})
+        keep = {_key(t) for t in texts.values()}
+        cache.save_json(sha256, "embed", version, {k: v for k, v in cached.items() if k in keep})
+    return {cid: cached[_key(t)] for cid, t in texts.items()}, embedder.model
