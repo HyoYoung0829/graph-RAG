@@ -49,13 +49,14 @@ export function IncidentDetailView({ id }: { id: string }) {
   return (
     <div>
       <BackLink href="/incidents">사건 목록</BackLink>
-      <header className="mt-3 flex flex-wrap items-end justify-between gap-4 pb-1">
+      <header className="case-heading mt-3 flex flex-wrap items-end justify-between gap-4 pb-1">
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-xs text-ink-subtle">
             <span className="font-mono">{incident.code}</span>
             <Badge tone="outline">{incident.category}</Badge>
           </p>
           <h1 className="mt-2 text-[1.625rem] font-bold tracking-[-0.035em] sm:text-[1.875rem]">{incident.title}</h1>
+          <p className="case-dateline">{formatDate(incident.occurredAt)} 발생 <span>·</span> {incident.line} {incident.station} <span>·</span> {incident.operatorName}</p>
           <p className="mt-1.5 max-w-2xl text-[0.9375rem] leading-7 text-ink-muted">{incident.summary}</p>
         </div>
         <Link href={`/graph?node=${incident.id}&depth=1`} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold ring-1 ring-line hover:bg-surface">
@@ -161,7 +162,7 @@ export function IncidentDetailView({ id }: { id: string }) {
           </DetailSection>
         </div>
 
-        <aside aria-label="사건 정보" className="rounded-2xl bg-surface px-5 py-4 shadow-[var(--shadow-card)] ring-1 ring-line xl:sticky xl:top-6">
+        <aside aria-label="사건 정보" className="case-index rounded-2xl bg-surface px-5 py-4 shadow-[var(--shadow-card)] ring-1 ring-line xl:sticky xl:top-6">
           <h2 className="text-sm font-semibold">사건 정보</h2>
           <dl className="mt-2 divide-y divide-line">
             <Fact label="발생일"><span className="tabular">{formatDate(incident.occurredAt)}</span></Fact>
@@ -173,7 +174,7 @@ export function IncidentDetailView({ id }: { id: string }) {
             <Fact label="안전권고">{recommendations.length}건</Fact>
           </dl>
           <nav aria-label="이 화면의 구역" className="mt-4 border-t border-line pt-3">
-            <ul className="space-y-1 text-sm">
+            <ul className="case-sections">
               {[["reports", "보고서"], ["findings", "조사 결과"], ["recommendations", "안전권고"], ["related", "관련 사건"]].map(([anchor, label]) => (
                 <li key={anchor}><a href={`#${anchor}`} className="text-ink-muted hover:text-ink">{label}</a></li>
               ))}

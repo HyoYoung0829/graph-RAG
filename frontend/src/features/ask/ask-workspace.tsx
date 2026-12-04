@@ -237,7 +237,7 @@ export function AskWorkspace() {
 
   return (
     <div className="space-y-8">
-      <QuestionInput compact initialText={text} snapshots={snapshots} snapshotId={snapshot.id} onAsk={ask} onSnapshotChange={changeSnapshot} />
+      <div className="result-navigation"><Link href="/">← 문서 검색</Link><details key={text}><summary>질문·기준일 변경</summary><QuestionInput compact initialText={text} snapshots={snapshots} snapshotId={snapshot.id} onAsk={ask} onSnapshotChange={changeSnapshot} /></details></div>
 
       <p role="status" className="sr-only">
         {data?.outcome.status === "answered" && !refreshing && "답변을 불러왔습니다."}

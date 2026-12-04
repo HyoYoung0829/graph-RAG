@@ -136,7 +136,21 @@ function Overview({ graph, adjacency, nodes, onSelect }: { graph: KnowledgeGraph
     .sort((a, b) => b.degree - a.degree)
     .slice(0, 6);
   return (
-    <div className="space-y-5 px-5 py-5">
+    <div className="graph-directory space-y-5 px-5 py-5">
+      <section>
+        <h3 className="text-xs font-semibold text-ink-subtle">기관별 연결 수</h3>
+        <ul className="mt-2 space-y-1">
+          {agencies.map(({ node, degree }) => (
+            <li key={node.id}>
+              <button type="button" onClick={() => onSelect(node.id)} className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-[0.8125rem] hover:bg-sunken">
+                <span className="flex items-center gap-2 font-medium"><TypeDot type="agency" />{nodes.get(node.id)?.label}</span>
+                <span className="tabular text-ink-subtle">{degree}건</span>
+                <span className="degree-track" aria-hidden><i style={{width: `${100 * degree / Math.max(1, agencies[0].degree)}%`}} /></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
       <div className="flex items-start gap-3 rounded-xl bg-paper px-3.5 py-3 text-[0.8125rem] leading-5 text-ink-muted ring-1 ring-inset ring-line">
         <MousePointerClick className="mt-0.5 size-4 shrink-0" aria-hidden />
         <p>그래프의 점을 선택하면 이곳에 연결 목록과 원문 근거가 표시됩니다.</p>
@@ -152,19 +166,7 @@ function Overview({ graph, adjacency, nodes, onSelect }: { graph: KnowledgeGraph
           ))}
         </ul>
       </details>
-      <section>
-        <h3 className="text-xs font-semibold text-ink-subtle">연결이 많은 기관</h3>
-        <ul className="mt-2 space-y-1">
-          {agencies.map(({ node, degree }) => (
-            <li key={node.id}>
-              <button type="button" onClick={() => onSelect(node.id)} className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-[0.8125rem] hover:bg-sunken">
-                <span className="flex items-center gap-2 font-medium"><TypeDot type="agency" />{nodes.get(node.id)?.label}</span>
-                <span className="tabular text-ink-subtle">연결 {degree}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+
     </div>
   );
 }

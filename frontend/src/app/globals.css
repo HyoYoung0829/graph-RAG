@@ -241,3 +241,53 @@ main tbody tr:hover { background: #f6f8ff; }
 .report-preview .report-ref { margin:0 0 4px; font-size:10px; font-family:var(--font-mono); }
 .source-action { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:12px; font-size:12px; color:var(--color-action); }
 .source-action button { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:7px; background:var(--color-action-soft); font-weight:600; }
+/* Desktop workspace and records */
+.workspace-bar nav a { gap:7px; }
+.workspace-bar nav svg { opacity:.78; }
+@media(min-width:1024px) and (max-width:1200px) { .workspace-bar nav svg {display:none;} }
+.library-heading { align-items:center; padding-bottom:20px; }
+.library-heading > div { max-width:70ch; }
+.library-heading h1,.case-heading h1 { font-weight:730; letter-spacing:-.055em; }
+.register-table { overflow:hidden; border-block:1px solid var(--color-line-strong); }
+.register-table thead { background:#f5f7fb; }
+.register-table td { padding-block:15px; }
+.register-table td:first-child { font-size:15px; }
+.register-table td:first-child a { font-weight:620; }
+.record-title { max-width:48ch; line-height:1.55; }
+.record-title small { display:block; margin-top:4px; font:11px var(--font-mono); color:var(--color-ink-subtle); }
+.report-status button { display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px 8px; }
+.report-status button > p:nth-child(2) { grid-column:2; grid-row:1/3; font-size:27px; margin:0; }
+.report-status button > p:last-child { grid-column:1; }
+.report-status button[aria-pressed=true] { border-bottom-color:transparent; color:var(--color-action); }
+.agency-breakdown:not([open]) { border:0; border-radius:0; padding:0; }
+.agency-breakdown summary { width:fit-content; }
+.graph-directory h3 { font-size:16px; color:var(--color-ink); }
+.graph-directory section button { display:grid; grid-template-columns:1fr auto; gap:5px; padding:8px 0; }
+.degree-track { grid-column:1/-1; height:3px; background:#eef1f7; border-radius:4px; overflow:hidden; }
+.degree-track i { display:block; height:100%; background:#8298dd; }
+.result-navigation { display:flex; align-items:baseline; gap:20px; justify-content:space-between; font-size:13px; color:var(--color-ink-muted); }
+.result-navigation details { text-align:right; }
+.result-navigation details[open] { flex:1; }
+.result-navigation form { text-align:left; margin-top:10px; }
+.result-navigation summary { display:inline-block; cursor:pointer; color:var(--color-action); font-weight:600; }
+#result-question { font-size:clamp(24px,2.15vw,35px); letter-spacing:-.045em; }
+.summary-panel { padding:22px 26px; background:#f0f4ff; border-radius:14px; }
+.summary-panel h2 { font-size:13px; color:#3e5097; font-weight:650; margin-bottom:7px; }
+.summary-panel .answer-summary { background:transparent; padding:0; font-size:19px; line-height:1.65; }
+.case-dateline { display:flex; gap:9px; color:var(--color-ink-muted); font-size:14px; margin-block:10px; }
+.case-index h2,.source-index h2 { font-size:17px; letter-spacing:-.025em; }
+.case-index dt { color:var(--color-ink-subtle); }
+.case-sections { display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:13px; }
+.case-sections a { display:block; padding:6px 8px; border-radius:6px; background:var(--color-paper); }
+nav[aria-label="쪽 목차"] a[aria-current] { background:#edf2ff; color:#334991; font-weight:650; }
+.source-index button:not(.source-action button) { padding:12px; box-shadow:none; background:var(--color-paper); }
+.source-index button.bg-action-soft:not(.source-action button) { background:var(--color-action-soft); }
+.source-index button:not(.source-action button):hover { background:#eef2fb; }
+.analysis-tabs { display:flex; gap:24px; margin-bottom:18px; border-bottom:1px solid var(--color-line); }
+.analysis-tabs button { padding:0 0 10px; border-bottom:2px solid transparent; color:var(--color-ink-subtle); font-size:16px; }
+.analysis-tabs button[data-state=active] { color:var(--color-ink); border-color:currentColor; font-weight:650; }
+@media(min-width:1024px) {
+  .search-cover h1 { font-size:clamp(40px,3.55vw,54px); }
+  .collection .desk-title { font-size:18px; }
+  .recent-reports .report-preview { gap:14px; }
+}

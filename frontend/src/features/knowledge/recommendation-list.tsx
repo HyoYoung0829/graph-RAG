@@ -66,8 +66,13 @@ export function RecommendationList() {
   });
 
   const columns = useMemo<ColumnDef<RecommendationRow, unknown>[]>(() => [
-    { id: "code", header: "권고 번호", cell: ({ row }) => <span className="whitespace-nowrap font-mono text-xs text-ink-muted">{row.original.code}</span> },
-    { id: "text", header: "권고 내용", cell: ({ row }) => <span className="font-medium">{row.original.text}</span> },
+    {
+      id: "text", header: "권고 내용",
+      cell: ({ row }) => <div className="record-title">
+        <Link href={`/incidents/${row.original.incidentId}#recommendations`}>{row.original.text}</Link>
+        <small>{row.original.code}</small>
+      </div>,
+    },
     {
       id: "agencyName",
       header: "대상 기관",

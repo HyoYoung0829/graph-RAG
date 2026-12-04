@@ -44,6 +44,24 @@ export function ReportReader({ id }: { id: string }) {
     if (resource.status === "ready" && citedParagraphId) requestAnimationFrame(() => scrollToParagraph(citedParagraphId));
   }, [resource.status, citedParagraphId]);
 
+  const [visiblePage, setVisiblePage] = useState<string>("");
+  useEffect(() => {
+    if (resource.status !== "ready") return;
+    const headings = Array.from(window.document.querySelectorAll<HTMLElement>(".report-sheet section[id]"));
+    let frame = 0;
+    function updatePage() {
+      const current = headings.filter(section => section.getBoundingClientRect().top <= 160).at(-1) ?? headings[0];
+      if (current) setVisiblePage(current.id);
+    }
+    function onScroll() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(updatePage);
+    }
+    onScroll();
+    window.addEventListener("scroll", onScroll, {passive:true});
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", onScroll); };
+  }, [resource.status,id]);
+
   if (resource.status === "loading") {
     return (
       <div aria-busy="true" className="space-y-4">
@@ -117,7 +135,7 @@ export function ReportReader({ id }: { id: string }) {
           <ol className="mt-2 space-y-0.5 text-sm">
             {pages.map((page) => (
               <li key={page.page}>
-                <a href={`#page-${page.page}`} className="flex gap-2 rounded-lg px-2 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
+                <a aria-current={visiblePage === `page-${page.page}` ? "location" : undefined} href={`#page-${page.page}`} className="flex gap-2 rounded-lg px-2 py-1.5 text-ink-muted hover:bg-surface hover:text-ink">
                   <span className="tabular text-ink-subtle">{page.page}</span>
                   {page.heading}
                 </a>
@@ -170,11 +188,11 @@ export function ReportReader({ id }: { id: string }) {
           ))}
         </article>
 
-        <aside aria-labelledby="extracted-heading" className="rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line lg:col-span-2 xl:sticky xl:top-6 xl:col-span-1">
+        <aside aria-labelledby="extracted-heading" className="source-index rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line lg:col-span-2 xl:sticky xl:top-6 xl:col-span-1">
           <div className="border-b border-line px-5 py-4">
             {selectedParagraph && <div className="source-action"><button type="button" onClick={copySource}><Copy size={14} />선택 문단 인용 복사</button><span role="status">{copyStatus}</span></div>}
-            <h2 id="extracted-heading" className="text-sm font-semibold">이 보고서에서 추출한 항목</h2>
-            <p className="mt-1 text-xs leading-5 text-ink-subtle">지식 그래프에 들어간 조사 결과와 안전권고입니다. 항목을 누르면 근거 문단으로 이동합니다.</p>
+            <h2 id="extracted-heading" className="text-sm font-semibold">원문 근거 색인</h2>
+            <p className="mt-1 text-xs leading-5 text-ink-subtle">조사 결과나 권고를 선택하면 해당 문단이 표시됩니다.</p>
           </div>
           <div className="space-y-5 px-5 py-4">
             <section aria-label="조사 결과">

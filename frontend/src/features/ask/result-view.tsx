@@ -223,8 +223,8 @@ export function ResultView({
       <Tabs.Content value="answer" className="pt-6 outline-none">
         <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_25rem]">
           <article aria-labelledby="result-question" className="min-w-0 space-y-6">
-            <p className="answer-summary text-[1.125rem] font-medium leading-8 tracking-[-0.01em]">{answer.summary}</p>
-            {result.incidents.length > 0 && <div className="flex flex-wrap gap-2">{result.incidents.map(item => <Link key={item.id} className="graph-jump" href={`/graph?node=${encodeURIComponent(item.id)}&depth=1`}>{item.title} · 연결 보기 ↗</Link>)}</div>}
+            <div className="summary-panel"><h2>답변 요약</h2><p className="answer-summary text-[1.125rem] font-medium leading-8 tracking-[-0.01em]">{answer.summary}</p></div>
+            {result.incidents.length > 0 && <div className="flex flex-wrap gap-2">{result.incidents.filter(item => answer.claims.some(claim => claim.incidentIds.includes(item.id))).map(item => <Link key={item.id} className="graph-jump" href={`/graph?node=${encodeURIComponent(item.id)}&depth=1`}>{item.title} · 연결 보기 ↗</Link>)}</div>}
 
             {previous && graphDiff && (Object.values(graphDiff.counts).some(Boolean) || graphDiff.newlyUnresolved.size > 0 || newDocuments.length > 0) && (
               <section aria-labelledby="change-heading" className="rounded-xl bg-new-soft/50 px-4 py-3.5 ring-1 ring-inset ring-new/15">

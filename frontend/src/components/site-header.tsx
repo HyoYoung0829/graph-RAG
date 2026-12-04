@@ -83,7 +83,7 @@ export function WorkspaceBar() {
       <SkipLink />
       <Brand />
       <nav aria-label="주요 화면">
-        {ALL_ITEMS.map(({href, label, match}) => <Link key={href} href={href} aria-current={match(pathname) ? "page" : undefined}>{label}</Link>)}
+        {ALL_ITEMS.map(({href, label, match, icon: Icon}) => <Link key={href} href={href} aria-current={match(pathname) ? "page" : undefined}><Icon size={15} aria-hidden />{label}</Link>)}
       </nav>
       <div className="workspace-tools"><SearchButton onOpen={palette.open} /><SampleDataCard /></div>
       <CommandPalette open={palette.isOpen} onOpenChange={palette.setOpen} />
