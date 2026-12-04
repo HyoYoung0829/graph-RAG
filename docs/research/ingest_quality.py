@@ -16,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "data/processed/ingest"
 OUT = ROOT / "docs/research/ingest_quality.csv"
+STRUCTURE = "structure-v3"  # backend/app/ingest/stages/structure.py의 VERSION
 
 
 def load(path):
@@ -31,7 +32,7 @@ def hangul_ratio(text):
 def row(board_id, sha):
     ins = load(CACHE / f"inspect/{sha}.inspect-v2.json") or load(CACHE / f"inspect/{sha}.inspect-v1.json")
     pm = load(CACHE / f"parse_meta/{sha}.parse-v1.json")
-    st = load(CACHE / f"structure/{sha}.structure-v2.json")
+    st = load(CACHE / f"structure/{sha}.{STRUCTURE}.json")
     chunk_file = CACHE / f"chunk/{sha}.chunk-v1.jsonl"
     chunks = [json.loads(l) for l in chunk_file.read_text(encoding="utf-8").splitlines()] if chunk_file.exists() else []
     secs = st["sections"] if st else []
