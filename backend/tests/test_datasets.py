@@ -1,0 +1,59 @@
+"""평가 데이터셋의 형식과, 건수형 정답이 표지 정보 표에서 규칙대로 다시 나오는지 확인한다."""
+import csv
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+FINAL = ROOT / "evaluation/datasets/rail_scenario_final.jsonl"
+META = {r["board_id"]: r for r in csv.DictReader(open(ROOT / "docs/research/report_metadata.csv", encoding="utf-8-sig"))}
+SNAPSHOTS = json.loads((ROOT / "evaluation/datasets/corpus_snapshots.json").read_text(encoding="utf-8"))
+BEHAVIOR = {"A": "answer", "B": "partial_answer_state_gap", "C": "abstain_suggest", "D": "evidence_no_assertion"}
+
+
+def _rows():
+    return [json.loads(line) for line in FINAL.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def test_final_set_shape():
+    rows = _rows()
+    assert len(rows) == 21
+    ids = [r["id"] for r in rows]
+    assert len(set(ids)) == len(ids)
+    for r in rows:
+        assert r["split"] == "final"
+        assert r["expected_behavior"] == BEHAVIOR[r["answerability"]]
+        assert r["follows"] is None or r["follows"] in ids[:ids.index(r["id"])]
+        corpus = set(SNAPSHOTS[r["corpus_id"]]["board_ids"])
+        for e in r["evidence"] + r["supporting_evidence"]:
+            assert e["board_id"] in corpus and e["pdf_page"] >= 1
+            assert e["board_id"] not in r["unavailable_board_ids"], (r["id"], e)
+        assert set(r["expected_reports"]) <= corpus - set(r["unavailable_board_ids"])
+        if r["answerability"] == "C":  # 사내 자료가 필요하면 보고서 근거가 정답일 수 없다
+            assert not r["evidence"] and not r["expected_reports"], r["id"]
+            assert r["missing_internal_docs"], r["id"]
+        elif r["answerability"] in "AB":  # 답할 수 있으면 근거가 있어야 한다
+            assert r["evidence"] or r["expected_reports"], r["id"]
+
+
+def test_unavailable_reports_follow_as_of():
+    for r in _rows():
+        later = {b for b, m in META.items() if m["published_date"] and m["published_date"] > r["as_of"]}
+        assert set(r["unavailable_board_ids"]) == later
+    # 공개일이 빈 보고서는 어느 시점에서도 쓸 수 있다고 본다. 게시물 ID는 등록 순서이고, 빈 것 중 가장 늦은
+    # 247538은 `제2021-6호` 보고서라 2021년에 공개됐다. 평가 시점(2025-11-06 이후)보다 앞선다.
+    blank = [b for b, m in META.items() if not m["published_date"]]
+    assert max(map(int, blank)) <= 247538
+
+
+def _freight_derailments(since: str, until: str, as_of: str) -> list[str]:
+    return sorted(b for b, m in META.items()
+                  if m["freight"] == "True" and "탈선" in m["accident_type"]
+                  and since <= m["accident_date"] <= until and m["published_date"] and m["published_date"] <= as_of)
+
+
+def test_count_answers_follow_rules():
+    rows = {r["id"]: r for r in _rows()}
+    assert rows["s1-5"]["expected_reports"] == _freight_derailments("2020-11-06", "2025-11-06", "2025-11-06")
+    assert rows["s2-4"]["expected_reports"] == _freight_derailments("2021-12-04", "2026-12-04", "2026-12-04")
+    q3 = sorted(b for b, m in META.items() if "2026-07-01" <= m["published_date"] <= "2026-09-30")
+    assert rows["s3-1"]["expected_reports"] == q3

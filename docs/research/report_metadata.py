@@ -27,6 +27,11 @@ FILE_DATE6 = re.compile(r"(?<!\d)(\d{2})(\d{2})(\d{2})(?!\d)")
 FILE_DATE_Q = re.compile(r"['’](\d{2})\s*\.\s*(\d{1,2})\s*\.\s*(\d{1,2})")
 FILE_DATE8 = re.compile(r"(?<!\d)(20\d{2}|19\d{2})(\d{2})(\d{2})(?!\d)")
 REPORT_NO = re.compile(r"ARAIB\s*/\s*R\s*['’]?\s*(\d{2,4})\s*[-–]\s*(\d{1,2})")
+# 규칙이 못 뽑은 칸을 손으로 확인한 값. 평가 질문의 건수·시점 범위에 드는 보고서만 채운다.
+MANUAL = {
+    # 스캔본. OCR 본문 표지(1~6쪽)에서 확인: "2024.7. 15", "2023년 10월 18"
+    "259542": {"accident_date": "2023-10-18", "published_date": "2024-07-15", "source": "manual"},
+}
 
 
 def _iso(y: str, m: str, d: str) -> str | None:
@@ -71,7 +76,7 @@ def row(board_id: str) -> dict:
         y = int(no.group(1))
         report_no = f"{y + 2000 if y < 100 else y}-{int(no.group(2))}"
     kind = "중간" if "중간" in name or "중간" in flat[:300] else "최종"
-    return {
+    out = {
         "board_id": board_id,
         "filename": name,
         "report_kind": kind,
@@ -82,6 +87,7 @@ def row(board_id: str) -> dict:
         "freight": "화물" in name,
         "source": "cover_text" if has_text else "filename_only",
     }
+    return out | MANUAL.get(board_id, {})
 
 
 def main() -> None:
