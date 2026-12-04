@@ -107,3 +107,15 @@ def test_title_prefix():
     assert TITLE_PREFIX.sub("", "사실정보 한국철도공사 경부선 구로역") == "한국철도공사 경부선 구로역"
     assert TITLE_PREFIX.sub("", "사실 정보 한국철도공사") == "한국철도공사"
     assert TITLE_PREFIX.sub("", "개요서 작성") == "개요서 작성"
+
+
+def test_select_headings_skips_quoted_upper_heading():
+    """225623: 1.6 뒤에 인용된 Docling 제목 `2.안전관리조직`이 1.7 … 진짜 2장을 막지 않는다."""
+    from app.ingest.stages.structure import select_headings
+    H, B = True, False
+    cands = [((1,), H), ((1, 1), H), ((1, 2), H), ((2,), H), ((3,), B), ((1, 3), H), ((1, 4), H),
+             ((2,), H), ((2, 1), H), ((2, 2), H), ((4,), H), ((2, 3), H), ((3,), H), ((3, 1), H),
+             ((4,), H), ((4, 1), H)]
+    chosen = select_headings(cands)
+    assert {5, 6, 7, 11, 12, 14} <= chosen
+    assert not {3, 4, 10} & chosen

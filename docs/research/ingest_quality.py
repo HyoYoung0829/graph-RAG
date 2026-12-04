@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "data/processed/ingest"
 OUT = ROOT / "docs/research/ingest_quality.csv"
-STRUCTURE = "structure-v3"  # backend/app/ingest/stages/structure.py의 VERSION
+STRUCTURE = "structure-v4"  # backend/app/ingest/stages/structure.py의 VERSION
 
 
 def load(path):
