@@ -59,10 +59,7 @@ function AskEntry({
           <h1>조사보고서에 질문하세요</h1>
           <p className="cover-description">사건의 원인부터 안전권고까지, 답변과 원문 근거를 함께 확인하세요.</p>
         </div>
-        <svg className="rail-map" viewBox="0 0 260 108" fill="none" aria-hidden="true">
-          <g stroke="currentColor" strokeWidth="2"><path d="M0 88h49l48-48h71l30-30h62M0 66h40l48-48h53l61 61h58M30 108l50-50h67l48 48h65"/></g>
-          {[[49,88],[97,40],[168,40],[88,18],[141,18],[202,79],[147,58]].map(([x,y]) => <circle key={x} cx={x} cy={y} r="4" fill="#103d3b" stroke="currentColor" strokeWidth="2"/>)}
-        </svg></div>
+</div>
         <QuestionInput initialText="" snapshots={snapshots} snapshotId={snapshotId} onAsk={onAsk} onSnapshotChange={onSnapshotChange} />
         <p className="cover-count"><FileStack size={14} aria-hidden /> 선택한 기준일의 검색 대상 <strong>{snapshots.find(item => item.id === snapshotId)?.documentIds.length}건</strong></p>
       </section>

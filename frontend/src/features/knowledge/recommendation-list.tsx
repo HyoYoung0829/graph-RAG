@@ -23,14 +23,11 @@ const DEFAULT_SORT = { field: "issuedAt" as const, direction: "desc" as const };
 /** 기관별 권고 수. 막대를 누르면 그 기관으로 목록을 좁힌다. */
 function AgencySummary({ selectedId, onSelect }: { selectedId: string | undefined; onSelect: (id: string | null) => void }) {
   const { resource } = useResource("recommendation-counts", (options) => dataSource.getRecommendationCountsByAgency(options), { applyScenario: false });
-  if (resource.status !== "ready") return <div className="skeleton mb-5 h-40" aria-hidden />;
+  if (resource.status !== "ready") return <div className="skeleton mb-5 h-12" aria-hidden />;
   const max = Math.max(...resource.data.map((item) => item.count));
   return (
-    <section aria-labelledby="agency-summary-heading" className="mb-6 rounded-2xl bg-surface px-5 py-4 shadow-[var(--shadow-card)] ring-1 ring-line">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="agency-summary-heading" className="text-sm font-semibold">기관별 안전권고 수</h2>
-        <p className="text-xs text-ink-subtle">막대를 누르면 그 기관의 권고만 봅니다.</p>
-      </div>
+    <details className="agency-breakdown">
+      <summary>기관별 권고 분포 <span>{resource.data.length}개 기관</span></summary>
       <ul className="mt-3 grid gap-x-8 gap-y-1 md:grid-cols-2">
         {resource.data.map(({ agency, count }) => {
           const active = selectedId === agency.id;
@@ -47,7 +44,7 @@ function AgencySummary({ selectedId, onSelect }: { selectedId: string | undefine
                   <span className="block text-[0.6875rem] text-ink-subtle">{AGENCY_KIND_LABEL[agency.kind]}</span>
                 </span>
                 <span className="h-2 rounded-full bg-sunken" aria-hidden>
-                  <span className="block h-full rounded-full bg-[#eb6834]" style={{ width: `${(count / max) * 100}%` }} />
+                  <span className="block h-full rounded-full bg-action" style={{ width: `${(count / max) * 100}%` }} />
                 </span>
                 <span className="tabular text-right font-semibold">{count}</span>
               </button>
@@ -55,7 +52,7 @@ function AgencySummary({ selectedId, onSelect }: { selectedId: string | undefine
           );
         })}
       </ul>
-    </section>
+    </details>
   );
 }
 

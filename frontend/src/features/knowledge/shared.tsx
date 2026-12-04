@@ -11,7 +11,7 @@ import type { DocumentKind, FindingKind, ImplementationRecord, ProcessingStatus 
 /** 목록 위의 검색·필터 줄 */
 export function ListToolbar({ children, activeCount, onReset }: { children: ReactNode; activeCount: number; onReset: () => void }) {
   return (
-    <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-surface p-3.5">
+    <div className="list-toolbar flex flex-wrap items-end gap-3">
       {children}
       {activeCount > 0 && (
         <button type="button" onClick={onReset} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-ink-muted hover:bg-sunken hover:text-ink">

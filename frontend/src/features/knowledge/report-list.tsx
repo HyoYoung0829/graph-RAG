@@ -34,7 +34,7 @@ function StatusTiles({ selected, onSelect }: { selected: string | undefined; onS
   const { resource } = useResource("corpus-stats", (options) => dataSource.getCorpusStats(options), { applyScenario: false });
   const stats = resource.status === "ready" ? resource.data : null;
   return (
-    <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="report-status grid sm:grid-cols-2 lg:grid-cols-4">
       {STATUS_TILES.map(({ status, label, hint, icon: Icon }) => {
         const count = stats ? (status ? stats.processing[status] : stats.reports) : null;
         const active = (selected ?? null) === status;
