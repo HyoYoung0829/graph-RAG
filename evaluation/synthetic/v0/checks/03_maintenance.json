@@ -1,0 +1,117 @@
+{
+ "259127-4.1-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "259128-4.1-03-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "259129-4.1-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "259542-4.1-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "261009-4.1-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "261009-4.1-04-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "261010-4.1-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "261010-4.1-04-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "263035-4.2-03-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "263723-4.2-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "263725-4.2-02-maintenance": {
+  "errors": [],
+  "warnings": [],
+  "fix": "'○○선' 1곳 → '태백선'"
+ },
+ "264604-4.1-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "264604-4.1-04-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "264913-4.1-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "264913-4.2-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "264913-4.2-04-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "266189-4.1-03-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "267355-4.2-03-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "267356-4.1-03-maintenance": {
+  "errors": [],
+  "warnings": [],
+  "fix": "'○○선' 1곳 → '경의선'"
+ },
+ "267917-4.2-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "267918-4.3-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "268424-4.2-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "268424-4.2-04-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "269328-4.2-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "269328-4.3-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "269581-4.1-02-maintenance": {
+  "errors": [],
+  "warnings": [],
+  "fix": "'○○선' 1곳 → '경원선'"
+ },
+ "269581-4.2-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ },
+ "269582-4.1-02-maintenance": {
+  "errors": [],
+  "warnings": []
+ }
+}

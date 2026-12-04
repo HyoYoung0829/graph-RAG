@@ -1,0 +1,2211 @@
+{
+ "version": "synthetic-v0",
+ "seed": 20261204,
+ "today": "2026-12-04",
+ "operator_share": {
+  "complete": 0.3333333333333333,
+  "cut": 0.25,
+  "fail_retry": 0.16666666666666666,
+  "regulation": 0.16666666666666666,
+  "merged": 0.08333333333333333
+ },
+ "government_share": {
+  "cut": 0.5,
+  "regulation": 0.5
+ },
+ "government": [
+  "국토교통부",
+  "서울특별시",
+  "청주시"
+ ],
+ "chains": [
+  {
+   "chain_id": "258420-4.1",
+   "board_id": "258420",
+   "agency": "한국철도공사",
+   "published_date": "2024-03-20",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3",
+    "4.1.4"
+   ],
+   "pattern": "cut",
+   "docs": [
+    {
+     "doc_id": "258420-4.1-01-plan",
+     "kind": "plan",
+     "date": "2024-04-15",
+     "doc_no": "코레일-안전-2024-0509",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": false
+    }
+   ]
+  },
+  {
+   "chain_id": "258421-4.1",
+   "board_id": "258421",
+   "agency": "부산교통공사",
+   "published_date": "2024-03-20",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3"
+   ],
+   "pattern": "cut",
+   "docs": [
+    {
+     "doc_id": "258421-4.1-01-plan",
+     "kind": "plan",
+     "date": "2024-04-11",
+     "doc_no": "부산교통-안전-2024-0120",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      },
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.1.2'를 문서의 한 곳에서 '4.1.3'로 잘못 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": false
+    }
+   ]
+  },
+  {
+   "chain_id": "259127-4.1",
+   "board_id": "259127",
+   "agency": "한국철도공사",
+   "published_date": "2024-06-04",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2"
+   ],
+   "pattern": "complete",
+   "docs": [
+    {
+     "doc_id": "259127-4.1-01-plan",
+     "kind": "plan",
+     "date": "2024-07-05",
+     "doc_no": "코레일-안전-2024-0541",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      },
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.1.2'를 문서의 한 곳에서 '4.1.3'로 잘못 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "259127-4.1-02-maintenance",
+     "kind": "maintenance",
+     "date": "2024-08-18",
+     "doc_no": "코레일-정비-2024-0553",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      },
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "work_start": "2024-07-30",
+     "work_end": "2024-08-18",
+     "with_chain": null
+    },
+    {
+     "doc_id": "259127-4.1-03-inspection",
+     "kind": "inspection",
+     "date": "2024-09-15",
+     "doc_no": "코레일-점검-2024-0560",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "259127-4.2",
+   "board_id": "259127",
+   "agency": "국가철도공단",
+   "published_date": "2024-06-04",
+   "recommendations": [
+    "4.2.1"
+   ],
+   "pattern": "cut",
+   "docs": [
+    {
+     "doc_id": "259127-4.2-01-plan",
+     "kind": "plan",
+     "date": "2024-06-26",
+     "doc_no": "철도공단-안전-2024-0746",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": false
+    }
+   ]
+  },
+  {
+   "chain_id": "259128-4.1",
+   "board_id": "259128",
+   "agency": "국가철도공단",
+   "published_date": "2024-06-04",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3"
+   ],
+   "pattern": "regulation",
+   "docs": [
+    {
+     "doc_id": "259128-4.1-01-plan",
+     "kind": "plan",
+     "date": "2024-06-19",
+     "doc_no": "철도공단-안전-2024-0761",
+     "noise": [
+      {
+       "type": "old_name",
+       "instruction": "기관 이름을 한 곳 이상 옛 이름 '한국철도시설공단'로 적는다"
+      }
+     ],
+     "need_regulation": true,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "259128-4.1-02-regulation",
+     "kind": "regulation",
+     "date": "2024-07-26",
+     "doc_no": "철도공단-규정-2024-0798",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      },
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "effective_date": "2024-08-14"
+    },
+    {
+     "doc_id": "259128-4.1-03-maintenance",
+     "kind": "maintenance",
+     "date": "2024-07-18",
+     "doc_no": "철도공단-정비-2024-0806",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "work_start": "2024-07-14",
+     "work_end": "2024-07-18",
+     "with_chain": null
+    },
+    {
+     "doc_id": "259128-4.1-04-inspection",
+     "kind": "inspection",
+     "date": "2024-08-03",
+     "doc_no": "철도공단-점검-2024-0836",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "259128-4.2",
+   "board_id": "259128",
+   "agency": "한국철도공사",
+   "published_date": "2024-06-04",
+   "recommendations": [
+    "4.2.1",
+    "4.2.2",
+    "4.2.3",
+    "4.2.4",
+    "4.2.5"
+   ],
+   "pattern": "cut",
+   "docs": [
+    {
+     "doc_id": "259128-4.2-01-plan",
+     "kind": "plan",
+     "date": "2024-06-24",
+     "doc_no": "코레일-안전-2024-0587",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": false
+    }
+   ]
+  },
+  {
+   "chain_id": "259128-4.3",
+   "board_id": "259128",
+   "agency": "청주시",
+   "published_date": "2024-06-04",
+   "recommendations": [
+    "4.3.1",
+    "4.3.2",
+    "4.3.3"
+   ],
+   "pattern": "regulation",
+   "docs": [
+    {
+     "doc_id": "259128-4.3-01-plan",
+     "kind": "plan",
+     "date": "2024-07-15",
+     "doc_no": "청주시-안전-2024-0385",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.3.2'를 문서의 한 곳에서 '4.3.3'로 잘못 적는다"
+      }
+     ],
+     "need_regulation": true,
+     "need_field_work": false
+    },
+    {
+     "doc_id": "259128-4.3-02-regulation",
+     "kind": "regulation",
+     "date": "2024-08-26",
+     "doc_no": "청주시-규정-2024-0417",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "effective_date": "2024-09-09"
+    }
+   ]
+  },
+  {
+   "chain_id": "259129-4.1",
+   "board_id": "259129",
+   "agency": "한국철도공사",
+   "published_date": "2024-06-04",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3",
+    "4.1.4"
+   ],
+   "pattern": "complete",
+   "docs": [
+    {
+     "doc_id": "259129-4.1-01-plan",
+     "kind": "plan",
+     "date": "2024-07-08",
+     "doc_no": "코레일-안전-2024-0597",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "259129-4.1-02-maintenance",
+     "kind": "maintenance",
+     "date": "2024-09-12",
+     "doc_no": "코레일-정비-2024-0608",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "work_start": "2024-09-02",
+     "work_end": "2024-09-12",
+     "with_chain": null
+    },
+    {
+     "doc_id": "259129-4.1-03-inspection",
+     "kind": "inspection",
+     "date": "2024-10-05",
+     "doc_no": "코레일-점검-2024-0622",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "259542-4.1",
+   "board_id": "259542",
+   "agency": "한국철도공사",
+   "published_date": "2024-07-15",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3",
+    "4.1.4",
+    "4.1.5"
+   ],
+   "pattern": "complete",
+   "docs": [
+    {
+     "doc_id": "259542-4.1-01-plan",
+     "kind": "plan",
+     "date": "2024-08-11",
+     "doc_no": "코레일-안전-2024-0649",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "259542-4.1-02-maintenance",
+     "kind": "maintenance",
+     "date": "2024-10-05",
+     "doc_no": "코레일-정비-2024-0689",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "work_start": "2024-09-18",
+     "work_end": "2024-10-05",
+     "with_chain": null
+    },
+    {
+     "doc_id": "259542-4.1-03-inspection",
+     "kind": "inspection",
+     "date": "2024-10-15",
+     "doc_no": "코레일-점검-2024-0704",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "261009-4.1",
+   "board_id": "261009",
+   "agency": "한국철도공사",
+   "published_date": "2024-10-14",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3",
+    "4.1.4"
+   ],
+   "pattern": "fail_retry",
+   "docs": [
+    {
+     "doc_id": "261009-4.1-01-plan",
+     "kind": "plan",
+     "date": "2024-11-28",
+     "doc_no": "코레일-안전-2024-0706",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "261009-4.1-02-maintenance",
+     "kind": "maintenance",
+     "date": "2025-01-18",
+     "doc_no": "코레일-정비-2025-0820",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      },
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "work_start": "2025-01-14",
+     "work_end": "2025-01-18",
+     "with_chain": null
+    },
+    {
+     "doc_id": "261009-4.1-03-inspection",
+     "kind": "inspection",
+     "date": "2025-02-06",
+     "doc_no": "코레일-점검-2025-0851",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "verdict": "미흡",
+     "failed_items": 2
+    },
+    {
+     "doc_id": "261009-4.1-04-maintenance",
+     "kind": "maintenance",
+     "date": "2025-03-14",
+     "doc_no": "코레일-정비-2025-0853",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "work_start": "2025-03-07",
+     "work_end": "2025-03-14",
+     "retry": true
+    },
+    {
+     "doc_id": "261009-4.1-05-inspection",
+     "kind": "inspection",
+     "date": "2025-03-29",
+     "doc_no": "코레일-점검-2025-0860",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      },
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0,
+     "retry": true
+    }
+   ]
+  },
+  {
+   "chain_id": "261010-4.1",
+   "board_id": "261010",
+   "agency": "한국철도공사",
+   "published_date": "2024-10-14",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3"
+   ],
+   "pattern": "fail_retry",
+   "docs": [
+    {
+     "doc_id": "261010-4.1-01-plan",
+     "kind": "plan",
+     "date": "2024-11-18",
+     "doc_no": "코레일-안전-2024-0716",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "261010-4.1-02-maintenance",
+     "kind": "maintenance",
+     "date": "2025-01-10",
+     "doc_no": "코레일-정비-2025-0888",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "work_start": "2025-01-07",
+     "work_end": "2025-01-10",
+     "with_chain": null
+    },
+    {
+     "doc_id": "261010-4.1-03-inspection",
+     "kind": "inspection",
+     "date": "2025-02-02",
+     "doc_no": "코레일-점검-2025-0891",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "verdict": "미흡",
+     "failed_items": 2
+    },
+    {
+     "doc_id": "261010-4.1-04-maintenance",
+     "kind": "maintenance",
+     "date": "2025-03-13",
+     "doc_no": "코레일-정비-2025-0909",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      },
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "work_start": "2025-03-10",
+     "work_end": "2025-03-13",
+     "retry": true
+    },
+    {
+     "doc_id": "261010-4.1-05-inspection",
+     "kind": "inspection",
+     "date": "2025-04-12",
+     "doc_no": "코레일-점검-2025-0914",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0,
+     "retry": true
+    }
+   ]
+  },
+  {
+   "chain_id": "263035-4.1",
+   "board_id": "263035",
+   "agency": "국토교통부",
+   "published_date": "2025-02-14",
+   "recommendations": [
+    "4.1.1"
+   ],
+   "pattern": "regulation",
+   "docs": [
+    {
+     "doc_id": "263035-4.1-01-plan",
+     "kind": "plan",
+     "date": "2025-03-09",
+     "doc_no": "국토부-안전-2025-0496",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.1.1'를 문서의 한 곳에서 '4.1.2'로 잘못 적는다"
+      },
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "need_regulation": true,
+     "need_field_work": false
+    },
+    {
+     "doc_id": "263035-4.1-02-regulation",
+     "kind": "regulation",
+     "date": "2025-04-24",
+     "doc_no": "국토부-규정-2025-0529",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "effective_date": "2025-05-09"
+    }
+   ]
+  },
+  {
+   "chain_id": "263035-4.2",
+   "board_id": "263035",
+   "agency": "한국철도공사",
+   "published_date": "2025-02-14",
+   "recommendations": [
+    "4.2.1",
+    "4.2.2",
+    "4.2.3"
+   ],
+   "pattern": "regulation",
+   "docs": [
+    {
+     "doc_id": "263035-4.2-01-plan",
+     "kind": "plan",
+     "date": "2025-03-20",
+     "doc_no": "코레일-안전-2025-0936",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": true,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "263035-4.2-02-regulation",
+     "kind": "regulation",
+     "date": "2025-05-04",
+     "doc_no": "코레일-규정-2025-0940",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "effective_date": "2025-06-02"
+    },
+    {
+     "doc_id": "263035-4.2-03-maintenance",
+     "kind": "maintenance",
+     "date": "2025-06-06",
+     "doc_no": "코레일-정비-2025-0964",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "work_start": "2025-05-17",
+     "work_end": "2025-06-06",
+     "with_chain": null
+    },
+    {
+     "doc_id": "263035-4.2-04-inspection",
+     "kind": "inspection",
+     "date": "2025-06-14",
+     "doc_no": "코레일-점검-2025-0980",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "263036-4.1",
+   "board_id": "263036",
+   "agency": "한국철도공사",
+   "published_date": "2025-02-14",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3",
+    "4.1.4"
+   ],
+   "pattern": "cut",
+   "docs": [
+    {
+     "doc_id": "263036-4.1-01-plan",
+     "kind": "plan",
+     "date": "2025-03-13",
+     "doc_no": "코레일-안전-2025-1019",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": false
+    }
+   ]
+  },
+  {
+   "chain_id": "263723-4.1",
+   "board_id": "263723",
+   "agency": "국토교통부",
+   "published_date": "2025-04-21",
+   "recommendations": [
+    "4.1.1"
+   ],
+   "pattern": "regulation",
+   "docs": [
+    {
+     "doc_id": "263723-4.1-01-plan",
+     "kind": "plan",
+     "date": "2025-05-13",
+     "doc_no": "국토부-안전-2025-0552",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      },
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": true,
+     "need_field_work": false
+    },
+    {
+     "doc_id": "263723-4.1-02-regulation",
+     "kind": "regulation",
+     "date": "2025-06-18",
+     "doc_no": "국토부-규정-2025-0556",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "effective_date": "2025-07-05"
+    }
+   ]
+  },
+  {
+   "chain_id": "263723-4.2",
+   "board_id": "263723",
+   "agency": "서울교통공사",
+   "published_date": "2025-04-21",
+   "recommendations": [
+    "4.2.1",
+    "4.2.2",
+    "4.2.3",
+    "4.2.4",
+    "4.2.5",
+    "4.2.6"
+   ],
+   "pattern": "complete",
+   "docs": [
+    {
+     "doc_id": "263723-4.2-01-plan",
+     "kind": "plan",
+     "date": "2025-05-12",
+     "doc_no": "서울교통-안전-2025-0194",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.2.2'를 문서의 한 곳에서 '4.2.3'로 잘못 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "263723-4.2-02-maintenance",
+     "kind": "maintenance",
+     "date": "2025-06-27",
+     "doc_no": "서울교통-정비-2025-0213",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "work_start": "2025-06-23",
+     "work_end": "2025-06-27",
+     "with_chain": null
+    },
+    {
+     "doc_id": "263723-4.2-03-inspection",
+     "kind": "inspection",
+     "date": "2025-07-26",
+     "doc_no": "서울교통-점검-2025-0238",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "263725-4.1",
+   "board_id": "263725",
+   "agency": "국토교통부",
+   "published_date": "2025-04-21",
+   "recommendations": [
+    "4.1.1"
+   ],
+   "pattern": "cut",
+   "docs": [
+    {
+     "doc_id": "263725-4.1-01-plan",
+     "kind": "plan",
+     "date": "2025-05-27",
+     "doc_no": "국토부-안전-2025-0562",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.1.1'를 문서의 한 곳에서 '4.1.2'로 잘못 적는다"
+      },
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": false
+    }
+   ]
+  },
+  {
+   "chain_id": "263725-4.2",
+   "board_id": "263725",
+   "agency": "국가철도공단",
+   "published_date": "2025-04-21",
+   "recommendations": [
+    "4.2.1"
+   ],
+   "pattern": "complete",
+   "docs": [
+    {
+     "doc_id": "263725-4.2-01-plan",
+     "kind": "plan",
+     "date": "2025-05-28",
+     "doc_no": "철도공단-안전-2025-0414",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      },
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "263725-4.2-02-maintenance",
+     "kind": "maintenance",
+     "date": "2025-07-10",
+     "doc_no": "철도공단-정비-2025-0451",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "work_start": "2025-06-25",
+     "work_end": "2025-07-10",
+     "with_chain": null
+    },
+    {
+     "doc_id": "263725-4.2-03-inspection",
+     "kind": "inspection",
+     "date": "2025-07-25",
+     "doc_no": "철도공단-점검-2025-0463",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "263725-4.3",
+   "board_id": "263725",
+   "agency": "한국철도공사",
+   "published_date": "2025-04-21",
+   "recommendations": [
+    "4.3.1",
+    "4.3.2",
+    "4.3.3"
+   ],
+   "pattern": "cut",
+   "docs": [
+    {
+     "doc_id": "263725-4.3-01-plan",
+     "kind": "plan",
+     "date": "2025-05-06",
+     "doc_no": "코레일-안전-2025-1030",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.3.3'를 문서의 한 곳에서 '4.3.4'로 잘못 적는다"
+      },
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": false
+    }
+   ]
+  },
+  {
+   "chain_id": "264604-4.1",
+   "board_id": "264604",
+   "agency": "한국철도공사",
+   "published_date": "2025-07-03",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3",
+    "4.1.4"
+   ],
+   "pattern": "fail_retry",
+   "docs": [
+    {
+     "doc_id": "264604-4.1-01-plan",
+     "kind": "plan",
+     "date": "2025-08-14",
+     "doc_no": "코레일-안전-2025-1052",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.1.1'를 문서의 한 곳에서 '4.1.2'로 잘못 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "264604-4.1-02-maintenance",
+     "kind": "maintenance",
+     "date": "2025-09-19",
+     "doc_no": "코레일-정비-2025-1087",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "work_start": "2025-09-15",
+     "work_end": "2025-09-19",
+     "with_chain": null
+    },
+    {
+     "doc_id": "264604-4.1-03-inspection",
+     "kind": "inspection",
+     "date": "2025-10-13",
+     "doc_no": "코레일-점검-2025-1090",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "verdict": "미흡",
+     "failed_items": 1
+    },
+    {
+     "doc_id": "264604-4.1-04-maintenance",
+     "kind": "maintenance",
+     "date": "2025-12-02",
+     "doc_no": "코레일-정비-2025-1092",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "work_start": "2025-11-19",
+     "work_end": "2025-12-02",
+     "retry": true
+    },
+    {
+     "doc_id": "264604-4.1-05-inspection",
+     "kind": "inspection",
+     "date": "2025-12-13",
+     "doc_no": "코레일-점검-2025-1118",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      },
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0,
+     "retry": true
+    }
+   ]
+  },
+  {
+   "chain_id": "264911-4.1",
+   "board_id": "264911",
+   "agency": "한국철도공사",
+   "published_date": "2025-08-06",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2"
+   ],
+   "pattern": "merged",
+   "merged_with": "269582-4.1",
+   "docs": [
+    {
+     "doc_id": "264911-4.1-01-plan",
+     "kind": "plan",
+     "date": "2025-09-12",
+     "doc_no": "코레일-안전-2025-1154",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.1.2'를 문서의 한 곳에서 '4.1.3'로 잘못 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    }
+   ]
+  },
+  {
+   "chain_id": "264913-4.1",
+   "board_id": "264913",
+   "agency": "한국철도공사",
+   "published_date": "2025-08-06",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3",
+    "4.1.4"
+   ],
+   "pattern": "complete",
+   "docs": [
+    {
+     "doc_id": "264913-4.1-01-plan",
+     "kind": "plan",
+     "date": "2025-09-15",
+     "doc_no": "코레일-안전-2025-1173",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "264913-4.1-02-maintenance",
+     "kind": "maintenance",
+     "date": "2025-11-28",
+     "doc_no": "코레일-정비-2025-1189",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "work_start": "2025-11-08",
+     "work_end": "2025-11-28",
+     "with_chain": null
+    },
+    {
+     "doc_id": "264913-4.1-03-inspection",
+     "kind": "inspection",
+     "date": "2025-12-27",
+     "doc_no": "코레일-점검-2025-1205",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "264913-4.2",
+   "board_id": "264913",
+   "agency": "국가철도공단",
+   "published_date": "2025-08-06",
+   "recommendations": [
+    "4.2.1"
+   ],
+   "pattern": "fail_retry",
+   "docs": [
+    {
+     "doc_id": "264913-4.2-01-plan",
+     "kind": "plan",
+     "date": "2025-09-01",
+     "doc_no": "철도공단-안전-2025-0491",
+     "noise": [
+      {
+       "type": "old_name",
+       "instruction": "기관 이름을 한 곳 이상 옛 이름 '한국철도시설공단'로 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "264913-4.2-02-maintenance",
+     "kind": "maintenance",
+     "date": "2025-10-19",
+     "doc_no": "철도공단-정비-2025-0508",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "work_start": "2025-10-13",
+     "work_end": "2025-10-19",
+     "with_chain": null
+    },
+    {
+     "doc_id": "264913-4.2-03-inspection",
+     "kind": "inspection",
+     "date": "2025-11-05",
+     "doc_no": "철도공단-점검-2025-0526",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "verdict": "미흡",
+     "failed_items": 1
+    },
+    {
+     "doc_id": "264913-4.2-04-maintenance",
+     "kind": "maintenance",
+     "date": "2025-12-09",
+     "doc_no": "철도공단-정비-2025-0535",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "work_start": "2025-12-01",
+     "work_end": "2025-12-09",
+     "retry": true
+    },
+    {
+     "doc_id": "264913-4.2-05-inspection",
+     "kind": "inspection",
+     "date": "2025-12-19",
+     "doc_no": "철도공단-점검-2025-0543",
+     "noise": [
+      {
+       "type": "old_name",
+       "instruction": "기관 이름을 한 곳 이상 옛 이름 '한국철도시설공단'로 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0,
+     "retry": true
+    }
+   ]
+  },
+  {
+   "chain_id": "266189-4.1",
+   "board_id": "266189",
+   "agency": "한국철도공사",
+   "published_date": "2025-11-18",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3"
+   ],
+   "pattern": "regulation",
+   "docs": [
+    {
+     "doc_id": "266189-4.1-01-plan",
+     "kind": "plan",
+     "date": "2025-12-31",
+     "doc_no": "코레일-안전-2025-1244",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": true,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "266189-4.1-02-regulation",
+     "kind": "regulation",
+     "date": "2026-02-28",
+     "doc_no": "코레일-규정-2026-0451",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "effective_date": "2026-03-17"
+    },
+    {
+     "doc_id": "266189-4.1-03-maintenance",
+     "kind": "maintenance",
+     "date": "2026-01-29",
+     "doc_no": "코레일-정비-2026-0458",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "work_start": "2026-01-21",
+     "work_end": "2026-01-29",
+     "with_chain": null
+    },
+    {
+     "doc_id": "266189-4.1-04-inspection",
+     "kind": "inspection",
+     "date": "2026-02-10",
+     "doc_no": "코레일-점검-2026-0481",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "267355-4.1",
+   "board_id": "267355",
+   "agency": "서울특별시",
+   "published_date": "2026-02-12",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2"
+   ],
+   "pattern": "regulation",
+   "docs": [
+    {
+     "doc_id": "267355-4.1-01-plan",
+     "kind": "plan",
+     "date": "2026-03-22",
+     "doc_no": "서울시-안전-2026-0745",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": true,
+     "need_field_work": false
+    },
+    {
+     "doc_id": "267355-4.1-02-regulation",
+     "kind": "regulation",
+     "date": "2026-05-05",
+     "doc_no": "서울시-규정-2026-0748",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "effective_date": "2026-05-20"
+    }
+   ]
+  },
+  {
+   "chain_id": "267355-4.2",
+   "board_id": "267355",
+   "agency": "서울교통공사",
+   "published_date": "2026-02-12",
+   "recommendations": [
+    "4.2.1",
+    "4.2.2",
+    "4.2.3"
+   ],
+   "pattern": "regulation",
+   "docs": [
+    {
+     "doc_id": "267355-4.2-01-plan",
+     "kind": "plan",
+     "date": "2026-03-04",
+     "doc_no": "서울교통-안전-2026-0302",
+     "noise": [
+      {
+       "type": "old_name",
+       "instruction": "기관 이름을 한 곳 이상 옛 이름 '서울메트로'로 적는다"
+      },
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.2.3'를 문서의 한 곳에서 '4.2.4'로 잘못 적는다"
+      }
+     ],
+     "need_regulation": true,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "267355-4.2-02-regulation",
+     "kind": "regulation",
+     "date": "2026-04-07",
+     "doc_no": "서울교통-규정-2026-0320",
+     "noise": [
+      {
+       "type": "old_name",
+       "instruction": "기관 이름을 한 곳 이상 옛 이름 '서울메트로'로 적는다"
+      }
+     ],
+     "effective_date": "2026-04-23"
+    },
+    {
+     "doc_id": "267355-4.2-03-maintenance",
+     "kind": "maintenance",
+     "date": "2026-03-28",
+     "doc_no": "서울교통-정비-2026-0330",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "work_start": "2026-03-21",
+     "work_end": "2026-03-28",
+     "with_chain": null
+    },
+    {
+     "doc_id": "267355-4.2-04-inspection",
+     "kind": "inspection",
+     "date": "2026-04-21",
+     "doc_no": "서울교통-점검-2026-0342",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "267356-4.1",
+   "board_id": "267356",
+   "agency": "한국철도공사",
+   "published_date": "2026-02-12",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3",
+    "4.1.4",
+    "4.1.5",
+    "4.1.6"
+   ],
+   "pattern": "regulation",
+   "docs": [
+    {
+     "doc_id": "267356-4.1-01-plan",
+     "kind": "plan",
+     "date": "2026-03-25",
+     "doc_no": "코레일-안전-2026-0510",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": true,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "267356-4.1-02-regulation",
+     "kind": "regulation",
+     "date": "2026-05-17",
+     "doc_no": "코레일-규정-2026-0544",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "effective_date": "2026-06-15"
+    },
+    {
+     "doc_id": "267356-4.1-03-maintenance",
+     "kind": "maintenance",
+     "date": "2026-05-27",
+     "doc_no": "코레일-정비-2026-0545",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "work_start": "2026-05-16",
+     "work_end": "2026-05-27",
+     "with_chain": null
+    },
+    {
+     "doc_id": "267356-4.1-04-inspection",
+     "kind": "inspection",
+     "date": "2026-06-24",
+     "doc_no": "코레일-점검-2026-0552",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      },
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "267356-4.2",
+   "board_id": "267356",
+   "agency": "국가철도공단",
+   "published_date": "2026-02-12",
+   "recommendations": [
+    "4.2.1",
+    "4.2.2"
+   ],
+   "pattern": "cut",
+   "docs": [
+    {
+     "doc_id": "267356-4.2-01-plan",
+     "kind": "plan",
+     "date": "2026-02-27",
+     "doc_no": "철도공단-안전-2026-0554",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": false
+    }
+   ]
+  },
+  {
+   "chain_id": "267917-4.1",
+   "board_id": "267917",
+   "agency": "한국철도공사",
+   "published_date": "2026-04-10",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3"
+   ],
+   "pattern": "cut",
+   "docs": [
+    {
+     "doc_id": "267917-4.1-01-plan",
+     "kind": "plan",
+     "date": "2026-05-03",
+     "doc_no": "코레일-안전-2026-0579",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.1.1'를 문서의 한 곳에서 '4.1.2'로 잘못 적는다"
+      },
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": false
+    }
+   ]
+  },
+  {
+   "chain_id": "267917-4.2",
+   "board_id": "267917",
+   "agency": "국가철도공단",
+   "published_date": "2026-04-10",
+   "recommendations": [
+    "4.2.1"
+   ],
+   "pattern": "complete",
+   "docs": [
+    {
+     "doc_id": "267917-4.2-01-plan",
+     "kind": "plan",
+     "date": "2026-04-24",
+     "doc_no": "철도공단-안전-2026-0577",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      },
+      {
+       "type": "old_name",
+       "instruction": "기관 이름을 한 곳 이상 옛 이름 '한국철도시설공단'로 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "267917-4.2-02-maintenance",
+     "kind": "maintenance",
+     "date": "2026-05-29",
+     "doc_no": "철도공단-정비-2026-0585",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      },
+      {
+       "type": "old_name",
+       "instruction": "기관 이름을 한 곳 이상 옛 이름 '한국철도시설공단'로 적는다"
+      }
+     ],
+     "work_start": "2026-05-11",
+     "work_end": "2026-05-29",
+     "with_chain": null
+    },
+    {
+     "doc_id": "267917-4.2-03-inspection",
+     "kind": "inspection",
+     "date": "2026-06-18",
+     "doc_no": "철도공단-점검-2026-0614",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "267918-4.1",
+   "board_id": "267918",
+   "agency": "국토교통부",
+   "published_date": "2026-04-10",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2"
+   ],
+   "pattern": "cut",
+   "docs": [
+    {
+     "doc_id": "267918-4.1-01-plan",
+     "kind": "plan",
+     "date": "2026-05-03",
+     "doc_no": "국토부-안전-2026-0303",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.1.2'를 문서의 한 곳에서 '4.1.3'로 잘못 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": false
+    }
+   ]
+  },
+  {
+   "chain_id": "267918-4.2",
+   "board_id": "267918",
+   "agency": "서울특별시",
+   "published_date": "2026-04-10",
+   "recommendations": [
+    "4.2.1"
+   ],
+   "pattern": "cut",
+   "docs": [
+    {
+     "doc_id": "267918-4.2-01-plan",
+     "kind": "plan",
+     "date": "2026-05-08",
+     "doc_no": "서울시-안전-2026-0763",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": false
+    }
+   ]
+  },
+  {
+   "chain_id": "267918-4.3",
+   "board_id": "267918",
+   "agency": "서울교통공사",
+   "published_date": "2026-04-10",
+   "recommendations": [
+    "4.3.1",
+    "4.3.2",
+    "4.3.3"
+   ],
+   "pattern": "complete",
+   "docs": [
+    {
+     "doc_id": "267918-4.3-01-plan",
+     "kind": "plan",
+     "date": "2026-05-07",
+     "doc_no": "서울교통-안전-2026-0377",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "267918-4.3-02-maintenance",
+     "kind": "maintenance",
+     "date": "2026-07-05",
+     "doc_no": "서울교통-정비-2026-0400",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      },
+      {
+       "type": "old_name",
+       "instruction": "기관 이름을 한 곳 이상 옛 이름 '서울메트로'로 적는다"
+      }
+     ],
+     "work_start": "2026-06-28",
+     "work_end": "2026-07-05",
+     "with_chain": null
+    },
+    {
+     "doc_id": "267918-4.3-03-inspection",
+     "kind": "inspection",
+     "date": "2026-07-31",
+     "doc_no": "서울교통-점검-2026-0417",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "268424-4.1",
+   "board_id": "268424",
+   "agency": "국토교통부",
+   "published_date": "2026-06-02",
+   "recommendations": [
+    "4.1.1"
+   ],
+   "pattern": "cut",
+   "docs": [
+    {
+     "doc_id": "268424-4.1-01-plan",
+     "kind": "plan",
+     "date": "2026-07-13",
+     "doc_no": "국토부-안전-2026-0338",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": false
+    }
+   ]
+  },
+  {
+   "chain_id": "268424-4.2",
+   "board_id": "268424",
+   "agency": "(주)성신양회",
+   "published_date": "2026-06-02",
+   "recommendations": [
+    "4.2.1",
+    "4.2.2",
+    "4.2.3"
+   ],
+   "pattern": "fail_retry",
+   "docs": [
+    {
+     "doc_id": "268424-4.2-01-plan",
+     "kind": "plan",
+     "date": "2026-07-08",
+     "doc_no": "성신양회-안전-2026-0855",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.2.3'를 문서의 한 곳에서 '4.2.4'로 잘못 적는다"
+      },
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "268424-4.2-02-maintenance",
+     "kind": "maintenance",
+     "date": "2026-08-19",
+     "doc_no": "성신양회-정비-2026-0856",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "work_start": "2026-08-08",
+     "work_end": "2026-08-19",
+     "with_chain": null
+    },
+    {
+     "doc_id": "268424-4.2-03-inspection",
+     "kind": "inspection",
+     "date": "2026-09-11",
+     "doc_no": "성신양회-점검-2026-0885",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "verdict": "미흡",
+     "failed_items": 2
+    },
+    {
+     "doc_id": "268424-4.2-04-maintenance",
+     "kind": "maintenance",
+     "date": "2026-10-10",
+     "doc_no": "성신양회-정비-2026-0914",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "work_start": "2026-10-05",
+     "work_end": "2026-10-10",
+     "retry": true
+    },
+    {
+     "doc_id": "268424-4.2-05-inspection",
+     "kind": "inspection",
+     "date": "2026-11-05",
+     "doc_no": "성신양회-점검-2026-0952",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      },
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0,
+     "retry": true
+    }
+   ]
+  },
+  {
+   "chain_id": "269328-4.1",
+   "board_id": "269328",
+   "agency": "국토교통부",
+   "published_date": "2026-08-14",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3"
+   ],
+   "pattern": "cut",
+   "docs": [
+    {
+     "doc_id": "269328-4.1-01-plan",
+     "kind": "plan",
+     "date": "2026-09-18",
+     "doc_no": "국토부-안전-2026-0363",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": false
+    }
+   ]
+  },
+  {
+   "chain_id": "269328-4.2",
+   "board_id": "269328",
+   "agency": "한국철도공사",
+   "published_date": "2026-08-14",
+   "recommendations": [
+    "4.2.1",
+    "4.2.2",
+    "4.2.3"
+   ],
+   "pattern": "complete",
+   "docs": [
+    {
+     "doc_id": "269328-4.2-01-plan",
+     "kind": "plan",
+     "date": "2026-09-03",
+     "doc_no": "코레일-안전-2026-0606",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "269328-4.2-02-maintenance",
+     "kind": "maintenance",
+     "date": "2026-10-12",
+     "doc_no": "코레일-정비-2026-0627",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "work_start": "2026-09-28",
+     "work_end": "2026-10-12",
+     "with_chain": null
+    },
+    {
+     "doc_id": "269328-4.2-03-inspection",
+     "kind": "inspection",
+     "date": "2026-11-10",
+     "doc_no": "코레일-점검-2026-0662",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "269328-4.3",
+   "board_id": "269328",
+   "agency": "국가철도공단",
+   "published_date": "2026-08-14",
+   "recommendations": [
+    "4.3.1",
+    "4.3.2",
+    "4.3.3"
+   ],
+   "pattern": "complete",
+   "docs": [
+    {
+     "doc_id": "269328-4.3-01-plan",
+     "kind": "plan",
+     "date": "2026-08-28",
+     "doc_no": "철도공단-안전-2026-0651",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.3.3'를 문서의 한 곳에서 '4.3.4'로 잘못 적는다"
+      },
+      {
+       "type": "old_name",
+       "instruction": "기관 이름을 한 곳 이상 옛 이름 '한국철도시설공단'로 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "269328-4.3-02-maintenance",
+     "kind": "maintenance",
+     "date": "2026-10-30",
+     "doc_no": "철도공단-정비-2026-0685",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "work_start": "2026-10-20",
+     "work_end": "2026-10-30",
+     "with_chain": null
+    },
+    {
+     "doc_id": "269328-4.3-03-inspection",
+     "kind": "inspection",
+     "date": "2026-11-14",
+     "doc_no": "철도공단-점검-2026-0718",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "269581-4.1",
+   "board_id": "269581",
+   "agency": "국가철도공단",
+   "published_date": "2026-09-11",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2"
+   ],
+   "pattern": "complete",
+   "docs": [
+    {
+     "doc_id": "269581-4.1-01-plan",
+     "kind": "plan",
+     "date": "2026-10-05",
+     "doc_no": "철도공단-안전-2026-0719",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "269581-4.1-02-maintenance",
+     "kind": "maintenance",
+     "date": "2026-10-28",
+     "doc_no": "철도공단-정비-2026-0735",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      },
+      {
+       "type": "old_name",
+       "instruction": "기관 이름을 한 곳 이상 옛 이름 '한국철도시설공단'로 적는다"
+      }
+     ],
+     "work_start": "2026-10-21",
+     "work_end": "2026-10-28",
+     "with_chain": null
+    },
+    {
+     "doc_id": "269581-4.1-03-inspection",
+     "kind": "inspection",
+     "date": "2026-11-22",
+     "doc_no": "철도공단-점검-2026-0742",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "앞 문서에서 받은 날짜나 번호 하나를 문서의 한 곳에서 다르게 적는다"
+      },
+      {
+       "type": "old_name",
+       "instruction": "기관 이름을 한 곳 이상 옛 이름 '한국철도시설공단'로 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "269581-4.2",
+   "board_id": "269581",
+   "agency": "한국철도공사",
+   "published_date": "2026-09-11",
+   "recommendations": [
+    "4.2.1",
+    "4.2.2"
+   ],
+   "pattern": "complete",
+   "docs": [
+    {
+     "doc_id": "269581-4.2-01-plan",
+     "kind": "plan",
+     "date": "2026-09-26",
+     "doc_no": "코레일-안전-2026-0678",
+     "noise": [
+      {
+       "type": "wrong",
+       "instruction": "권고 번호 '4.2.1'를 문서의 한 곳에서 '4.2.2'로 잘못 적는다"
+      },
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "269581-4.2-02-maintenance",
+     "kind": "maintenance",
+     "date": "2026-11-13",
+     "doc_no": "코레일-정비-2026-0686",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      },
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "work_start": "2026-10-29",
+     "work_end": "2026-11-13",
+     "with_chain": null
+    },
+    {
+     "doc_id": "269581-4.2-03-inspection",
+     "kind": "inspection",
+     "date": "2026-12-02",
+     "doc_no": "코레일-점검-2026-0716",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      },
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0
+    }
+   ]
+  },
+  {
+   "chain_id": "269582-4.1",
+   "board_id": "269582",
+   "agency": "한국철도공사",
+   "published_date": "2026-09-11",
+   "recommendations": [
+    "4.1.1",
+    "4.1.2",
+    "4.1.3",
+    "4.1.4",
+    "4.1.5",
+    "4.1.6",
+    "4.1.7"
+   ],
+   "pattern": "merged",
+   "merged_with": "264911-4.1",
+   "docs": [
+    {
+     "doc_id": "269582-4.1-01-plan",
+     "kind": "plan",
+     "date": "2026-09-29",
+     "doc_no": "코레일-안전-2026-0727",
+     "noise": [
+      {
+       "type": "abbrev",
+       "instruction": "사고를 노선·역 이름을 줄인 약칭(예: '○○선 건')으로 부르고, 권고는 '2번 권고'처럼 줄여 적는다"
+      }
+     ],
+     "need_regulation": false,
+     "need_field_work": true
+    },
+    {
+     "doc_id": "269582-4.1-02-maintenance",
+     "kind": "maintenance",
+     "date": "2026-11-06",
+     "doc_no": "코레일-정비-2026-0752",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "work_start": "2026-10-24",
+     "work_end": "2026-11-06",
+     "with_chain": "264911-4.1"
+    },
+    {
+     "doc_id": "269582-4.1-03-inspection",
+     "kind": "inspection",
+     "date": "2026-12-06",
+     "doc_no": "코레일-점검-2026-0770",
+     "noise": [
+      {
+       "type": "no_ref",
+       "instruction": "사고나 권고를 가리킬 때 보고서 번호와 권고 번호를 쓰지 않고 '지난번 사고 관련'처럼만 적는다"
+      }
+     ],
+     "verdict": "적합",
+     "failed_items": 0,
+     "skipped": "오늘 이후 날짜"
+    }
+   ]
+  }
+ ]
+}
