@@ -104,7 +104,7 @@ function ClaimItem({ answer, claim, context, change, showIncident }: { showIncid
                 <ChevronRight className="size-3.5 transition-transform group-open/prev:rotate-90 motion-reduce:transition-none" aria-hidden />
                 {context.previousLabel ?? "이전 시점"}의 문장
               </summary>
-              <p className="mt-1 border-l-2 border-updated/30 pl-2.5 text-[0.8125rem] leading-6 text-ink-muted">
+              <p className="mt-1 rounded-md bg-surface px-3 py-2 text-[0.8125rem] leading-6 text-ink-muted">
                 <span className="sr-only">이전 문장: </span>
                 {visibleChange.previousText}
               </p>

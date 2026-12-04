@@ -62,9 +62,9 @@ export function QuestionInput({
     <form onSubmit={submit} noValidate>
       <div
         className={cn(
-          "rounded-2xl bg-surface ring-1 transition-shadow focus-within:ring-2",
+          "overflow-hidden rounded-2xl border border-[#aeb8c9] bg-surface transition-shadow focus-within:ring-2",
           compact ? "shadow-[var(--shadow-card)]" : "shadow-[var(--shadow-lift)]",
-          showEmptyError ? "ring-danger focus-within:ring-danger" : "ring-line focus-within:ring-action/60",
+          showEmptyError ? "border-danger focus-within:ring-danger" : "focus-within:border-action focus-within:ring-action/25",
         )}
       >
         <label htmlFor={inputId} className="sr-only">질문</label>
@@ -85,7 +85,7 @@ export function QuestionInput({
             compact ? "min-h-11 pt-3 text-[0.9375rem] leading-6" : "min-h-[6.5rem] pt-4 text-base leading-7",
           )}
         />
-        <div className="flex flex-wrap items-end justify-between gap-3 px-3 pb-3 pt-1">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-t border-line bg-paper px-4 py-3">
           <SegmentedControl legend="자료 기준일" size="sm" value={snapshotId} onChange={onSnapshotChange} options={options} />
           <div className="ml-auto flex items-center gap-3">
             <p id={hintId} className={cn("hidden items-center gap-1 text-xs sm:flex", showEmptyError ? "text-danger" : "text-ink-subtle")}>

@@ -128,12 +128,12 @@ export function ReportReader({ id }: { id: string }) {
                   const cited = paragraph.id === citedParagraphId;
                   const active = paragraph.id === activeParagraphId;
                   return (
-                    <div key={paragraph.id} className={cn("relative rounded-lg", extracted.length > 0 && "border-l-2 border-action/35 pl-3")}>
+                    <div key={paragraph.id} className="relative">
                       {(cited || extracted.length > 0) && (
                         <p className="mb-1 flex flex-wrap items-center gap-1.5 text-[0.6875rem] font-semibold text-ink-subtle">
                           {cited && <span className="inline-flex items-center gap-1 text-action"><Quote className="size-3" aria-hidden />답변이 인용한 문단</span>}
                           {extracted.map((entry) => (
-                            <span key={entry.item.id}>{entry.kind === "finding" ? `추출: ${FINDING_KIND_LABEL[entry.item.kind]}` : "추출: 안전권고"}</span>
+                            <span key={entry.item.id} className="inline-flex rounded bg-sunken px-2 py-0.5 text-ink-muted">{entry.kind === "finding" ? `추출: ${FINDING_KIND_LABEL[entry.item.kind]}` : "추출: 안전권고"}</span>
                           ))}
                         </p>
                       )}
