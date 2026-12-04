@@ -70,3 +70,40 @@ def test_appendix_marker():
         assert APPENDIX.match(t), t
     for t in ["6. 분석결과:붙임과 같음", "붙임 1과 같이 측정하였다", "부록에 실은 자료"]:
         assert not APPENDIX.match(t), t
+
+
+def test_select_headings_skips_restarted_quoted_list():
+    from app.ingest.stages.structure import select_headings
+    # 219349: 분석 중간에 인용된 `1. 형상관찰 … 4. Report`(Docling 제목)가 진짜 `3. 결론`·`4. 안전권고`를 막으면 안 된다
+    cands = [((1,), True), ((1, 1), True), ((2,), True), ((2, 1), True), ((2, 1, 1), True),
+             ((1,), True), ((2,), True), ((3,), True), ((4,), True),   # 인용된 번호 목록
+             ((2, 1, 2), True), ((3,), True), ((3, 1), True), ((4,), True), ((4, 1), True)]
+    chosen = select_headings(cands)
+    assert not {5, 6, 7, 8} & chosen
+    assert {9, 10, 11, 12, 13} <= chosen
+
+
+def test_select_headings_cover_one_is_not_a_restart():
+    from app.ingest.stages.structure import select_headings
+    # 225275: 표지의 `1호선`(본문) 뒤 개요 목록 `2 높은 습도…`(목록) 다음의 진짜 `1.사실정보`를 약하게 보면 안 된다
+    cands = [((1,), False), ((2,), False), ((1,), True), ((1, 1), True), ((2,), True), ((3,), True), ((4,), True)]
+    assert {2, 3, 4, 5, 6} <= select_headings(cands)
+
+
+def test_numbered_with_spaces_and_bare_number():
+    from app.ingest.stages.structure import BARE_NUMBER, NUMBERED, ROMAN_HEADING
+    m = NUMBERED.match("1 . 사고개요")
+    assert m.group(1) == "1" and m.group(2) == "사고개요"
+    m = NUMBERED.match("4. 1 부산진 ↔ 부산역간 운전구간")
+    assert m.group(1).replace(" ", "") == "4.1"
+    assert not NUMBERED.match("2025. 8. 15. 사고가 났다")
+    assert BARE_NUMBER.match("2") and BARE_NUMBER.match("3.") and not BARE_NUMBER.match("3.1")
+    assert ROMAN_HEADING.match("Ⅴ 안전권고").group(2) == "안전권고"
+    assert ROMAN_HEADING.match("Ⅲ. 본문") and not ROMAN_HEADING.match("Ⅳ .")
+
+
+def test_title_prefix():
+    from app.ingest.stages.structure import TITLE_PREFIX
+    assert TITLE_PREFIX.sub("", "사실정보 한국철도공사 경부선 구로역") == "한국철도공사 경부선 구로역"
+    assert TITLE_PREFIX.sub("", "사실 정보 한국철도공사") == "한국철도공사"
+    assert TITLE_PREFIX.sub("", "개요서 작성") == "개요서 작성"

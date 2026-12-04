@@ -9,19 +9,33 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import functools
 import json
 import logging
 import sys
 import time
 
 from . import cache
+from .config import ROOT
 from .stages.chunk import VERSION as CHUNK_VERSION, chunk
 from .stages.embed import embed
 from .stages.fetch import fetch
 from .stages.inspect import VERSION as INSPECT_VERSION, inspect
 from .stages.load import driver, load
 from .stages.parse import parse
-from .stages.structure import VERSION as STRUCTURE_VERSION, structure
+from .stages.structure import VERSION as STRUCTURE_VERSION, normalize_report_no, structure
+
+
+METADATA = ROOT / "docs/research/report_metadata.csv"  # 표지 텍스트에서 뽑은 보고서 번호(예: 2007-3)
+
+
+@functools.cache
+def _metadata_report_no() -> dict[str, str]:
+    if not METADATA.exists():
+        return {}
+    rows = csv.DictReader(open(METADATA, encoding="utf-8-sig"))
+    return {r["board_id"]: normalize_report_no(f"ARAIB/R {r['report_no']}") for r in rows if r.get("report_no")}
 
 
 def run(board_id: str, drv=None) -> dict:
@@ -31,6 +45,10 @@ def run(board_id: str, drv=None) -> dict:
     cache.save_json(src.sha256, "inspect", INSPECT_VERSION, ins.to_dict())
     parsed = parse(src.pdf, src.sha256, ins)
     st = structure(parsed.doc, src.sha256, src.title)
+    if st.report_no is None and (no := _metadata_report_no().get(board_id)):
+        # 2007~2012년 보고서는 머리글에 번호가 없어 구조화가 놓친다. 표지 텍스트로 만든 메타데이터 표로 채운다
+        st.report_no = no
+        st.notes.append(f"보고서 번호를 머리글에서 찾지 못해 {METADATA.name}의 {no}를 씀")
     cache.save_json(src.sha256, "structure", STRUCTURE_VERSION, st.to_dict())
     chunks = chunk(st, src.sha256, from_ocr=parsed.ocr)
     out = cache.path(src.sha256, "chunk", CHUNK_VERSION, ".jsonl")
