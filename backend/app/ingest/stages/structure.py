@@ -25,6 +25,13 @@ structure-v3에서 더한 것 (원본 158건 처리 품질 기록에서 권고 �
 - 본문에 인용된 번호 목록(219349 32쪽 `1. 형상관찰 … 4. Report`): 이미 `1.`이 나온 뒤 다시 `1.`부터 시작하는
   후보 묶음은 Docling 제목이어도 건너뛸 수 있게 한다. 그러지 않으면 그 뒤의 진짜 `3. 결론`·`4. 안전권고`가 거부된다.
 - 제목 앞에 붙은 절 이름(`사실정보 한국철도공사 …`)을 뗀다.
+
+structure-v4에서 더한 것 (v3 뒤에 남은 3건):
+- 번호와 제목이 같은 줄에서 두 항목으로 쪼개진 제목(154298 `Ⅳ .` + `조사결론`, `2 .` + `피해 사항`)을 합친다.
+- 본문에 인용된 상위 번호 제목(225623 13쪽 `2.안전관리조직`, 27쪽 `4.운행선 인접공사 안전관리 계획`)은 건너뛸 수
+  있게 한다. 그 제목을 잇는 Docling 제목이 나오기 전에 앞 제목을 더 깊은 수준으로 잇는 Docling 제목(1.6 → 1.7)이
+  나오면 인용으로 본다. 진짜 본문 끝(3.2 → 4 → 4.1 → 부록 3.1.1)은 4.1이 먼저 4를 이으므로 그대로 막는다.
+- 제목 글자가 원문 텍스트에 없는 최상위 장(230392 `2`, `3.`: 차례에도 없음)은 표준 장 이름(분석, 결론)으로 채운다.
 """
 from __future__ import annotations
 
@@ -35,7 +42,7 @@ from dataclasses import asdict, dataclass, field
 from docling_core.types.doc import (ContentLayer, DocItemLabel, DoclingDocument, ListItem, PictureItem,
                                     TableItem, TextItem)
 
-VERSION = "structure-v3"
+VERSION = "structure-v4"
 
 NUMBERED = re.compile(r"^\s*(\d{1,2}(?:\s*\.\s*\d{1,2})*)\s*\.?\s*(?=\D)(.*)$")  # 1 . 사고개요, 4. 1 운전구간
 FOOTNOTE_REF = re.compile(r"(?<=[가-힣A-Za-z)])\d{1,2}\)")  # 제목에 붙은 각주 번호: 가드암9) → 가드암
@@ -46,9 +53,11 @@ UNIT_NOTE = re.compile(r"단위\s*[:：]")
 ROMAN = "ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ"
 ROMAN_HEADING = re.compile(r"^\s*([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ])\s*\.?\s*([가-힣].{0,30})$")
 BARE_NUMBER = re.compile(r"^\s*(\d{1,2})\s*\.?\s*$")
+BARE_ROMAN = re.compile(r"^\s*[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]\s*\.?\s*$")
+SPLIT_TITLE = re.compile(r"^[가-힣][가-힣\s]{0,20}$")
 TITLE_PREFIX = re.compile(r"^(사실\s*정보|개\s*요)\s+")
 UNTITLED = "(제목 없음)"
-STANDARD_CHAPTERS = {1: "facts", 2: "analysis", 3: "conclusion", 4: "recommendation"}  # 사고조사 보고서의 표준 장 순서
+STANDARD_CHAPTERS = {1: "사실정보", 2: "분석", 3: "결론", 4: "안전권고"}  # 사고조사 보고서의 표준 장 순서
 APPENDIX = re.compile(r"^\s*(\[\s*(붙\s*임|부\s*록)\s*\d*\s*\]|(붙\s*임|부\s*록)\s*\d*\s*$)")
 MAX_HEADING_CHARS = 45
 
@@ -160,8 +169,21 @@ def select_headings(cands: list[tuple[tuple[int, ...], bool]]) -> set[int]:
             run_prev = None
         seen_two = seen_two or (num[0] >= 2 and is_header and not weak[i])  # 개요의 `2 높은 습도…` 목록은 제외
     cands = [(num, is_header and not weak[i]) for i, (num, is_header) in enumerate(cands)]
-    # limit[j]: j 다음에 올 수 있는 가장 먼 위치(바로 이어지는 첫 Docling 제목)
-    limit = [next((k for k in range(j + 1, n) if cands[k][1] and _accept(cands[k][0], cands[j][0])), n)
+    def quoted(j: int, k: int) -> bool:
+        """k(j를 잇는 Docling 제목)가 본문에 인용된 번호인가: k를 잇는 Docling 제목보다 먼저, j를 k보다 깊은
+        수준으로 잇는 Docling 제목이 나온다(225623: 1.6 → `2.안전관리조직` → 1.7)."""
+        for m in range(k + 1, n):
+            if not cands[m][1]:
+                continue
+            if _accept(cands[m][0], cands[k][0]):
+                return False
+            if len(cands[m][0]) > len(cands[k][0]) and _accept(cands[m][0], cands[j][0]):
+                return True
+        return False
+
+    # limit[j]: j 다음에 올 수 있는 가장 먼 위치(바로 이어지는 첫 Docling 제목, 인용된 제목은 빼고)
+    limit = [next((k for k in range(j + 1, n)
+                   if cands[k][1] and _accept(cands[k][0], cands[j][0]) and not quoted(j, k)), n)
              for j in range(n)]
     best: list[float] = [0.0] * n
     prev: list[int | None] = [None] * n
@@ -241,12 +263,11 @@ def structure(doc: DoclingDocument, sha256: str, fallback_title: str) -> Structu
         else:
             parent, level, num, label = None, 1, None, heading
         path = f"{parent.path} > {label}" if parent else label
-        if parent and roman_mode and len(number or ()) == 2 and _kind(parent.heading) == "other"                 and _kind(heading) != "other":
+        if parent and roman_mode and len(number or ()) == 2 and _kind(parent.heading) == "other" \
+                and _kind(heading) != "other":
             kind = _kind(heading)  # Ⅲ. 본문 아래의 4. 안전권고: 장 이름이 종류를 알려 주지 않으면 제목으로
         elif parent:
             kind = parent.kind
-        elif heading == UNTITLED and number and len(number) == 1 and not roman_mode:
-            kind = STANDARD_CHAPTERS.get(number[0], "other")  # 제목 글자가 없는 장(230392 `2`, `3.`)
         else:  # 앞부분 절은 제목 대신 그 쪽의 짧은 머리글(예: 제목, 개요)로도 판단한다
             topic = " ".join(h for h in page_headers.get(page, []) if len(h) < 10)
             kind = _kind(heading) if _kind(heading) != "other" else _kind(topic)
@@ -259,15 +280,30 @@ def structure(doc: DoclingDocument, sha256: str, fallback_title: str) -> Structu
         return sec
 
     def skip(item, parent) -> bool:
-        return (item.label == DocItemLabel.CAPTION and isinstance(parent, (TableItem, PictureItem)))             or isinstance(parent, PictureItem)
+        return (item.label == DocItemLabel.CAPTION and isinstance(parent, (TableItem, PictureItem))) \
+                or isinstance(parent, PictureItem)
+
+    # 번호만 있는 제목 바로 뒤, 같은 쪽 같은 줄의 짧은 한글 제목은 그 번호의 제목이다(154298 `Ⅳ .` + `조사결론`)
+    merged: dict[str, str] = {}
+    consumed: set[str] = set()
+    texts = [it for it, _ in doc.iterate_items() if it.prov and isinstance(it, TextItem)]
+    for a, b in zip(texts, texts[1:]):
+        if a.label == b.label == DocItemLabel.SECTION_HEADER and a.prov[0].page_no == b.prov[0].page_no \
+                and (BARE_ROMAN.match(a.text) or BARE_NUMBER.match(a.text)) and SPLIT_TITLE.match(b.text.strip()) \
+                and abs(a.prov[0].bbox.t - b.prov[0].bbox.t) < 6:
+            merged[a.self_ref] = f"{a.text.strip()} {b.text.strip()}"
+            consumed.add(b.self_ref)
+
+    def text_of(item: TextItem) -> str:
+        return merged.get(item.self_ref) or _raw_text(item)
 
     # 0차: 로마 숫자 장(Ⅰ부터 1씩, 누락 1개 허용)이 3개 이상이면 장 단위 양식으로 본다
     roman: dict[str, tuple[int, str]] = {}  # self_ref → (장 번호, 제목)
     last = 0
     for item, _ in doc.iterate_items():
-        if not item.prov or not isinstance(item, TextItem):
+        if not item.prov or not isinstance(item, TextItem) or item.self_ref in consumed:
             continue
-        if not (m := ROMAN_HEADING.match(item.text)):
+        if not (m := ROMAN_HEADING.match(text_of(item))):
             continue
         if (v := ROMAN.index(m.group(1)) + 1) == 1:  # 차례에 먼저 나온 장 목록은 본문의 Ⅰ에서 버린다
             roman, last = {}, 0
@@ -283,11 +319,11 @@ def structure(doc: DoclingDocument, sha256: str, fallback_title: str) -> Structu
     appendix_refs: set[str] = set()
     seen_heading = False
     for item, _ in doc.iterate_items():
-        if not item.prov or not isinstance(item, TextItem):
+        if not item.prov or not isinstance(item, TextItem) or item.self_ref in consumed:
             continue
         if skip(item, item.parent.resolve(doc) if item.parent else None):
             continue
-        text = _raw_text(item)
+        text = text_of(item)
         if item.self_ref in roman:
             chapter, title_r = roman[item.self_ref]
             seen_heading = True
@@ -321,7 +357,8 @@ def structure(doc: DoclingDocument, sha256: str, fallback_title: str) -> Structu
             cur_sec = add_section(None, "표지", page)
         sec = cur_sec
         # 쪽번호 없는 부록 쪽이 이어질 수 있어, 부록 안에서는 마지막 쪽만 뒤표지로 본다
-        if last_numbered_page and page > last_numbered_page and body_started                 and (not in_appendix or page == last_page):
+        if last_numbered_page and page > last_numbered_page and body_started \
+                and (not in_appendix or page == last_page):
             if back_cover is None:
                 back_cover = add_section(None, "뒤표지", page)
             sec = back_cover
@@ -364,8 +401,10 @@ def structure(doc: DoclingDocument, sha256: str, fallback_title: str) -> Structu
         parent = item.parent.resolve(doc) if item.parent else None
         if skip(item, parent):
             continue  # 표·그림 캡션은 블록에 이미 들어감, 그림 안 글자는 버린다
+        if item.self_ref in consumed:
+            continue  # 앞의 번호 제목에 합침
 
-        text = _raw_text(item)
+        text = text_of(item)
         if item.self_ref in appendix_refs:
             in_appendix = True
             cur_sec = add_section(None, _clean_heading(text), page)
@@ -380,10 +419,13 @@ def structure(doc: DoclingDocument, sha256: str, fallback_title: str) -> Structu
         if number and item.self_ref in headings:
             m = NUMBERED.match(text)
             heading = _clean_heading(m.group(2)) if m else ""
+            number = headings[item.self_ref]
             if not re.search(r"[가-힣A-Za-z]", heading):  # `2 .`처럼 번호만 있는 제목
                 heading = UNTITLED
-                notes.append(f"{page}쪽 '{text[:10]}' — 제목 글자가 없어 '{UNTITLED}'로 둠")
-            cur_sec = add_section(headings[item.self_ref], heading, page)
+                if len(number) == 1 and not roman_mode and number[0] in STANDARD_CHAPTERS:
+                    heading = STANDARD_CHAPTERS[number[0]]
+                notes.append(f"{page}쪽 '{text[:10]}' — 제목 글자가 없어 '{heading}'로 둠")
+            cur_sec = add_section(number, heading, page)
             body_started = True
             continue
         if number and item.label == DocItemLabel.SECTION_HEADER:
