@@ -225,3 +225,19 @@ main tbody tr:hover { background: #f6f8ff; }
 .graph-workspace .react-sigma-control button { display: grid; place-items: center; background: transparent; border-radius: 9px; color: #404b61; }
 .graph-workspace .react-sigma-control button:hover { background: #eef1f8; color: #17213c; }
 .graph-workspace .react-sigma-control svg { width: 18px; height: 18px; stroke-width: 1.65; }
+.question-switcher { display:flex; align-items:center; gap:22px; }
+.question-switcher button { position:relative; padding:0 0 12px; font-size:17px; font-weight:600; color:var(--color-ink-subtle); }
+.question-switcher button[aria-pressed=true] { color:var(--color-ink); }
+.question-switcher button[aria-pressed=true]::after { content:""; position:absolute; bottom:-1px; left:0; right:0; height:2px; background:currentColor; }
+.question-switcher span { font-size:12px; font-variant-numeric:tabular-nums; }
+.recent-question { display:flex; align-items:center; gap:12px; padding:16px 6px; border-bottom:1px solid var(--color-line); font-size:14px; }
+.recent-question small { margin-left:auto; color:var(--color-ink-subtle); white-space:nowrap; }
+.recent-question:hover { color:var(--color-action); }
+.history-clear,.history-empty { font-size:13px; color:var(--color-ink-subtle); margin-top:16px; }
+.report-preview .document-icon { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:3px; width:36px;height:46px; padding:6px; border:1px solid #bcc8e2; border-radius:2px 6px 2px 2px; background:#f2f5fc; }
+.document-icon span { font-weight:700; font-size:7px; color:#485c88; }
+.document-icon i { width:100%; height:1px; background:#b7c4dc; }
+.document-icon i:last-child { width:65%; }
+.report-preview .report-ref { margin:0 0 4px; font-size:10px; font-family:var(--font-mono); }
+.source-action { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:12px; font-size:12px; color:var(--color-action); }
+.source-action button { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:7px; background:var(--color-action-soft); font-weight:600; }

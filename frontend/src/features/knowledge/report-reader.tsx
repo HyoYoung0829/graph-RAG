@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Clock3, FileWarning, Quote } from "lucide-react";
+import { AlertTriangle, Clock3, Copy, FileWarning, Quote } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -26,6 +26,7 @@ function scrollToParagraph(id: string) {
 
 export function ReportReader({ id }: { id: string }) {
   const params = useSearchParams();
+  const [copyStatus, setCopyStatus] = useState("");
   const citedParagraphId = params.get("p");
   const [activeParagraphId, setActiveParagraphId] = useState<string | null>(citedParagraphId);
   const { resource, retry } = useResource(`report-${id}`, (options) => dataSource.getReport(id, options));
@@ -58,9 +59,23 @@ export function ReportReader({ id }: { id: string }) {
   const { document, pages, incidents, findings, recommendations, agencies } = resource.data;
   const agencyName = (agencyId: string) => agencies.find((agency) => agency.id === agencyId)?.name ?? agencyId;
   const select = (paragraphId: string) => {
+    setCopyStatus("");
     setActiveParagraphId(paragraphId);
     scrollToParagraph(paragraphId);
   };
+
+  const selectedPage = pages.find(page => page.paragraphs.some(p => p.id === activeParagraphId));
+  const selectedParagraph = selectedPage?.paragraphs.find(p => p.id === activeParagraphId);
+  async function copySource() {
+    if (!selectedPage || !selectedParagraph) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("p", selectedParagraph.id);
+    url.hash = "";
+    try {
+      await navigator.clipboard.writeText(`“${selectedParagraph.text}”\n${document.title} · ${document.reportNumber} · ${selectedPage.page}쪽\n${url.href}`);
+      setCopyStatus("원문과 출처 링크를 복사했습니다.");
+    } catch { setCopyStatus("복사 권한을 확인해 주세요."); }
+  }
 
   return (
     <div>
@@ -157,6 +172,7 @@ export function ReportReader({ id }: { id: string }) {
 
         <aside aria-labelledby="extracted-heading" className="rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line lg:col-span-2 xl:sticky xl:top-6 xl:col-span-1">
           <div className="border-b border-line px-5 py-4">
+            {selectedParagraph && <div className="source-action"><button type="button" onClick={copySource}><Copy size={14} />선택 문단 인용 복사</button><span role="status">{copyStatus}</span></div>}
             <h2 id="extracted-heading" className="text-sm font-semibold">이 보고서에서 추출한 항목</h2>
             <p className="mt-1 text-xs leading-5 text-ink-subtle">지식 그래프에 들어간 조사 결과와 안전권고입니다. 항목을 누르면 근거 문단으로 이동합니다.</p>
           </div>
