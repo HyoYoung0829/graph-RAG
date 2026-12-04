@@ -158,7 +158,7 @@
 .collection-row strong { margin-left: auto; font-size: 21px; font-variant-numeric: tabular-nums; }
 .collection-row svg,.graph-entry { color: var(--color-action); }
 .graph-entry { font-weight: 600; border: 0; }
-.library-heading { border-bottom: 1px solid var(--color-line-strong); margin-bottom: 22px; }
+.library-heading { margin-bottom: 6px; }
 .library-heading h1 { font-size: clamp(29px,2.4vw,39px); }
 .answer-summary { background: #edf1ff; padding: 20px 24px; border-radius: 0 12px 12px 0; border-left: 3px solid var(--color-action); }
 .graph-jump { font-size: 13px; color: var(--color-action); font-weight: 600; border-bottom: 1px solid #afbae8; }
@@ -188,7 +188,7 @@ main tbody tr:hover { background: #f6f8ff; }
 .cover-heading { color: var(--color-ink); margin-bottom: 23px; }
 .cover-heading h1 { margin-top: 10px; }
 .search-desk { padding: 14px 0; }
-.search-cover form > div { border-top: 3px solid var(--color-action); box-shadow: 0 8px 24px -12px #252f6542; }
+.search-cover form > div { box-shadow: 0 8px 24px -12px #252f6542; }
 .cover-count { justify-content: flex-end; }
 .agency-breakdown { background: white; border: 1px solid var(--color-line); border-radius: 9px; padding: 13px 18px; margin-bottom: 22px; }
 .agency-breakdown summary,.graph-types summary { font-size: 14px; font-weight: 600; }
@@ -198,7 +198,7 @@ main tbody tr:hover { background: #f6f8ff; }
 .report-status button:last-child { border-right: 0; }
 .report-status button[aria-pressed=true] { background: #eff3ff; border-bottom-color: var(--color-action); }
 .report-status button:hover { background: var(--color-paper); }
-.list-toolbar { padding-block: 8px 18px; border-bottom: 1px solid var(--color-line); }
+.list-toolbar { padding-block: 8px 6px; }
 .results-heading { display: flex; align-items: baseline; gap: 9px; font-size: 19px; font-weight: 700; letter-spacing: -.035em; margin: 28px 0 13px; }
 .results-heading span { color: var(--color-action); font-size: 13px; font-weight: 600; }
 .graph-workspace { display: grid; grid-template-columns: minmax(0,1fr) 260px; grid-template-rows: auto minmax(0,1fr); height: max(465px,calc(100dvh - 246px)); gap: 12px; }
@@ -214,3 +214,11 @@ main tbody tr:hover { background: #f6f8ff; }
 .graph-workspace section[aria-label="지식 그래프 그림"] { height: 100%; order: 0; background-color: white; background-image: radial-gradient(#ced5e2 .8px,transparent .8px); background-size: 16px 16px; }
 .graph-inspector { order: 1; overflow-y: auto; }
 @media(max-width: 850px) { .graph-workspace { height: auto; grid-template-columns: 1fr; } .graph-workspace section[aria-label="지식 그래프 그림"] { height: 450px; } .graph-tools { flex-wrap: wrap; } }
+.reading-block,.reading-empty { background: white; border-radius: 14px; padding: 22px clamp(18px,2vw,30px); box-shadow: 0 2px 12px rgb(28 42 70 / 4%); }
+.reading-empty { font-size: 15px; color: var(--color-ink-muted); line-height: 1.75; }
+.reading-block li.relative { padding-inline: 0; }
+.graph-workspace .react-sigma-controls.bottom-right { display: flex; gap: 3px; right: 16px; bottom: 16px; padding: 5px; border: 0; border-radius: 14px; background: #fff; box-shadow: 0 3px 18px #17213c22,0 0 0 1px #17213c0d; }
+.graph-workspace .react-sigma-control { --sigma-controls-size: 36px; border: 0; background: transparent; }
+.graph-workspace .react-sigma-control button { display: grid; place-items: center; background: transparent; border-radius: 9px; color: #404b61; }
+.graph-workspace .react-sigma-control button:hover { background: #eef1f8; color: #17213c; }
+.graph-workspace .react-sigma-control svg { width: 18px; height: 18px; stroke-width: 1.65; }
