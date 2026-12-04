@@ -1,0 +1,41 @@
+{
+ "259128-4.1-02-regulation": {
+  "errors": [],
+  "warnings": []
+ },
+ "259128-4.3-02-regulation": {
+  "errors": [],
+  "warnings": [],
+  "fix": "'○○선' 1곳 → '경부선'"
+ },
+ "263035-4.1-02-regulation": {
+  "errors": [],
+  "warnings": []
+ },
+ "263035-4.2-02-regulation": {
+  "errors": [],
+  "warnings": [],
+  "fix": "'○○선' 1곳 → '경부선'"
+ },
+ "263723-4.1-02-regulation": {
+  "errors": [],
+  "warnings": [],
+  "fix": "'○○선' 1곳 → '3호선'"
+ },
+ "266189-4.1-02-regulation": {
+  "errors": [],
+  "warnings": []
+ },
+ "267355-4.1-02-regulation": {
+  "errors": [],
+  "warnings": []
+ },
+ "267355-4.2-02-regulation": {
+  "errors": [],
+  "warnings": []
+ },
+ "267356-4.1-02-regulation": {
+  "errors": [],
+  "warnings": []
+ }
+}
