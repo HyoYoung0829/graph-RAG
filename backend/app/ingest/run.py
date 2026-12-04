@@ -45,7 +45,7 @@ def run(board_id: str, drv=None) -> dict:
                      st=st, chunks=chunks, vectors=vectors, embedding_model=model)
     return {
         "board_id": board_id, "sha256": src.sha256, "title": st.title, "report_no": st.report_no,
-        "pages": ins.page_count, "image_pdf": ins.is_image_pdf, "parser_backend": parsed.parser_backend,
+        "pages": ins.page_count, "image_pdf": ins.is_image_pdf, "ocr": parsed.ocr, "parser_backend": parsed.parser_backend,
         "sections": len(st.sections), "blocks": len(st.blocks), "chunks": len(chunks),
         "warnings": parsed.warnings + st.notes, "seconds": round(time.perf_counter() - t0, 1),
         "embedding_model": model, "graph": graph, "chunks_path": str(out),
