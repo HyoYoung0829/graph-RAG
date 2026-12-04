@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowRight, ArrowUpRight, BookOpen, FileStack, GitFork, Layers3, ListChecks, ScanSearch } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, FileStack, GitFork, Layers3, ListChecks } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 
-import { Badge } from "@/components/ui/badge";
+import type { ReportRow } from "@/domain/knowledge-types";
 import { StateMessage } from "@/components/ui/state-message";
 import { useResource } from "@/components/use-resource";
 import { dataSource, isSampleData } from "@/data-access";
@@ -26,7 +26,7 @@ function ExampleList({ questions, onAsk }: { questions: ExampleQuestion[]; onAsk
             onClick={() => onAsk(question.text)}
             className="question-tile group"
           >
-            <Badge tone="outline" className="question-type">{QUESTION_TYPE_LABEL[question.type]}</Badge>
+            <span className="question-type">{QUESTION_TYPE_LABEL[question.type]}</span>
             <span className="min-w-0 flex-1 text-sm font-medium">{question.text}</span>
             <ArrowRight className="size-4 shrink-0 text-ink-subtle transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
           </button>
@@ -38,6 +38,7 @@ function ExampleList({ questions, onAsk }: { questions: ExampleQuestion[]; onAsk
 
 function AskEntry({
   stats,
+  recentReports,
   questions,
   snapshots,
   snapshotId,
@@ -45,6 +46,7 @@ function AskEntry({
   onSnapshotChange,
 }: {
   stats: CorpusStats;
+  recentReports: ReportRow[];
   questions: ExampleQuestion[];
   snapshots: CorpusSnapshot[];
   snapshotId: string;
@@ -55,28 +57,35 @@ function AskEntry({
     <div className="search-desk">
       <section className="search-cover">
         <div className="cover-heading"><div>
-          <p className="cover-scope"><ScanSearch size={17} aria-hidden /> 철도안전 지식검색</p>
-          <h1>조사보고서에 질문하세요</h1>
-          <p className="cover-description">사건의 원인부터 안전권고까지, 답변과 원문 근거를 함께 확인하세요.</p>
+          
+          <h1>조사보고서 검색</h1>
+          <p className="cover-description">사고 원인과 안전권고를 질문하고, 답변의 근거가 된 문단을 확인하세요.</p>
         </div>
 </div>
         <QuestionInput initialText="" snapshots={snapshots} snapshotId={snapshotId} onAsk={onAsk} onSnapshotChange={onSnapshotChange} />
         <p className="cover-count"><FileStack size={14} aria-hidden /> 선택한 기준일의 검색 대상 <strong>{snapshots.find(item => item.id === snapshotId)?.documentIds.length}건</strong></p>
       </section>
-      <div className="desk-columns"><section aria-labelledby="examples-heading">
+      <section className="desk-examples" aria-labelledby="examples-heading">
         <h2 id="examples-heading" className="desk-title">업무별 질문</h2>
         {isSampleData && <p className="desk-note">예시 질문을 선택하면 준비된 답변과 인용 문단을 확인할 수 있습니다.</p>}
         <ExampleList questions={questions} onAsk={onAsk} />
       </section>
       <aside className="collection"><h2 className="desk-title">자료 보관함</h2>
-        <p className="desk-note">최근 보고서 공개일 {formatDate(stats.latestPublishedAt)}</p>
+
         {[
           { label: "조사보고서", href: "/reports", count: stats.reports, icon: BookOpen },
           { label: "사건 기록", href: "/incidents", count: stats.incidents, icon: Layers3 },
           { label: "안전권고", href: "/recommendations", count: stats.recommendations, icon: ListChecks },
         ].map(({label,href,count,icon: Icon}) => <Link key={href} href={href} className="collection-row"><Icon size={19} aria-hidden/><span>{label}</span><strong>{count}</strong><ArrowUpRight size={13} aria-hidden/></Link>)}
         <Link href="/graph" className="graph-entry"><GitFork size={18} aria-hidden/> 지식 그래프 탐색 <ArrowRight size={15} aria-hidden/></Link>
-      </aside></div>
+        <section className="recent-reports">
+          <h2 className="desk-title">최근 공개 보고서</h2>
+          {recentReports.map(report => <Link key={report.id} href={`/reports/${report.id}`} className="report-preview">
+            <span className="document-icon" aria-hidden><BookOpen size={20} /></span>
+            <span><strong>{report.title}</strong><small>{formatDate(report.publishedAt)} · {report.kind === "interim_report" ? "중간 조사 결과" : "최종 보고서"}</small></span>
+          </Link>)}
+        </section>
+      </aside>
     </div>
   );
 }
@@ -123,12 +132,13 @@ export function AskWorkspace() {
   const meta = useResource(
     "ask-meta",
     async (options) => {
-      const [snapshots, questions, stats] = await Promise.all([
+      const [snapshots, questions, stats, reports] = await Promise.all([
         dataSource.listSnapshots(options),
         dataSource.listExampleQuestions(options),
         dataSource.getCorpusStats(options),
+        dataSource.listReports({ page: 1, pageSize: 3, sort: { field: "publishedAt", direction: "desc" } }, options),
       ]);
-      return { snapshots, questions, stats };
+      return { snapshots, questions, stats, recentReports: reports.items };
     },
     { applyScenario: false },
   );
@@ -179,7 +189,7 @@ export function AskWorkspace() {
   const changeSnapshot = (id: string) => navigate({ at: id }, "replace");
 
   if (!text) {
-    return <AskEntry stats={stats} questions={questions} snapshots={snapshots} snapshotId={snapshot.id} onAsk={ask} onSnapshotChange={changeSnapshot} />;
+    return <AskEntry recentReports={meta.resource.data.recentReports} stats={stats} questions={questions} snapshots={snapshots} snapshotId={snapshot.id} onAsk={ask} onSnapshotChange={changeSnapshot} />;
   }
 
   // 같은 질문의 기준일만 바꿀 때는 새 답변이 올 때까지 직전 답변을 흐리게 유지해 화면이 튀지 않게 한다.

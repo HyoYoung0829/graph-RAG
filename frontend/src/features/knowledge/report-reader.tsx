@@ -115,7 +115,7 @@ export function ReportReader({ id }: { id: string }) {
           </p>
         </nav>
 
-        <article aria-label="보고서 본문" className="min-w-0 rounded-2xl bg-surface px-5 py-6 shadow-[var(--shadow-card)] ring-1 ring-line sm:px-10 sm:py-8">
+        <article aria-label="보고서 본문" className="report-sheet min-w-0 rounded-2xl bg-surface px-5 py-6 shadow-[var(--shadow-card)] ring-1 ring-line sm:px-10 sm:py-8">
           {pages.map((page) => (
             <section key={page.page} id={`page-${page.page}`} aria-labelledby={`page-${page.page}-heading`} className="scroll-mt-6 border-b border-dashed border-line pb-6 pt-6 first:pt-0 last:border-0 last:pb-0">
               <h2 id={`page-${page.page}-heading`} className="flex items-baseline gap-2 text-base font-bold">
@@ -128,12 +128,12 @@ export function ReportReader({ id }: { id: string }) {
                   const cited = paragraph.id === citedParagraphId;
                   const active = paragraph.id === activeParagraphId;
                   return (
-                    <div key={paragraph.id} className="relative">
+                    <div key={paragraph.id} className={extracted.length || cited ? "annotated-passage" : undefined}>
                       {(cited || extracted.length > 0) && (
                         <p className="mb-1 flex flex-wrap items-center gap-1.5 text-[0.6875rem] font-semibold text-ink-subtle">
                           {cited && <span className="inline-flex items-center gap-1 text-action"><Quote className="size-3" aria-hidden />답변이 인용한 문단</span>}
                           {extracted.map((entry) => (
-                            <span key={entry.item.id} className="inline-flex rounded bg-sunken px-2 py-0.5 text-ink-muted">{entry.kind === "finding" ? `추출: ${FINDING_KIND_LABEL[entry.item.kind]}` : "추출: 안전권고"}</span>
+                            <span key={entry.item.id} className="text-ink-subtle">{entry.kind === "finding" ? `${FINDING_KIND_LABEL[entry.item.kind]}` : "안전권고"}</span>
                           ))}
                         </p>
                       )}
