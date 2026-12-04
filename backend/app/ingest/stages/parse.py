@@ -1,6 +1,6 @@
 """3. 파싱: Docling으로 문서를 읽는다.
 
-- 이미지 PDF는 RapidOCR로 쪽 전체를 OCR한다 (docs/research/ocr_engine_comparison.md).
+- 이미지 PDF와 텍스트 층이 깨진 PDF는 RapidOCR로 쪽 전체를 OCR한다 (docs/research/ocr_engine_comparison.md).
 - 텍스트 PDF는 OCR 없이 읽고, 한글 비율이 텍스트 층보다 크게 낮으면 pypdfium2 백엔드로 다시 읽는다
   (docs/research/docling_parsing_comparison.md: ezUniHFT 폰트 문서는 기본 백엔드에서 한글이 깨진다).
 """
@@ -59,11 +59,13 @@ def parse(pdf: Path, sha256: str, ins: Inspection) -> Parsed:
     meta_key = "parse_meta"
     meta = cache.load_json(sha256, meta_key, VERSION)
     doc_path = cache.path(sha256, "parse", VERSION)
-    if meta and doc_path.exists():
+    ocr = ins.needs_ocr
+    if meta and doc_path.exists() and meta["ocr"] == ocr:  # OCR 판정이 바뀌면 다시 읽는다
         return Parsed(DoclingDocument.load_from_json(doc_path), **meta)
 
-    ocr = ins.is_image_pdf
     warnings: list[str] = []
+    if ins.garbled_text_layer:
+        warnings.append(f"텍스트 층 한글 비율 {ins.hangul_ratio} — 깨진 것으로 보고 OCR")
     backend = "docling_parse"
     doc = _converter(ocr, pypdfium=False).convert(pdf).document
     ratio = hangul_ratio(_text(doc))
