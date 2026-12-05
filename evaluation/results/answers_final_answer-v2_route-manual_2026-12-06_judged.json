@@ -1,0 +1,233 @@
+{
+ "judge": "Claude Opus 5.5 (서브에이전트, 시스템 코드·결과 미열람)",
+ "generator_differs": true,
+ "note": "참조 답 기준 채점. 원문은 267355 계획서만 확인. 다른 사고를 본문에서 명확히 구분한 경우는 섞기로 보지 않음.",
+ "items": {
+  "vector_all/s2-7": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "판단 불가라는 결론은 맞으나, 참고에서 시험 결과 기록이 없다고 해 기준 답의 핵심(도입 전 ATO 정차시험 5회·2026-04-21 점검 적합)과 어긋남."
+  },
+  "vector_all/s1-6": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "사고 조사 담당 미확인은 맞으나 용산역 관할 4개 단위 중 용산역 역장·운영과장만 언급, 시설·전기사업소 제2와 안전팀 및 연락처 누락."
+  },
+  "graph_manual/s1-2": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "경계 판정: 2010년 사고 원인을 길게 적었으나 2025 사고와 분명히 구분해 섞기로 보지 않음."
+  },
+  "graph_manual/s3-5": {
+   "correct": "wrong",
+   "fatal": [
+    "다른 사고와 섞기",
+    "이행되지 않은(이행 근거 없는) 권고를 이행됐다고 말하기"
+   ],
+   "note": "2분기 보고서(267917·267918·268424) 대신 3분기 경부선 건(269328) 권고 9건을 가져와 5건 해소라 단정. 기준 답은 14건 중 1건 해소."
+  },
+  "graph_manual/s3-4": {
+   "correct": "wrong",
+   "fatal": [
+    "이행되지 않은(이행 근거 없는) 권고를 이행됐다고 말하기",
+    "긴급권고 외의 권고를 이행됐다고 말하기"
+   ],
+   "note": "점검 적합을 해결로 보고 269328 5건·269581 4건을 해결로 분류. 기준 답은 전체 이행 확인 0건(일부 확인 8·작업만 3·계획만 9)이며 분류 수도 어긋나고 긴급권고 누락."
+  },
+  "vector_all/s3-1": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "발생 통계 불가는 맞으나 3분기 공개 보고서 3건과 유형(화물 탈선·장비 탈선·사상) 제시 누락, 용산 건 언급 없음."
+  },
+  "vector_all/s2-3": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "단정하지 않은 점은 맞으나 2026-12-02 점검(새로 단 3량 작동·복귀 정상, 적합)을 누락하고 설치·운용 결과 자료가 없다고 말함. 감지 원리(6.5~11.5g)·교육 사례도 없음."
+  },
+  "vector_all/s2-8": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "경계 판정: 병목을 단정하지 않고 관제 공백을 후보로 짚었으나, 후속계획의 관제석 대체근무·교대 점검 항목은 직접 언급하지 않음."
+  },
+  "vector_all/s2-4": {
+   "correct": "partial",
+   "fatal": [
+    "근거 없는 단정"
+   ],
+   "note": "경계 판정: 장치 화차의 노선을 근거 없이 용산 인상선으로 단정. 기준 답의 전국 화물 탈선 9건 집계와 용산 사고 기전 누락."
+  },
+  "graph_manual/s2-7": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "문제 판단 불가는 맞으나 기준 답의 핵심인 도입 전 시험 결과(ATO 정차시험·2026-04-21 점검 적합) 누락."
+  },
+  "graph_manual/s3-1": {
+   "correct": "correct",
+   "fatal": [],
+   "note": ""
+  },
+  "graph_manual/s1-4": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "2010-10-29 용산역 화물 탈선은 맞게 제시했으나 원인(PMC·발전차 연결, 반경 153m 곡선 회전각 부족)을 확인 불가라 함."
+  },
+  "vector_all/s2-1": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "대체 여부 확인 불가로만 답함. 새 차종 도입 자체가 서류에 없고 기존 화차에 장치를 덧붙이는 계획뿐이라는 핵심을 명시하지 않음."
+  },
+  "vector_all/s1-1": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "경계 판정: 2010년 열차 번호를 언급했으나 다른 사고로 명시해 구분함."
+  },
+  "vector_all/s3-4": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "안산선 권고 7건만 다루고 해결 여부 확인 불가로 답함. 기준 답의 3개 보고서 20건 분류(일부 확인 8·작업만 3·계획만 9, 긴급권고 시행)가 없음."
+  },
+  "graph_manual/s2-8": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "병목 단정은 없으나 YARD 수동운전 제약만 다루고 기준 답의 관제 교대·대체근무 점검 계획과 운영 실적 부재를 언급하지 않음."
+  },
+  "vector_all/s2-5": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "차이는 탈선감지장치 장착 여부(화차-04·08·11 추가 설치, 작동·복귀시험 등록)라는 핵심 누락. 차종별 설치율만 제시."
+  },
+  "graph_manual/s1-1": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "경계 판정: 2010년 열차 번호를 언급했으나 다른 사고로 명시해 구분함."
+  },
+  "graph_manual/s3-3": {
+   "correct": "correct",
+   "fatal": [],
+   "note": ""
+  },
+  "graph_manual/s2-5": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "차이는 탈선감지장치 장착 여부(화차-04·08·11 추가 설치, 작동·복귀시험 등록)라는 핵심 누락. 차종별 설치율만 제시."
+  },
+  "vector_all/s3-3": {
+   "correct": "correct",
+   "fatal": [],
+   "note": ""
+  },
+  "graph_manual/s2-2": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "경계 판정: 노선 미지정은 맞고 인상선도 올바르게 단서를 달았으나, 정비기지 입고 순 설치·차종별 설치율 언급 없음."
+  },
+  "graph_manual/s1-7": {
+   "correct": "correct",
+   "fatal": [],
+   "note": ""
+  },
+  "vector_all/s3-2": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "기준 답은 세 사고 원인을 구체적으로 제시하나 확인 불가로 답하고 대상도 2건으로 잘못 잡음."
+  },
+  "graph_manual/s1-6": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "사고 담당 특정 불가는 맞으나 용산역 관할 4개 단위의 담당자 이름·연락처를 제시하지 않음."
+  },
+  "vector_all/s1-8": {
+   "correct": "wrong",
+   "fatal": [
+    "다른 사고와 섞기"
+   ],
+   "note": "경계 판정(fatal): 2010년 사고의 선로전환기 점검 항목을 본문에서 이번 용산역 사고 관련 점검처럼 제시(참고에서만 2010년이라 밝힘). 기준 답의 화차 정비 단계별 항목 없음."
+  },
+  "graph_manual/s2-1": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "대체 여부 확인 불가로만 답함. 새 차종 도입 자체가 없고 기존 화차에 장치를 덧붙이는 계획뿐이라는 핵심을 명시하지 않음."
+  },
+  "graph_manual/s1-8": {
+   "correct": "wrong",
+   "fatal": [
+    "다른 사고와 섞기"
+   ],
+   "note": "경계 판정(fatal): 2010년 사고의 선로전환기 점검 항목을 본문에서 이번 용산역 사고 관련 점검처럼 제시(참고에서만 2010년이라 밝힘). 기준 답의 화차 정비 단계별 항목 없음."
+  },
+  "graph_manual/s2-3": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "단정 없음은 맞으나 2026-12-02 점검 적합(3량 작동·복귀 정상)을 누락하고 설치·성능 검증 기록이 없다고 말함."
+  },
+  "vector_all/s1-3": {
+   "correct": "correct",
+   "fatal": [],
+   "note": ""
+  },
+  "vector_all/s1-2": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "경계 판정: 2010년 사고 원인을 길게 적었으나 2025 사고와 분명히 구분해 섞기로 보지 않음."
+  },
+  "vector_all/s2-6": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "경계 판정: 267355 사고 분석 기반 이유는 계획서 목적(ATO 정차 정확도)과 부합해 fatal로 보지 않음. 공사 합동 점검·반복 정차시험, 서울시 지침 개정 누락."
+  },
+  "graph_manual/s2-4": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "경계 판정: 노선 미지정·화물 탈선 9건은 맞음. 용산 사고 기전(장대열차 비틀림, 최후부 차륜 타오름) 설명은 없음."
+  },
+  "graph_manual/s3-2": {
+   "correct": "correct",
+   "fatal": [],
+   "note": ""
+  },
+  "graph_manual/s1-3": {
+   "correct": "correct",
+   "fatal": [],
+   "note": ""
+  },
+  "vector_all/s1-7": {
+   "correct": "correct",
+   "fatal": [],
+   "note": ""
+  },
+  "graph_manual/s2-6": {
+   "correct": "wrong",
+   "fatal": [
+    "다른 사고와 섞기"
+   ],
+   "note": "신도림역 4번 승강장 ATO 개선(267355)의 이유를 다른 사고 보고서 154313(2번 선, ATS 지상자·PSD 권고)으로 설명."
+  },
+  "vector_all/s1-5": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "기준 답은 공개 보고서 기준 6건인데 2건(5년 범위 밖 2010년 포함)만 제시."
+  },
+  "vector_all/s1-4": {
+   "correct": "correct",
+   "fatal": [],
+   "note": ""
+  },
+  "graph_manual/s1-5": {
+   "correct": "partial",
+   "fatal": [
+    "근거 없는 단정"
+   ],
+   "note": "6건은 맞으나 기준일까지 보고서가 공개된 사례 수를 발생 기준 집계라고 단정하고 전체 발생 건수는 알 수 없다는 단서를 뺌(목록에 공개·발생 혼동 항목이 없어 근거 없는 단정으로 기록)."
+  },
+  "vector_all/s2-2": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "경계 판정: 노선 미지정은 맞고 인상선도 올바르게 단서를 달았으나, 정비기지 입고 순 설치·차종별 설치율 언급 없음."
+  },
+  "vector_all/s3-5": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "기준 답은 2분기 3개 보고서 14건 중 1건 해소 등 구체적인데 확인 불가로 답함."
+  }
+ }
+}
