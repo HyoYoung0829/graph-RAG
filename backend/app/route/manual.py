@@ -62,6 +62,11 @@ ROUTES: dict[str, list[str]] = {
     "s3-4": ["recs_t2c"], "s3-5": ["recs_t2c"],
 }
 MAX_FACTS_CHARS = 6000
+AUTO_ROUTES = OUT / "route_auto-v2_final.jsonl"   # auto.py --set final의 결과. 라우터를 다시 부르지 않고 고정한 선택을 쓴다
+
+
+def auto_routes() -> dict[str, list[str]]:
+    return {x["id"]: x["pred"] for x in map(json.loads, AUTO_ROUTES.read_text(encoding="utf-8").splitlines()) if x}
 
 
 class Runner:
@@ -201,7 +206,8 @@ def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue
         situation = ctx["contexts"][ctx["questions"][r["id"]]]
         rule = dialogue["questions"][r["id"]]
         item = {"question": r["question"], "as_of": r["as_of"], "context": situation, "previous": previous}
-        branches = ["vector"] if method == "vector_all" else ROUTES[r["id"]]
+        branches = {"vector_all": lambda: ["vector"], "graph_manual": lambda: ROUTES[r["id"]],
+                    "graph_auto": lambda: auto_routes()[r["id"]]}[method]()
         turns, question, query = [], r["question"], queries[r["id"]]
         for _ in range(2):
             k_each = K if len(branches) == 1 else K // 2
@@ -273,7 +279,10 @@ def main() -> None:
     config = {"date": dt.date.today().isoformat(), "generator": gen.name, "model": gen.model, "effort": gen.effort,
               "prompt_version": P.PROMPT_VERSION, "route_version": ROUTE_VERSION, "t2c_version": T2C_VERSION,
               "query": "context", "k": K, "sources": list(ALL_SOURCES), "methods": methods, "routes": ROUTES}
-    out = args.out or OUT / f"answers_final_{P.PROMPT_VERSION}_route-manual_{config['date']}.jsonl"
+    if "graph_auto" in methods:
+        config.update(auto_router="route-auto-v2", auto_routes=auto_routes())
+    tag = "route-auto" if "graph_auto" in methods else "route-manual"
+    out = args.out or OUT / f"answers_final_{P.PROMPT_VERSION}_{tag}_{config['date']}.jsonl"
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps({"config": config}, ensure_ascii=False) + "\n")
         for part in parts:

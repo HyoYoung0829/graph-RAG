@@ -1,0 +1,28 @@
+{"id": "dev-01-original", "question": "도담역 탈선 사고에서 성신양회에 권고한 내용은 무엇인가?", "as_of": null, "context": "", "previous": [], "main": ["metapath:recs"], "ok": ["vector"]}
+{"id": "dev-01-notation", "question": "ARAIB 2026-5 보고서에서 (주)성신양회에 한 안전권고는?", "as_of": null, "context": "", "previous": [], "main": ["metapath:recs"], "ok": ["vector"]}
+{"id": "dev-01-paraphrase", "question": "도담역에서 화물차 바퀴가 레일 밖으로 벗어난 사고 때 그 화차를 가진 시멘트 회사에 무엇을 하라고 했나?", "as_of": null, "context": "", "previous": [], "main": ["metapath:recs"], "ok": ["vector"]}
+{"id": "dev-02-original", "question": "북영천–금호와 북영천–화산 화물열차 탈선의 공통 원인과 각 사고에서 명시한 기여 요인의 차이는?", "as_of": null, "context": "", "previous": [], "main": ["metapath:causes"], "ok": ["vector"]}
+{"id": "dev-02-notation", "question": "2024-1 보고서와 2024-8 보고서의 화물열차 탈선 공통 원인과 각 사고의 기여 요인 차이는?", "as_of": null, "context": "", "previous": [], "main": ["metapath:causes"], "ok": ["vector"]}
+{"id": "dev-02-paraphrase", "question": "북영천 근처에서 화물차가 선로를 벗어난 두 사고에 공통된 원인과 각 사고에만 있던 요인은?", "as_of": null, "context": "", "previous": [], "main": ["metapath:causes"], "ok": ["vector"]}
+{"id": "dev-03-original", "question": "구로역 충돌 사고의 긴급권고 이후 한국철도공사가 시행했다고 최종보고서에서 밝힌 조치는 무엇인가?", "as_of": null, "context": "", "previous": [], "main": ["vector"], "ok": ["metapath:recs"]}
+{"id": "dev-03-notation", "question": "ARAIB 2025-9 보고서의 긴급권고 이후 한국철도공사가 시행한 조치는?", "as_of": null, "context": "", "previous": [], "main": ["vector"], "ok": ["metapath:recs"]}
+{"id": "dev-03-paraphrase", "question": "구로역에서 작업 차량끼리 부딪친 사고 뒤 급하게 내린 권고에 따라 철도공사가 실제로 한 일은?", "as_of": null, "context": "", "previous": [], "main": ["vector"], "ok": ["metapath:recs"]}
+{"id": "dev-05-original", "question": "도담역 사고의 물적 피해액 합계와 표의 단위는 무엇인가?", "as_of": null, "context": "", "previous": [], "main": ["vector"], "ok": []}
+{"id": "dev-05-notation", "question": "ARAIB 2026-5 보고서의 물적 피해액 합계와 표의 단위는?", "as_of": null, "context": "", "previous": [], "main": ["vector"], "ok": []}
+{"id": "dev-05-paraphrase", "question": "도담역 화물차 사고로 망가진 시설과 차량의 피해 금액은 모두 얼마이고 금액 단위는?", "as_of": null, "context": "", "previous": [], "main": ["vector"], "ok": []}
+{"id": "dev-07-original", "question": "남성현–청도 철도교통사상 사고는 언제 발생했으며 보고서 안에 날짜 충돌이 있는가?", "as_of": null, "context": "", "previous": [], "main": ["vector"], "ok": []}
+{"id": "dev-07-notation", "question": "ARAIB 2026-6 보고서의 사고 발생일과 보고서 안 날짜 충돌 여부는?", "as_of": null, "context": "", "previous": [], "main": ["vector"], "ok": []}
+{"id": "dev-07-paraphrase", "question": "남성현과 청도 사이에서 열차에 사람이 치인 사고는 언제 일어났고 보고서 안에서 날짜가 서로 다르게 적힌 곳이 있나?", "as_of": null, "context": "", "previous": [], "main": ["vector"], "ok": []}
+{"id": "dev-04", "question": "이 표본 11건에서 2024년에 발생하고 한국철도공사를 권고 수신기관으로 확인한 서로 다른 사고는 몇 건인가?", "as_of": null, "context": "", "previous": [], "main": ["aggregate"], "ok": []}
+{"id": "dev-06", "question": "구로 사고 최종보고서만 수집한 자료에서 2024년 8월 30일 기준으로 그 조치를 알 수 있는가?", "as_of": null, "context": "", "previous": [], "main": ["vector"], "ok": ["metapath:recs", "recs_seed"]}
+{"id": "dev-08", "question": "확장된 18건의 조사 표본에서 2024년에 발생한 사고 중 한국철도공사를 안전권고 수신기관으로 확인한 서로 다른 사고는 몇 건인가?", "as_of": null, "context": "", "previous": [], "main": ["aggregate"], "ok": []}
+{"id": "dev-09", "question": "2024년에 위원회 게시판에 등록된 24건 범위의 보고서 중, 2023년에 발생한 사고를 다루는 것은 몇 건인가?", "as_of": null, "context": "", "previous": [], "main": ["aggregate"], "ok": []}
+{"id": "dev-10", "question": "2024~2026년 게시된 이 24개 보고서 중 2024년에 발생하고 한국철도공사를 권고 수신기관으로 확인한 사고를 다룬 보고서는 몇 건인가?", "as_of": null, "context": "", "previous": [], "main": ["aggregate"], "ok": []}
+{"id": "dev-11", "question": "서울역 무궁화호·KTX 충돌 보고서의 안전권고 페이지 머리글에는 어떤 다른 사고가 표시되어 있으며, 두 사건을 동일 사건으로 봐도 되는가?", "as_of": null, "context": "", "previous": [], "main": ["vector"], "ok": []}
+{"id": "time-01", "question": "상계역 충돌 사고의 최종 사고원인은 무엇인가?", "as_of": "2021-07-15", "context": "", "previous": [], "main": ["metapath:causes"], "ok": ["vector"]}
+{"id": "time-02", "question": "상계역 충돌 사고의 최종 사고원인은 무엇인가?", "as_of": "2021-08-04", "context": "", "previous": [], "main": ["metapath:causes"], "ok": ["vector"]}
+{"id": "time-03", "question": "발산역 사고의 최종 사고원인이 확정됐나?", "as_of": "2021-06-15", "context": "", "previous": [], "main": ["metapath:causes"], "ok": ["vector"]}
+{"id": "time-04", "question": "발산역 사고의 최종 사고원인은 무엇인가?", "as_of": "2021-08-04", "context": "", "previous": [], "main": ["metapath:causes"], "ok": ["vector"]}
+{"id": "time-05", "question": "수락산–도봉산 사고의 최종 원인과 안전권고가 확정됐나?", "as_of": "2020-04-01", "context": "", "previous": [], "main": ["metapath:causes"], "ok": ["vector", "metapath:recs"]}
+{"id": "time-06", "question": "수락산–도봉산 사고의 최종 주원인은 무엇인가?", "as_of": "2020-11-26", "context": "", "previous": [], "main": ["metapath:causes"], "ok": ["vector"]}
+{"id": "time-07", "question": "상계역 충돌 중간보고서와 최종보고서는 사고가 몇 건인가?", "as_of": "2021-08-04", "context": "", "previous": [], "main": ["vector"], "ok": ["aggregate"]}
