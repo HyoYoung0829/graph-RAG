@@ -160,3 +160,33 @@ def candidate_incidents(drv, linked: Linked, as_of: str | None = None, limit: in
 def target_missing(linked: Linked, candidates: list[dict]) -> bool:
     """글이 특정 날짜의 사고를 가리키는데 그 사고가 후보에 없다(기준일에 아직 보고서가 없음 등)."""
     return bool(linked.dates) and not any(c["date_match"] for c in candidates)
+
+
+TIE_TEXT = """
+MATCH (i:Incident) WHERE i.incident_id IN $ids
+OPTIONAL MATCH (i)<-[:ABOUT]-(r:Report)-[:FOUND_CAUSE|ISSUED]->(x)
+WHERE $as_of IS NULL OR r.published_date <= $as_of
+WITH i, collect(x.text) AS texts
+RETURN i.incident_id AS id, i.title + '\n' + reduce(s = '', t IN texts | s + t + '\n') AS text
+"""
+
+
+def break_ties(drv, cands: list[dict], query: str, embed, as_of: str | None = None) -> list[dict]:
+    """1순위 점수가 같은 후보가 여럿이면 질문 글과 사고 내용(제목·원인·권고)의 유사도로 순서를 정한다(link-v2, 2026-12-06).
+
+    같은 역에 사고가 둘 이상이면 장소만으로는 점수가 같다. 예전에는 발생일이 이른 사고가 앞섰다.
+    embed(texts, input_type)는 KURE 임베더. 동점이 아니면 순서를 바꾸지 않는다.
+    """
+    if len(cands) < 2 or cands[0]["score"] != cands[1]["score"]:
+        return cands
+    top = [c for c in cands if c["score"] == cands[0]["score"]]
+    with drv.session() as s:
+        texts = {r["id"]: r["text"][:2000] for r in s.run(TIE_TEXT, ids=[c["incident"] for c in top], as_of=as_of)}
+    import numpy as np
+    q = np.array(embed([query], "query")[0])
+    docs = np.array(embed([texts.get(c["incident"], c["title"]) for c in top], "document"))
+    sims = docs @ q / (np.linalg.norm(docs, axis=1) * np.linalg.norm(q) + 1e-9)
+    for c, sim in zip(top, sims):
+        c["tie_sim"] = round(float(sim), 4)
+    top.sort(key=lambda c: -c["tie_sim"])
+    return top + cands[len(top):]

@@ -99,7 +99,7 @@ def test_temporal_status_from_timeline():
     tl = [d("2025-01-01", "plan"), d("2025-02-01", "maintenance"), d("2025-03-01", "inspection", "미흡")]
     assert status(tl) == "미흡 판정"
     assert status(tl + [d("2025-04-01", "maintenance")]) == "재조치 중"
-    assert status(tl + [d("2025-04-01", "maintenance"), d("2025-05-01", "inspection", "적합")]) == "점검 적합"
+    assert status(tl + [d("2025-04-01", "maintenance"), d("2025-05-01", "inspection", "적합")]) == "점검 적합(점검 범위만 확인)"
 
 
 def test_orgchart_unit_and_place_resolution():
@@ -118,13 +118,58 @@ def test_route_facts_render_status_and_people():
     from app.graph_search.result import BranchResult, Candidate
     from app.route.manual import ROUTES, facts
     rec = Candidate("temporal", "Recommendation", "269581:R1", 1, data={
-        "status": "점검 적합", "number": "4.1.1", "text": "선로 점검",
+        "status": "점검 적합(점검 범위만 확인)", "number": "4.1.1", "text": "선로 점검",
         "timeline": [{"date": "2026-10-05", "kind": "plan", "verdict": None, "doc_no": "A"},
-                     {"date": "2026-11-22", "kind": "inspection", "verdict": "적합", "doc_no": "B"}]})
+                     {"date": "2026-11-22", "kind": "inspection", "verdict": "적합", "doc_no": "B", "scope": "화차 12량"}]})
     person = Candidate("temporal", "Person", "한국철도공사|홍길동", 2, start="용산역", data={
         "org": "한국철도공사", "hq": "수도권본부", "unit": "용산역", "title": "역장", "name": "홍길동",
         "role": "head", "since": "2025-03-03", "office": "02-0000-0000"})
     text = facts(BranchResult("temporal", [rec, person], ["기준일까지"]))
-    assert "점검 적합" in text and "2026-11-22 inspection(적합) B" in text
+    assert "점검 적합(점검 범위만 확인)" in text and "2026-11-22 inspection(적합) B [점검 대상: 화차 12량]" in text
     assert "용산역 관할 한국철도공사 수도권본부 용산역 역장 홍길동 (책임자" in text
     assert len(ROUTES) == 21
+
+
+def test_break_ties_only_reorders_the_top_tie():
+    from app.graph_search.link import break_ties
+
+    class Sess:
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def run(self, q, **kw):
+            return [{"id": "OLD", "text": "2010 다른 사고"}, {"id": "NEW", "text": "신도림 탈선"}]
+
+    class Drv:
+        def session(self): return Sess()
+
+    def emb(texts, kind):
+        return [[1.0, 0.0] if ("신도림" in t) else [0.0, 1.0] for t in texts]
+
+    cands = [{"incident": "OLD", "score": 2, "title": "o"}, {"incident": "NEW", "score": 2, "title": "n"}, {"incident": "X", "score": 1, "title": "x"}]
+    assert [c["incident"] for c in break_ties(Drv(), cands, "신도림 탈선 질문", emb)] == ["NEW", "OLD", "X"]
+    solo = [{"incident": "A", "score": 3}, {"incident": "B", "score": 2}]
+    assert break_ties(Drv(), solo, "q", emb) is solo
+
+
+def test_t2c_period_mismatch_and_retry():
+    from app.text2cypher import slots
+    assert slots.periods_in("2026년 3분기 공개", None) == [("2026-07-01", "2026-09-30")]
+    assert slots.periods_in("상반기", "2025") == [("2025-01-01", "2025-06-30")]
+    assert slots.period_mismatch({"interpretation": "2분기 공개 보고서", "date_from": "2026-07-01", "date_to": "2026-09-30"})
+    assert slots.period_mismatch({"interpretation": "3분기", "date_from": "2026-07-01", "date_to": "2026-09-30"}) is None
+    assert slots.period_mismatch({"interpretation": "최근 1년", "date_from": "2025-01-01", "date_to": "2025-12-31"}) is None
+
+    answers = iter(['{"target": "reports", "date_basis": "published", "date_from": "2026-07-01", "date_to": "2026-09-30",'
+                    ' "interpretation": "2026년 2분기 공개"}',
+                    '{"target": "reports", "date_basis": "published", "date_from": "2026-07-01", "date_to": "2026-09-30",'
+                    ' "interpretation": "2026년 3분기 공개"}'])
+    seen = []
+    orig = slots._call
+    slots._call = lambda gen, system, user: (seen.append(user), {"raw": next(answers), "seconds": 0.0})[1]
+    try:
+        cat = {k: set() for k in ("places", "lines", "rec_orgs", "report_nos", "accident_types")}
+        r = slots.check_and_retry(None, "sys", "질문", cat)
+    finally:
+        slots._call = orig
+    assert r["retried"] and r["mismatch"] is None and r["cond"]["interpretation"] == "2026년 3분기 공개"
+    assert len(seen) == 2 and "[앞 답의 문제]" in seen[1]

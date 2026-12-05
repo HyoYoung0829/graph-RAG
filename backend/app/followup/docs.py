@@ -3,7 +3,7 @@
 정답이 들어 있는 생성 설정(config.json)과 파일 이름(보고서 번호가 들어 있다)은 읽지 않는다. 그래프와 검색은
 실제 업무처럼 문서 본문만 보고 만든다. 파일 이름은 정답 대조(check.py)와 추적용으로만 doc.file에 남긴다.
 
-머리 정보(규칙): 문서번호, 작성일(점검표는 점검일), 제목, 문서 종류, 작성 기관, 점검표의 종합 판정,
+머리 정보(규칙): 문서번호, 작성일(점검표는 점검일), 제목, 문서 종류, 작성 기관, 점검표의 종합 판정과 점검 대상(범위),
 본문이 인용한 다른 문서번호. 원문 조각: 문단은 그대로, 표는 머리행을 붙인 행 단위로 나누고 800자에서 자른다.
 """
 from __future__ import annotations
@@ -39,6 +39,7 @@ class SynDoc:
     kind: str | None = None        # plan, regulation, maintenance, inspection (v0) / duty, contact, order (v1)
     org: str | None = None
     verdict: str | None = None     # 점검표 종합 판정: 적합, 미흡
+    scope: str | None = None       # 점검표의 점검 대상(범위). 적합 판정은 이 범위만 확인한 것이다
     cites: list[str] = field(default_factory=list)
     chunks: list[dict] = field(default_factory=list)
 
@@ -158,6 +159,11 @@ def parse(path: Path, source: str) -> SynDoc:
     cites = sorted({c for c in DOC_NO.findall(text) if c != doc_no})
     doc = SynDoc(doc_id="", file=path.name, source=source, text=text, title=title, doc_no=doc_no, date=date,
                  kind=_kind(text, title, doc_no if org else None), org=org, verdict=verdict, cites=cites)
+    if doc.kind == "inspection":
+        doc.scope = _field(text, r"점검\s*대상", r"점검\s*범위")
+        if not doc.scope:               # "1. 점검 범위" 제목 아래 "- ..." 줄들
+            m5 = re.search(r"(?m)^\s*\d+\.\s*점검\s*(?:범위|대상)\s*\n((?:\s*-.*\n?)+)", text)
+            doc.scope = " / ".join(ln.strip(" -") for ln in m5.group(1).splitlines() if ln.strip()) if m5 else None
     doc.doc_id = "S" + hashlib.sha256(text.encode()).hexdigest()[:10]
     doc.chunks = [{"chunk_id": f"{doc.doc_id}:{n:03d}", "order": n, "text": t}
                   for n, t in enumerate(split_chunks(text))]
