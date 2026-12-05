@@ -7,7 +7,8 @@
 
 질문, 기준일, 치명적 오류 같은 필드는 실제만 기준 세트에서 그대로 가져온다. 정답과 근거만 바꾼다.
 - 정답: revised가 있으면 그것, 없으면 answers.jsonl
-- 근거: 실제 보고서 쪽은 evidence, 합성 문서 ID는 synthetic_evidence로 나눈다
+- 근거: 실제 보고서 쪽은 evidence, 합성 문서 ID는 synthetic_evidence, 보고서 목록표 같은 파일은 evidence_files로 나눈다
+- revised에 keeps_review가 있으면 근거만 바꾼 것이라 사람 판정을 그대로 둔다
 - 실제만 기준의 정답·답 방식은 real_only에 남긴다
 - review.status: 이 정답을 누가 확인했는지. 문장별 "서류에 있음" 표시는 믿지 않기로 해서 쓰지 않는다
 """
@@ -25,7 +26,7 @@ ANSWERABILITY = {
 }
 
 
-def status(qid, revised, human, ai):
+def status(revised, human, ai):
     if revised:
         return "AI 수정, 사람 확인 전"
     if human == "그대로 씀" and ai == "fix":
@@ -57,12 +58,13 @@ def main():
             "answer": src["answer"],
             "evidence": [e for e in ev if isinstance(e, dict)],
             "synthetic_evidence": [e for e in ev if isinstance(e, str)],
+            "evidence_files": src.get("evidence_files", []),
             "uncertain_links": src.get("uncertain_links", []),
             "corpus_id": q["corpus_id"],
             "synthetic_set": "synthetic-v0",
             "real_only": {"answer": q["answer"], "answerability": q["answerability"], "expected_behavior": q["expected_behavior"]},
             "review": {
-                "status": status(qid, path.exists(), h.get("verdict"), ai[qid]["level"]),
+                "status": status(path.exists() and not src.get("keeps_review"), h.get("verdict"), ai[qid]["level"]),
                 "human_verdict": h.get("verdict"),
                 "human_note": h.get("note") or None,
                 "ai_crosscheck": ai[qid]["level"],
@@ -71,6 +73,8 @@ def main():
         })
         if "rec_status" in src:
             row["rec_status"] = src["rec_status"]
+        if src.get("change"):
+            row["review"]["change"] = src["change"]
         if why:
             row["answerability_change"] = why
         out.append(row)

@@ -55,8 +55,10 @@ def test_synthetic_set_matches_final():
             assert e["board_id"] not in r["unavailable_board_ids"], (r["id"], e)
         for d in r["synthetic_evidence"]:
             assert d in dates and dates[d] <= r["as_of"], (r["id"], d)
+        for f in r["evidence_files"]:
+            assert (ROOT / f).is_file(), (r["id"], f)
         if r["answerability"] in "AB":
-            assert r["evidence"] or r["synthetic_evidence"] or r["expected_reports"], r["id"]
+            assert r["evidence"] or r["synthetic_evidence"] or r["evidence_files"] or r["expected_reports"], r["id"]
         assert r["answer"].strip() and r["review"]["status"]
 
 
