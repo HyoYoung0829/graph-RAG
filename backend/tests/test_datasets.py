@@ -94,3 +94,16 @@ def test_user_context_has_no_answer_hints():
     assert set(ctx["questions"].values()) == set(ctx["contexts"])
     for text in ctx["contexts"].values():
         assert not re.search(r"\d{6}|\d+\.\d+\.\d+", text), text
+
+
+def test_dialogue_rules_cover_final_set():
+    """대화 처리 채점 규칙: 21개 모두 있고, 되묻기는 질문 세트에 모호하다고 미리 적은 질문만, 이어받기는 앞 질문에서만."""
+    dlg = json.loads((ROOT / "evaluation/datasets/rail_scenario_final_dialogue.json").read_text(encoding="utf-8"))
+    rows = {r["id"]: r for r in _rows()}
+    assert set(dlg["questions"]) == set(rows)
+    for qid, rule in dlg["questions"].items():
+        assert rule["behavior"] in dlg["behaviors"]
+        if rule["behavior"] == "clarify":
+            assert "모호" in rows[qid]["notes"] and rule["user_reply"], qid
+        if rule["behavior"] == "carry_over":
+            assert rows[qid]["follows"] == rule["from"], qid

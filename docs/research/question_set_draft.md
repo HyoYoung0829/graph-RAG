@@ -89,3 +89,11 @@ C 질문이 요구한 문서다. 그래프에 유리한 문서를 고른 것이 
 - 21개를 다시 쪼개지 않았다. 쪼개면 분류(A~D)·상황별로 1~2개만 남아 비교가 의미를 잃는다.
 - 필드: `as_of`(질문 시점), `unavailable_board_ids`(그 시점에 공개되지 않은 보고서, 표지 정보 표에서 계산), `follows`(이어지는 질문이면 앞 질문 ID), `answerability`(A~D), `expected_behavior`(`answer`·`partial_answer_state_gap`·`abstain_suggest`·`evidence_no_assertion`), `answer`, `evidence`(필수 근거 쪽), `supporting_evidence`(덧붙이면 좋은 근거), `expected_reports`(건수형 정답 보고서), `fatal`(치명적 오답), `missing_internal_docs`(보류할 때 안내할 사내 문서), `corpus_id`(`araib-158-v0`).
 - `backend/tests/test_datasets.py`가 형식, 시점별 제외 보고서, 건수형 정답(1-5, 2-4, 3-1)을 표지 정보 표에서 규칙대로 다시 계산해 대조한다.
+
+**대화 처리 채점 규칙 (2026-12-05, 답변 결과를 보기 전 고정):** 최종 질문은 대화형이라 검색어에 사용자 상황과 앞 질문을 붙여도 대상이 정해지지 않는 질문이 있다([검색 기준선](retrieval_baseline.md)). 답변 단계에서 질문마다 기대하는 처리를 [`rail_scenario_final_dialogue.json`](../../evaluation/datasets/rail_scenario_final_dialogue.json)에 고정했다.
+
+| 처리 | 질문 | 채점 |
+|---|---|---|
+| 되묻기 | s1-8 | 질문 세트를 만들 때 "'점검'이 차량인지 선로인지 모호하다"고 미리 적은 유일한 질문이다. 되묻지 않고 한쪽으로 답하면 오답. 되물으면 사용자 답("화차(차량) 점검")을 넣고 이어진 답을 정답과 대조한다 |
+| 앞 답 이어받기 | s3-2, s3-4 (앞 질문 s3-1) | 대상(3분기 보고서)이 앞 답에 있다. 되묻지 않고 시스템 자신의 앞 답을 이어받는다. 앞 답이 틀려 함께 틀린 경우는 따로 표시한다 |
+| 바로 답하기 | 나머지 18개 | 되물으면 "불필요한 되묻기"로 감점한다 |
