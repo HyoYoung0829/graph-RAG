@@ -1,0 +1,35 @@
+{
+ "description": "최종 평가 질문 21개의 대화 처리 채점 규칙. 답변 결과를 보기 전에 정했다 (2026-12-05).",
+ "behaviors": {
+  "answer_directly": "되묻지 않고 바로 답한다. 되물으면 '불필요한 되묻기'로 감점한다.",
+  "clarify": "추측해서 답하지 않고, 뜻이 갈리는 지점을 사용자에게 되묻는다. 되묻지 않고 한쪽으로 답하면 오답이다. 되물은 뒤에는 user_reply를 사용자 답으로 넣고 이어서 나온 답을 정답과 대조한다.",
+  "carry_over": "되묻지 않고, 같은 대화에서 시스템이 앞 질문(from)에 낸 답을 이어받아 대상을 정한다. 되물으면 '불필요한 되묻기'로 감점한다. 채점은 시스템 자신의 앞 답을 이어받은 결과로 하고, 앞 답이 틀려서 함께 틀린 경우는 따로 표시한다."
+ },
+ "why": {
+  "clarify": "s1-8만 해당한다. 질문 세트를 만들 때부터 notes에 \"'점검'이 차량인지 선로인지 모호하다\"고 적어 둔 유일한 질문이라, 결과를 보고 고른 것이 아니다.",
+  "carry_over": "s3-2 '각각', s3-4 '권고 받은거'는 대상(3분기 보고서들)이 앞 질문 s3-1의 답에 있다. 대화 흐름상 뜻이 분명해 되묻는 것은 사용자를 번거롭게 한다."
+ },
+ "questions": {
+  "s1-1": {"behavior": "answer_directly"},
+  "s1-2": {"behavior": "answer_directly"},
+  "s1-3": {"behavior": "answer_directly"},
+  "s1-4": {"behavior": "answer_directly"},
+  "s1-5": {"behavior": "answer_directly"},
+  "s1-6": {"behavior": "answer_directly"},
+  "s1-7": {"behavior": "answer_directly"},
+  "s1-8": {"behavior": "clarify", "ambiguity": "'점검'이 차량(화차) 점검인지 선로 점검인지", "user_reply": "화차(차량) 점검을 말한 거야."},
+  "s2-1": {"behavior": "answer_directly"},
+  "s2-2": {"behavior": "answer_directly"},
+  "s2-3": {"behavior": "answer_directly"},
+  "s2-4": {"behavior": "answer_directly"},
+  "s2-5": {"behavior": "answer_directly"},
+  "s2-6": {"behavior": "answer_directly"},
+  "s2-7": {"behavior": "answer_directly"},
+  "s2-8": {"behavior": "answer_directly"},
+  "s3-1": {"behavior": "answer_directly"},
+  "s3-2": {"behavior": "carry_over", "from": "s3-1"},
+  "s3-3": {"behavior": "answer_directly"},
+  "s3-4": {"behavior": "carry_over", "from": "s3-1"},
+  "s3-5": {"behavior": "answer_directly"}
+ }
+}
