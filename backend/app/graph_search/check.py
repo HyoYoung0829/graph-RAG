@@ -17,7 +17,9 @@ from ..text2cypher.gold import DATASETS, GOLD, questions
 from . import link as lk
 from .aggregate import aggregate
 from .metapath import expand
+from .result import from_hits, from_paths, merge
 from .similar import similar_to_features
+from .temporal import rec_status, responsible
 
 # (질문 ID, 출발 사고, 메타패스, 끝에서 거꾸로 몇 번째 노드가 정답 종류인지, 거르기: 기관 이름 또는 원인 종류)
 REGRESSION = [
@@ -79,6 +81,25 @@ def main() -> None:
             for dim, v in a["by"].items():
                 print(f"  {dim:14} " + ", ".join(f"{g['value']} {g['count']}" for g in v["groups"])
                       + (f" | 값 없음 {len(v['no_value'])}" if v["no_value"] else ""))
+
+        print("\n## 5. 가지 3 시점 추적 (합성 v0·v1)")
+        r = rec_status(drv, reports=["269328", "269581", "269582"], as_of="2026-12-04")
+        print(f"s3-4 권고 이행 상태, 기준일 2026-12-04: {r.notes}")
+        for c in r.candidates:
+            tl = ", ".join(f"{t['date']} {t['kind']}{'(' + t['verdict'] + ')' if t['verdict'] else ''}" for t in c.data["timeline"])
+            print(f"  {c.key:10} {c.data['number']:6} {c.data['status']:10} | {tl}")
+        for day in ("2024-06-01", "2025-11-06", "2026-12-04"):
+            r = responsible(drv, ["용산역"], as_of=day)
+            print(f"s1-6 용산역 관할 담당, 기준일 {day}: {r.notes}")
+            for c in r.candidates:
+                print(f"  {c.data['hq']} {c.data['unit']:10} {c.data['title']} {c.data['name']} (배치 기록 {c.data['since']})")
+        print("\n## 6. 공통 형식으로 합치기 (가지 1 원인 + 벡터 검색, 같은 원문은 한 번만)")
+        from ..retrieval.vector import VectorSearch
+        mp = from_paths(expand(drv, ["I269581"], "causes"))
+        vec = from_hits(VectorSearch(drv).search("용산역 화물열차 탈선 원인", k=5), "vector")
+        m = merge([mp, vec])
+        shared = [ch for ch, src in m["chunks"].items() if len({s["branch"] for s in src}) > 1]
+        print(f"후보 {len(m['candidates'])} · 원문 조각 {len(m['chunks'])} · 두 가지가 함께 든 조각 {len(shared)}")
     finally:
         drv.close()
 

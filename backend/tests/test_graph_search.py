@@ -66,3 +66,49 @@ def test_group_counts_distinct_incidents_and_keeps_evidence():
     ct = {x["value"]: x for x in g["by"]["cause_type"]["groups"]}
     assert ct["차량"]["count"] == 1 and [c["cause"] for c in ct["차량"]["causes"]] == ["1:C1", "1:C2"]
     assert g["by"]["vehicle_class"]["no_value"] == ["I1"]
+
+
+def test_result_adapters_and_merge_dedupe_chunks():
+    from app.graph_search.result import from_aggregate, from_hits, from_paths, merge
+    from app.retrieval.keyword import Hit
+    vec = from_hits([Hit("c1", 0.9, 1), Hit("c2", 0.8, 2)], "vector")
+    paths = [
+        {"path": [{"label": "Incident", "key": "I1", "show": "t"}, {"label": "Report", "key": "R1", "show": "t", "via": "<ABOUT"},
+                  {"label": "Cause", "key": "R1:C1", "show": "x", "via": ">FOUND_CAUSE"}], "evidence": [{"chunk": "c2", "page": 3}]},
+        {"path": [{"label": "Incident", "key": "I1", "show": "t"}, {"label": "Report", "key": "R1", "show": "t", "via": "<ABOUT"},
+                  {"label": "Cause", "key": "R1:C1", "show": "x", "via": ">FOUND_CAUSE"}], "evidence": [{"chunk": "c3", "page": 4}]},
+    ]
+    mp = from_paths(paths)
+    assert len(mp.candidates) == 1 and mp.candidates[0].evidence == ["c2", "c3"] and mp.candidates[0].start == "I1"
+    agg = {"incidents": ["I1"], "reports": ["R1"], "by": {"cause_type": {"groups": [
+        {"value": "차량", "count": 1, "incidents": ["I1"], "causes": [{"cause": "R1:C1", "chunk": "c3"}]}], "no_value": []}}}
+    ag = from_aggregate(agg)
+    assert ag.candidates[0].key == "cause_type=차량" and ag.candidates[0].data["incidents"] == ["I1"]
+    m = merge([vec, mp, ag])
+    assert {s["branch"] for s in m["chunks"]["c2"]} == {"vector", "metapath"}
+    assert {s["branch"] for s in m["chunks"]["c3"]} == {"metapath", "aggregate"}
+    assert m["candidates"][0]["key"] == "c1"   # 각 가지 1위끼리는 RRF 점수가 같고, 먼저 넣은 순서가 남는다
+
+
+def test_temporal_status_from_timeline():
+    from app.graph_search.temporal import status
+    d = lambda date, kind, verdict=None: {"date": date, "kind": kind, "verdict": verdict}
+    assert status([]) == "기록 없음"
+    assert status([d("2025-01-01", "plan"), d("2025-02-01", "regulation")]) == "계획만 있음"
+    assert status([d("2025-01-01", "plan"), d("2025-02-01", "maintenance")]) == "작업 기록, 점검 전"
+    tl = [d("2025-01-01", "plan"), d("2025-02-01", "maintenance"), d("2025-03-01", "inspection", "미흡")]
+    assert status(tl) == "미흡 판정"
+    assert status(tl + [d("2025-04-01", "maintenance")]) == "재조치 중"
+    assert status(tl + [d("2025-04-01", "maintenance"), d("2025-05-01", "inspection", "적합")]) == "점검 적합"
+
+
+def test_orgchart_unit_and_place_resolution():
+    from app.followup.orgchart import Unit, header, resolve_place, resolve_unit, unit_name
+    from app.followup.docs import SynDoc
+    assert unit_name("시설사") == "시설사업소" and unit_name("안전팀") == "안전관리팀" and unit_name("시설사업소 제1") == "시설사업소 제1"
+    assert resolve_place("구명", {"구명역"}) == "구명역" and resolve_place("본부 소속 차량", {"구명역"}) is None
+    pool = {n: Unit("부산교통공사", "운영본부", n) for n in ("대티역", "시설사업소 제1", "시설사업소 제2", "안전관리팀")}
+    assert [u.name for u in resolve_unit("운영본부 대티", "운영본부", pool)] == ["대티역"]
+    assert len(resolve_unit("시설사", "운영본부", pool)) == 2          # 모호
+    doc = SynDoc("S1", "f.md", "synthetic-v1", "※ 합성 자료\n서울메트로 1~4호선 운영본부 비상연락망\n")
+    assert header(doc) == ("서울교통공사", "1~4호선 운영본부")
