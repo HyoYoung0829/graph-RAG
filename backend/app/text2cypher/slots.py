@@ -12,14 +12,20 @@
 틀로 만들 수 있는 질문(조건으로 거른 보고서·사고·원인·권고 목록)만 다룬다. 비교·차이처럼 틀에 없는 요구는 목록까지 내고
 나머지는 답 쓰기 단계에 맡긴다.
 
+동적 few-shot (slots-v2, --fewshot K): [질문 → 조건 칸] 예시 모음(slots_examples.jsonl)에서
+지금 질문(상황 + 앞 질문 + 질문)과 임베딩(KURE, query)이 가장 가까운 K개를 골라 질문 앞에 보여 준다.
+예시는 평가 질문·결과를 보지 않은 별도 작성자가 그래프 설명만 보고 썼고, 코드로 실행해 검증했다.
+
 실행 (저장소 루트):
-    cd backend && uv run --env-file ../.env python -m app.text2cypher.slots --set dev
-출력: evaluation/results/t2c_slots-v1_{세트}.jsonl (score.py로 채점)
+    cd backend && uv run --env-file ../.env python -m app.text2cypher.slots --set dev [--fewshot 4]
+출력: evaluation/results/t2c_slots-v1_{세트}.jsonl, few-shot이면 t2c_slots-v2-fs{K}_{세트}.jsonl (score.py로 채점)
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
 import re
 import sys
 import time
@@ -33,6 +39,10 @@ from .run import _call, _parse, build_user, execute
 from .schema import GLOSSARY, value_lists
 
 PROMPT_VERSION = "slots-v1"
+EXAMPLES = ROOT / "backend/app/text2cypher/slots_examples.jsonl"
+EMB_CACHE = ROOT / "data/processed/t2c/example_embeddings.json"
+SLOT_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "freight", "places", "lines",
+             "report_nos", "rec_orgs", "cause_kind", "urgent_only", "final_only", "interpretation", "not_in_graph")
 TARGETS = {"reports", "incidents", "causes", "recs"}
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -157,13 +167,58 @@ def build_cypher(c: dict, as_of: str | None) -> str:
           "\nRETURN rep.report_id AS report_id, x.rec_id AS rec_id, x.number AS number, collect(o.name) AS orgs ORDER BY rec_id"
 
 
+def query_text(item: dict) -> str:
+    return " ".join([item.get("context") or "", *(item.get("previous") or []), item["question"]]).strip()
+
+
+class FewShot:
+    """예시 모음에서 지금 질문과 가장 비슷한 k개를 고른다. 예시 임베딩은 캐시한다."""
+
+    def __init__(self, k: int) -> None:
+        from ..ingest.stages.embed import Embedder
+        self.k = k
+        self.embedder = Embedder()
+        self.examples = [json.loads(l) for l in EXAMPLES.read_text(encoding="utf-8").splitlines() if l.strip()]
+        cache = json.loads(EMB_CACHE.read_text(encoding="utf-8")) if EMB_CACHE.exists() else {}
+        keys = [hashlib.sha256(query_text(e).encode()).hexdigest()[:16] for e in self.examples]
+        missing = [i for i, key in enumerate(keys) if key not in cache]
+        if missing:
+            vecs = self.embedder([query_text(self.examples[i]) for i in missing], "query")
+            for i, v in zip(missing, vecs):
+                cache[keys[i]] = v
+            EMB_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            EMB_CACHE.write_text(json.dumps(cache), encoding="utf-8")
+        self.vecs = [cache[key] for key in keys]
+
+    @staticmethod
+    def _cos(a, b) -> float:
+        return sum(x * y for x, y in zip(a, b)) / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
+
+    def pick(self, item: dict) -> list[dict]:
+        qv = self.embedder([query_text(item)], "query")[0]
+        ranked = sorted(range(len(self.examples)), key=lambda i: -self._cos(qv, self.vecs[i]))
+        return [self.examples[i] for i in ranked[:self.k]]
+
+
+def render_examples(examples: list[dict]) -> str:
+    parts = []
+    for n, e in enumerate(examples, 1):
+        head = build_user({k: e.get(k) for k in ("question", "as_of", "context", "previous")})
+        slots = {k: e["slots"].get(k) for k in SLOT_KEYS}
+        parts.append(f"(예시 {n})\n{head}\n→ {json.dumps(slots, ensure_ascii=False)}")
+    return ("[비슷한 질문의 예시] 아래는 다른 질문을 조건 칸으로 옮긴 예시다. 옮기는 방식만 참고하고, "
+            "값은 지금 질문에 맞게 정한다.\n\n" + "\n\n".join(parts) + "\n\n[지금 옮길 질문]\n")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--set", required=True, choices=["dev", "final"])
     ap.add_argument("--only")
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--fewshot", type=int, default=0, help="예시 몇 개를 보여 줄지 (0이면 slots-v1)")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
+    version = f"slots-v2-fs{args.fewshot}" if args.fewshot else PROMPT_VERSION
     items = [json.loads(l) for l in GOLD.read_text(encoding="utf-8").splitlines() if l.strip()]
     items = [i for i in items if i["set"] == args.set and (not args.only or i["id"] in args.only.split(","))]
     drv = driver()
@@ -171,10 +226,13 @@ def main() -> None:
         system = SYSTEM + "\n\n" + GLOSSARY + "\n\n" + value_lists(drv)
         cat = catalog(drv)
         gen = CodexGenerator()
+        fs = FewShot(args.fewshot) if args.fewshot else None
 
         def job(item):
             t0 = time.time()
-            rec = _call(gen, system, build_user(item))
+            shown = fs.pick(item) if fs else []
+            user = (render_examples(shown) if shown else "") + build_user(item)
+            rec = _call(gen, system, user)
             raw = _parse(rec["raw"])
             if not raw:
                 ex = {"status": "no_query", "rows": [], "error": "형식 깨짐"}
@@ -185,7 +243,8 @@ def main() -> None:
                 ex = execute(drv, cy)
                 out = {"id": item["id"], "conditions": cond, "notes": notes, "cypher": cy,
                        "interpretation": cond.get("interpretation", ""), "reason": cond.get("not_in_graph", ""), **ex}
-            out.update(model_seconds=rec["seconds"], exec_seconds=round(time.time() - t0, 1))
+            out.update(model_seconds=rec["seconds"], exec_seconds=round(time.time() - t0, 1),
+                       examples=[e["id"] for e in shown])
             print(f"{item['id']:18} {out['status']:8} 행 {len(out['rows'])}", flush=True)
             return out
 
@@ -193,7 +252,7 @@ def main() -> None:
             results = list(pool.map(job, items))
     finally:
         drv.close()
-    path = ROOT / "evaluation/results" / f"t2c_{PROMPT_VERSION}_{args.set}.jsonl"
+    path = ROOT / "evaluation/results" / f"t2c_{version}_{args.set}.jsonl"
     path.write_text("".join(json.dumps(r, ensure_ascii=False, default=str) + "\n" for r in results), encoding="utf-8")
     print(f"저장: {path}")
 
