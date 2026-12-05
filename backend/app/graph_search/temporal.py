@@ -9,7 +9,9 @@
    - 작업 기록, 점검 전: 작업 일지는 있지만 그 뒤 점검표가 없다.
    - 미흡 판정: 마지막 점검표가 미흡이고 그 뒤 작업 기록이 없다.
    - 재조치 중: 미흡 판정 뒤 작업 기록은 있지만 재점검이 없다.
-   - 점검 적합: 마지막 점검표가 적합이다. (이행 확인의 근거는 사내 점검표다.)
+   - 점검 적합(점검 범위만 확인): 마지막 점검표가 적합이다. 점검표는 "점검 대상"에 적은 범위(예: 화차 12량,
+     시범 구간)만 확인하므로 권고 전체가 끝났다는 뜻이 아니다. 범위는 timeline의 scope로 함께 낸다.
+     (2026-12-06까지 이름은 "점검 적합"이었다. 답 쓰기가 이를 "이행 완료"로 읽은 일(s3-4)이 있어 바꿨다.)
 2. 담당자 (responsible): 장소 → 그 장소를 관할하는 단위(COVERS) → 기준일까지 가장 늦게 배치된 책임자·담당자(ASSIGNED).
    업무분장표·비상연락망·인사발령 가운데 기준일 이전의 가장 늦은 기록이 그날의 담당이다.
 
@@ -30,10 +32,14 @@ OPTIONAL MATCH (d0)<-[:FOLLOWS*0..6]-(d:InternalDoc)
 WHERE d.source IN $sources AND ($as_of IS NULL OR d.date <= $as_of)
 WITH rep, x, collect(DISTINCT d) AS ds
 RETURN rep.report_id AS report, rep.report_no AS report_no, x.rec_id AS rec, x.number AS number, x.text AS text,
-       [d IN ds | {doc_id: d.doc_id, doc_no: d.doc_no, date: d.date, kind: d.kind, verdict: d.verdict, title: d.title,
+       [d IN ds | {doc_id: d.doc_id, doc_no: d.doc_no, date: d.date, kind: d.kind, verdict: d.verdict, scope: d.scope, title: d.title,
                    chunks: [(d)-[:HAS_CHUNK]->(c) | {id: c.chunk_id, order: c.order, text: c.text}]}] AS docs
 ORDER BY rec
 """
+
+
+INSPECTED = "점검 적합(점검 범위만 확인)"
+SCOPE_NOTE = "점검 적합은 점검표의 점검 대상 범위만 이행이 확인됐다는 뜻이다. 권고 전체의 이행 완료로 읽지 않는다"
 
 
 def status(timeline: list[dict]) -> str:
@@ -45,7 +51,7 @@ def status(timeline: list[dict]) -> str:
         return "작업 기록, 점검 전" if any(d["kind"] == "maintenance" for d in timeline) else "계획만 있음"
     last = insp[-1]
     if last["verdict"] == "적합":
-        return "점검 적합"
+        return INSPECTED
     after = [d for d in timeline if d["date"] > last["date"] and d["kind"] == "maintenance"]
     return "재조치 중" if after else "미흡 판정"
 
@@ -76,10 +82,12 @@ def rec_status(drv, recs: list[str] | None = None, reports: list[str] | None = N
                     for d in tl],
             evidence=ev,
             data={"status": st, "number": r["number"], "text": r["text"],
-                  "timeline": [{k: d[k] for k in ("date", "kind", "doc_no", "verdict", "title")} for d in tl]}))
+                  "timeline": [{k: d[k] for k in ("date", "kind", "doc_no", "verdict", "scope", "title")} for d in tl]}))
     notes = []
     if as_of:
         notes.append(f"{as_of}까지 작성된 사내 문서만 썼다")
+    if any(c.data["status"] == INSPECTED for c in out):
+        notes.append(SCOPE_NOTE)
     if all(c.data["status"] == "기록 없음" for c in out):
         notes.append("권고를 다룬 사내 문서가 없다")
     return BranchResult("temporal", out, notes)

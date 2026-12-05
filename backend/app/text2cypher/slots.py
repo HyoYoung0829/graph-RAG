@@ -18,7 +18,10 @@
 
 실행 (저장소 루트):
     cd backend && uv run --env-file ../.env python -m app.text2cypher.slots --set dev [--fewshot 4]
-출력: evaluation/results/t2c_slots-v1_{세트}.jsonl, few-shot이면 t2c_slots-v2-fs{K}_{세트}.jsonl (score.py로 채점)
+해석·기간 검사 (slots-v3, --check): 해석에 적은 분기·반기와 기간 칸이 어긋나면 차이를 알려 주고 한 번 다시 받는다.
+
+출력: evaluation/results/t2c_slots-v1_{세트}.jsonl, few-shot이면 t2c_slots-v2-fs{K}_{세트}.jsonl,
+      검사를 켜면 t2c_slots-v3_{세트}.jsonl (score.py로 채점)
 """
 from __future__ import annotations
 
@@ -123,6 +126,72 @@ def clean(c: dict, cat: dict) -> tuple[dict, list[str]]:
     return out, notes
 
 
+CHECK_VERSION = "slots-v3"
+_QUARTER = re.compile(r"(?:(\d{4})\s*년\s*)?([1-4])\s*분기")
+_HALF = re.compile(r"(?:(\d{4})\s*년\s*)?(상|하)\s*반기")
+_LAST_DAY = {3: 31, 6: 30, 9: 30, 12: 31}
+
+
+def periods_in(text: str, year: str | None) -> list[tuple[str, str]]:
+    """해석 글에 적힌 분기·반기를 (시작일, 끝일)로. 연도가 없으면 year를 쓴다(그것도 없으면 건너뛴다)."""
+    out = []
+    for m in _QUARTER.finditer(text or ""):
+        y, q = m.group(1) or year, int(m.group(2))
+        if y:
+            end = q * 3
+            out.append((f"{y}-{end - 2:02d}-01", f"{y}-{end:02d}-{_LAST_DAY[end]}"))
+    for m in _HALF.finditer(text or ""):
+        y = m.group(1) or year
+        if y:
+            out.append((f"{y}-01-01", f"{y}-06-30") if m.group(2) == "상" else (f"{y}-07-01", f"{y}-12-31"))
+    return out
+
+
+def period_mismatch(c: dict) -> str | None:
+    """해석에 적은 분기·반기와 기간 칸(date_from~date_to)이 다르면 그 차이를 한 줄로, 같거나 해석에 기간이 없으면 None.
+
+    s3-5(2026-12-06)에서 해석은 "2분기"인데 기간 칸은 3분기 날짜였다. 쿼리는 기간 칸으로 만들어지므로 둘이 어긋나면
+    어느 한쪽이 틀렸다. 어느 쪽이 맞는지는 코드가 정하지 않고 LLM에게 다시 묻는다(check_and_retry).
+    """
+    year = (c.get("date_from") or c.get("date_to") or "")[:4] or None
+    ps = periods_in(c.get("interpretation", ""), year)
+    if not ps:
+        return None
+    want = (min(p[0] for p in ps), max(p[1] for p in ps))
+    have = (c.get("date_from"), c.get("date_to"))
+    if have == want:
+        return None
+    return f"해석에는 {want[0]} ~ {want[1]} 기간이 적혀 있는데 기간 칸은 {have[0]} ~ {have[1]}이다"
+
+
+def check_and_retry(gen, system: str, user: str, cat: dict) -> dict:
+    """slots-v3: 조건을 받아 해석·기간이 어긋나면 그 차이를 알려 주고 한 번만 다시 받는다.
+
+    돌려주는 것: {raw, cond, notes, retried, mismatch, seconds}. 다시 받은 뒤에도 어긋나면 mismatch를 남긴다.
+    """
+    rec = _call(gen, system, user)
+    raw = _parse(rec["raw"])
+    seconds = rec["seconds"]
+    if not raw:
+        return {"raw": rec["raw"], "cond": None, "notes": ["형식 깨짐"], "retried": False, "mismatch": None,
+                "seconds": seconds}
+    cond, notes = clean(raw, cat)
+    miss = period_mismatch(cond)
+    retried = False
+    if miss:
+        retried = True
+        fb = (user + "\n\n[앞 답의 문제] 앞서 낸 조건: " + json.dumps({k: raw.get(k) for k in SLOT_KEYS}, ensure_ascii=False)
+              + f"\n{miss}. 질문과 기준일을 다시 읽고 기간을 바로 정해, 해석과 기간 칸이 같은 기간을 가리키게 JSON 하나만 다시 내라.")
+        rec2 = _call(gen, system, fb)
+        seconds += rec2["seconds"]
+        raw2 = _parse(rec2["raw"])
+        if raw2:
+            cond, notes = clean(raw2, cat)
+            notes = notes + [f"해석·기간 어긋나 다시 받음: {miss}"]
+            raw, miss = raw2, period_mismatch(cond)
+    return {"raw": raw, "cond": cond, "notes": notes, "retried": retried, "mismatch": miss, "seconds": seconds}
+
+
 def build_cypher(c: dict, as_of: str | None) -> str:
     where = []
     if as_of:
@@ -216,9 +285,12 @@ def main() -> None:
     ap.add_argument("--only")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--fewshot", type=int, default=0, help="예시 몇 개를 보여 줄지 (0이면 slots-v1)")
+    ap.add_argument("--check", action="store_true", help="해석·기간 어긋남을 검사해 한 번 다시 받는다 (slots-v3)")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     version = f"slots-v2-fs{args.fewshot}" if args.fewshot else PROMPT_VERSION
+    if args.check:
+        version = CHECK_VERSION + (f"-fs{args.fewshot}" if args.fewshot else "")
     items = [json.loads(l) for l in GOLD.read_text(encoding="utf-8").splitlines() if l.strip()]
     items = [i for i in items if i["set"] == args.set and (not args.only or i["id"] in args.only.split(","))]
     drv = driver()
@@ -232,13 +304,18 @@ def main() -> None:
             t0 = time.time()
             shown = fs.pick(item) if fs else []
             user = (render_examples(shown) if shown else "") + build_user(item)
-            rec = _call(gen, system, user)
-            raw = _parse(rec["raw"])
+            if args.check:
+                r = check_and_retry(gen, system, user, cat)
+                rec, raw = {"raw": json.dumps(r["raw"], ensure_ascii=False) if r["cond"] else r["raw"],
+                            "seconds": r["seconds"]}, r["cond"] and r["raw"]
+            else:
+                rec = _call(gen, system, user)
+                raw = _parse(rec["raw"])
             if not raw:
                 ex = {"status": "no_query", "rows": [], "error": "형식 깨짐"}
                 out = {"id": item["id"], "conditions": None, "cypher": None, "raw": rec["raw"][:2000], **ex}
             else:
-                cond, notes = clean(raw, cat)
+                cond, notes = (r["cond"], r["notes"]) if args.check else clean(raw, cat)
                 cy = build_cypher(cond, item.get("as_of"))
                 ex = execute(drv, cy)
                 out = {"id": item["id"], "conditions": cond, "notes": notes, "cypher": cy,

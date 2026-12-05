@@ -1,7 +1,7 @@
 """합성 후속 문서를 Neo4j에 넣는다. 그래프 노드와 검색용 청크를 함께 넣어 모든 검색 방식이 같은 문서를 본다.
 
 스키마 (합성 문서는 모두 source = 'synthetic-v0' 또는 'synthetic-v1')
-    (:InternalDoc {doc_id, doc_no, date, kind, title, verdict, org, source, file})-[:HAS_CHUNK]->(:Chunk {source})
+    (:InternalDoc {doc_id, doc_no, date, kind, title, verdict, scope, org, source, file})-[:HAS_CHUNK]->(:Chunk {source})
     (:InternalDoc)-[:BY]->(:Organization)
     v0  (:InternalDoc)-[:ADDRESSES_REC {basis}]->(:Recommendation)     link.py(Luna)가 고른 연결
         (:InternalDoc)-[:FOLLOWS {basis}]->(:InternalDoc)              앞 문서를 이어받음
@@ -50,12 +50,12 @@ def main() -> None:
             for d in docs:
                 org = d.org or header(d)[0]
                 rows.append({"doc_id": d.doc_id, "doc_no": d.doc_no, "date": d.date, "kind": d.kind, "title": d.title,
-                             "verdict": d.verdict, "org": org, "source": d.source, "file": d.file,
+                             "verdict": d.verdict, "scope": d.scope, "org": org, "source": d.source, "file": d.file,
                              "chunks": [{"chunk_id": c["chunk_id"], "order": c["order"], "text": c["text"],
                                          "embedding": embs[c["chunk_id"]]} for c in d.chunks]})
             s.run("""UNWIND $rows AS r
                      CREATE (n:InternalDoc {doc_id: r.doc_id, doc_no: r.doc_no, date: r.date, kind: r.kind, title: r.title,
-                                            verdict: r.verdict, org: r.org, source: r.source, file: r.file})
+                                            verdict: r.verdict, scope: r.scope, org: r.org, source: r.source, file: r.file})
                      WITH n, r
                      OPTIONAL MATCH (o:Organization {name: r.org})
                      FOREACH (_ IN CASE WHEN o IS NULL THEN [] ELSE [1] END | MERGE (n)-[:BY]->(o))

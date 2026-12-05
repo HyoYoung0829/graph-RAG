@@ -36,6 +36,8 @@ def main() -> None:
     drv = driver()
     try:
         cat = lk.catalog(drv)
+        from ..ingest.stages.embed import Embedder
+        emb = Embedder()
         qs = questions()
         for l in (DATASETS / "rail_survey_dev.jsonl").read_text(encoding="utf-8").splitlines():
             if l.strip():
@@ -45,7 +47,7 @@ def main() -> None:
         for qid, q in qs.items():
             text = " ".join([q.get("context") or "", *q.get("previous", []), q["question"]])
             linked = lk.link(text, cat)
-            cands = lk.candidate_incidents(drv, linked, q.get("as_of"), 3)
+            cands = lk.break_ties(drv, lk.candidate_incidents(drv, linked, q.get("as_of"), 10), text, emb, q.get("as_of"))[:3]
             found = {k: v for k, v in vars(linked).items() if v}
             miss = " · 대상 사고 없음(기준일에 보고서 없음)" if lk.target_missing(linked, cands) else ""
             print(f"{qid:18} 기준일 {q.get('as_of') or '-':10} {found}{miss}")

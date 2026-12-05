@@ -39,12 +39,12 @@ from ..ingest.stages.load import driver
 from ..retrieval.evaluate import K, _queries
 from ..retrieval.vector import VectorSearch
 from ..text2cypher.gold import ids_in
-from ..text2cypher.run import _call as t2c_call, _parse as t2c_parse, build_user as t2c_user, execute
+from ..text2cypher.run import build_user as t2c_user, execute
 from ..text2cypher.schema import GLOSSARY, value_lists
-from ..text2cypher.slots import PROMPT_VERSION as T2C_VERSION, SYSTEM as T2C_SYSTEM, build_cypher, catalog, clean
+from ..text2cypher.slots import CHECK_VERSION as T2C_VERSION, SYSTEM as T2C_SYSTEM, build_cypher, catalog, check_and_retry
 
 ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
-ROUTE_VERSION = "route-manual-v1"
+ROUTE_VERSION = "route-manual-v2"   # v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
 
 # 질문 → 가지. 가지 이름: vector, metapath:<종류>, similar, aggregate, recs_t2c(가지 3, Text2Cypher 집합의 권고 상태),
 # recs_seed(가지 3, 출발 사고 보고서의 권고 상태), responsible(가지 3, 장소의 그날 담당자)
@@ -82,16 +82,17 @@ class Runner:
     def seed(self, text: str, as_of: str) -> tuple[lk.Linked, list[dict], bool]:
         linked = lk.link(text, self.cat)
         cands = lk.candidate_incidents(self.drv, linked, as_of)
-        return linked, cands, lk.target_missing(linked, cands)
+        missing = lk.target_missing(linked, cands)
+        cands = lk.break_ties(self.drv, cands, text, self.vec.embedder, as_of)
+        return linked, cands, missing
 
     def t2c(self, item: dict) -> dict:
-        rec = t2c_call(self.t2c_gen, self.t2c_system, t2c_user(item))
-        raw = t2c_parse(rec["raw"])
-        if not raw:
+        r = check_and_retry(self.t2c_gen, self.t2c_system, t2c_user(item), self.t2c_cat)
+        if not r["cond"]:
             return {"status": "형식 깨짐", "rows": [], "conditions": None}
-        cond, notes = clean(raw, self.t2c_cat)
-        ex = execute(self.drv, build_cypher(cond, item.get("as_of")))
-        return {**ex, "conditions": cond, "notes": notes}
+        ex = execute(self.drv, build_cypher(r["cond"], item.get("as_of")))
+        return {**ex, "conditions": r["cond"], "notes": r["notes"], "t2c_retried": r["retried"],
+                "t2c_mismatch": r["mismatch"]}
 
     def future_chunks(self, as_of: str) -> set[str]:
         return {cid for cid, r in self.internal.items() if r["date"] and r["date"] > as_of}
@@ -174,6 +175,7 @@ def facts(res: BranchResult) -> str:
             lines.append(f"- 비슷한 사고 {c.key} {d['date']} {d['title']} (점수 {c.score}, 공유: {', '.join(d['shared'])})")
         elif c.branch == "temporal" and c.kind == "Recommendation":
             tl = " → ".join(f"{t['date']} {t['kind']}{'(' + t['verdict'] + ')' if t['verdict'] else ''} {t['doc_no']}"
+                            + (f" [점검 대상: {t['scope'][:60]}]" if t.get("scope") else "")
                             for t in d["timeline"]) or "사내 문서 없음"
             lines.append(f"- 권고 {c.key} ({d['number'] or '번호 없음'}) 상태: {d['status']} | {tl} | 권고 내용: {d['text'][:120]}")
         elif c.branch == "temporal" and c.kind == "Person":
