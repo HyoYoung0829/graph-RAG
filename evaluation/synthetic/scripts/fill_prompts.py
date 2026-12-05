@@ -174,7 +174,8 @@ def next_stage():
 
 KIND_KO = {"plan": "개선조치 계획서", "regulation": "규정 개정 공문", "maintenance": "정비 작업 일지",
            "inspection": "점검표"}
-QUESTION_KEYS = ["id", "as_of", "question", "answerability", "expected_behavior", "answer", "evidence"]
+# scenario는 질문의 맥락이다(s3: 12-04에 여는 3분기 안전회의). 빼면 "이번 분기"를 기준일의 4분기로 읽는다
+QUESTION_KEYS = ["id", "as_of", "scenario", "question", "answerability", "expected_behavior", "answer", "evidence"]
 
 
 def stage05():
