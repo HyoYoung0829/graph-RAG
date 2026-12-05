@@ -54,7 +54,7 @@ def run(stage, doc_id, effort=None):
         if effort:
             cmd += ["-c", f'model_reasoning_effort="{effort}"']
         p = subprocess.run(cmd + ["-"], input=PREFIX + prompt, cwd=work, capture_output=True,
-                           text=True, encoding="utf-8", errors="replace", timeout=900)
+                           text=True, encoding="utf-8", errors="replace", timeout=2400)  # 05 정답은 입력이 16만 자라 오래 걸린다
     use = usage_after(t0)
     log.write_text(f"model={MODEL}\neffort={effort or 'default'}\nusage_5h_week={use}\nstarted={time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(t0))}\n"
                    f"seconds={time.time() - t0:.0f}\nreturncode={p.returncode}\n\n--- stdout ---\n{p.stdout}\n"

@@ -13,6 +13,8 @@ python evaluation/synthetic/scripts/check_responses.py 01_plan   # 검사 → v0
 python evaluation/synthetic/scripts/fill_prompts.py next         # 앞 문서가 준비된 02·03·04 프롬프트
 # 02_regulation·03_maintenance·04_inspection에 run_codex → check_responses → fill next를 되풀이
 python evaluation/synthetic/scripts/fill_prompts.py 05           # 정답 작성 프롬프트
+python evaluation/synthetic/scripts/run_codex.py 05_answer --effort high answers
+python evaluation/synthetic/scripts/check_answers.py             # 형식·근거 검사 → v0/answers.jsonl
 ```
 
 ## 파일
