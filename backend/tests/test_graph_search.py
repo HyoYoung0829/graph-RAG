@@ -112,3 +112,19 @@ def test_orgchart_unit_and_place_resolution():
     assert len(resolve_unit("시설사", "운영본부", pool)) == 2          # 모호
     doc = SynDoc("S1", "f.md", "synthetic-v1", "※ 합성 자료\n서울메트로 1~4호선 운영본부 비상연락망\n")
     assert header(doc) == ("서울교통공사", "1~4호선 운영본부")
+
+
+def test_route_facts_render_status_and_people():
+    from app.graph_search.result import BranchResult, Candidate
+    from app.route.manual import ROUTES, facts
+    rec = Candidate("temporal", "Recommendation", "269581:R1", 1, data={
+        "status": "점검 적합", "number": "4.1.1", "text": "선로 점검",
+        "timeline": [{"date": "2026-10-05", "kind": "plan", "verdict": None, "doc_no": "A"},
+                     {"date": "2026-11-22", "kind": "inspection", "verdict": "적합", "doc_no": "B"}]})
+    person = Candidate("temporal", "Person", "한국철도공사|홍길동", 2, start="용산역", data={
+        "org": "한국철도공사", "hq": "수도권본부", "unit": "용산역", "title": "역장", "name": "홍길동",
+        "role": "head", "since": "2025-03-03", "office": "02-0000-0000"})
+    text = facts(BranchResult("temporal", [rec, person], ["기준일까지"]))
+    assert "점검 적합" in text and "2026-11-22 inspection(적합) B" in text
+    assert "용산역 관할 한국철도공사 수도권본부 용산역 역장 홍길동 (책임자" in text
+    assert len(ROUTES) == 21

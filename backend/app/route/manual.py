@@ -1,0 +1,284 @@
+"""7단계: 질문마다 가지를 손으로 지정해 돌린다. 자동 라우팅을 붙이기 전에 가지마다 얼마나 답하는지 본다.
+
+손으로 정하는 것은 가지(와 메타패스 종류)뿐이다. 가지의 입력은 자동으로 채운다.
+- 출발 사고: 질문 글(사용자 상황 + 앞 질문 + 질문)에서 link.py가 찾은 후보 사고 1순위. 글이 날짜를 가리키는데
+  그 사고가 기준일에 그래프에 없으면(target_missing) 출발 사고 없이 "대상 사고 없음"을 근거에 적는다.
+- 집합(가지 3·4): Text2Cypher 두 단계 방식(slots-v1)이 질문과 앞 질문으로 정한 보고서·권고 집합.
+- 장소(가지 3 담당자): link.py가 찾은 장소.
+그래서 틀린 답이 나오면 가지 선택 문제인지, 가지 입력(출발 사고·집합) 문제인지, 답 쓰기 문제인지 나눠 볼 수 있다.
+
+가지 배정은 docs/research/routing_design.md의 "최종 질문 21개 대응" 표를 따른다. "알 수 없다"가 정답인 질문은
+문서 검색(가지 5)으로 보낸다(검증 에이전트는 8단계).
+
+비교 대상은 같은 문서(실제 + 합성 v0 + v1)에 대한 벡터 검색(vector_all)이다. 답 쓰기 프롬프트(answer-v2)와
+모델은 기준선과 같다. 기준일 뒤에 공개된 보고서와 기준일 뒤에 작성된 사내 문서는 어느 방식도 보지 않는다.
+
+실행 (저장소 루트):
+    cd backend && uv run --env-file ../.env python -m app.route.manual [--methods vector_all,graph_manual] [--only s1-6]
+출력: evaluation/results/answers_final_{프롬프트 버전}_route-manual_{날짜}.jsonl (기준선 채점기 score.py와 같은 모양)
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+from ..answer import prompt as P
+from ..answer.evaluate import CONTEXT, DIALOGUE, FINAL, META, OUT, Retriever, _call as answer_call, _evidence
+from ..answer.generate import generator
+from ..graph_search import link as lk
+from ..graph_search.aggregate import aggregate
+from ..graph_search.metapath import expand
+from ..graph_search.result import BranchResult, from_aggregate, from_hits, from_paths, from_similar, merge
+from ..graph_search.similar import similar_to_features
+from ..graph_search.temporal import rec_status, responsible
+from ..ingest.stages.load import driver
+from ..retrieval.evaluate import K, _queries
+from ..retrieval.vector import VectorSearch
+from ..text2cypher.gold import ids_in
+from ..text2cypher.run import _call as t2c_call, _parse as t2c_parse, build_user as t2c_user, execute
+from ..text2cypher.schema import GLOSSARY, value_lists
+from ..text2cypher.slots import PROMPT_VERSION as T2C_VERSION, SYSTEM as T2C_SYSTEM, build_cypher, catalog, clean
+
+ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
+ROUTE_VERSION = "route-manual-v1"
+
+# 질문 → 가지. 가지 이름: vector, metapath:<종류>, similar, aggregate, recs_t2c(가지 3, Text2Cypher 집합의 권고 상태),
+# recs_seed(가지 3, 출발 사고 보고서의 권고 상태), responsible(가지 3, 장소의 그날 담당자)
+ROUTES: dict[str, list[str]] = {
+    "s1-1": ["vector"], "s1-2": ["vector"], "s1-3": ["vector"], "s1-7": ["vector"], "s3-3": ["vector"],
+    "s1-4": ["similar"],
+    "s1-5": ["aggregate"],
+    "s1-6": ["responsible"],
+    "s1-8": ["vector"], "s2-1": ["vector"], "s2-2": ["vector"], "s2-5": ["vector"],
+    "s2-3": ["vector", "recs_t2c"],
+    "s2-4": ["aggregate"],
+    "s2-6": ["metapath:causes", "metapath:recs"],
+    "s2-7": ["vector", "recs_seed"], "s2-8": ["vector", "recs_seed"],
+    "s3-1": ["aggregate"], "s3-2": ["aggregate"],
+    "s3-4": ["recs_t2c"], "s3-5": ["recs_t2c"],
+}
+MAX_FACTS_CHARS = 6000
+
+
+class Runner:
+    def __init__(self, drv, ret: Retriever) -> None:
+        self.drv, self.ret = drv, ret
+        self.vec = VectorSearch(drv, ret.vec.embedder, sources=ALL_SOURCES)
+        self.cat = lk.catalog(drv)
+        self.t2c_system = T2C_SYSTEM + "\n\n" + GLOSSARY + "\n\n" + value_lists(drv)
+        self.t2c_cat = catalog(drv)
+        self.t2c_gen = generator("codex")
+        with drv.session() as s:
+            self.internal = {r["id"]: r for r in s.run(
+                """MATCH (d:InternalDoc)-[:HAS_CHUNK]->(c:Chunk)
+                   RETURN c.chunk_id AS id, c.text AS text, d.doc_no AS doc_no, d.date AS date, d.title AS title,
+                          d.kind AS kind, d.source AS source""").data()}
+
+    # --- 가지 입력 ---
+    def seed(self, text: str, as_of: str) -> tuple[lk.Linked, list[dict], bool]:
+        linked = lk.link(text, self.cat)
+        cands = lk.candidate_incidents(self.drv, linked, as_of)
+        return linked, cands, lk.target_missing(linked, cands)
+
+    def t2c(self, item: dict) -> dict:
+        rec = t2c_call(self.t2c_gen, self.t2c_system, t2c_user(item))
+        raw = t2c_parse(rec["raw"])
+        if not raw:
+            return {"status": "형식 깨짐", "rows": [], "conditions": None}
+        cond, notes = clean(raw, self.t2c_cat)
+        ex = execute(self.drv, build_cypher(cond, item.get("as_of")))
+        return {**ex, "conditions": cond, "notes": notes}
+
+    def future_chunks(self, as_of: str) -> set[str]:
+        return {cid for cid, r in self.internal.items() if r["date"] and r["date"] > as_of}
+
+    # --- 가지 실행 ---
+    def run_branch(self, name: str, row: dict, query: str, item: dict, k: int) -> tuple[BranchResult, dict]:
+        as_of = row["as_of"]
+        trace: dict = {"branch": name}
+        if name == "vector":
+            hidden = {c.chunk_id for b in row["unavailable_board_ids"] for c in self.ret.by_board.get(b, ())}
+            hits = self.vec.search(query, k, frozenset(hidden | self.future_chunks(as_of)))
+            return from_hits(hits, "vector"), trace
+        if name in ("similar", "responsible") or name.startswith("metapath") or name == "recs_seed":
+            linked, cands, missing = self.seed(query, as_of)
+            trace.update(linked={k2: v for k2, v in linked.__dict__.items() if v}, missing=missing,
+                         seeds=[c["incident"] for c in cands[:3]])
+            if name == "similar":
+                types = linked.accident_types
+                res = from_similar(similar_to_features(self.drv, linked.places, types, linked.freight,
+                                                       lines=linked.lines, as_of=as_of, k=5))
+                res.notes.append(f"질문에서 찾은 속성: 장소 {linked.places}, 종류 {types}, 화물 {linked.freight}")
+                if missing:
+                    res.notes.append("질문의 사고는 기준일에 조사보고서가 없어 그래프에 없다. 비슷한 과거 사고만 찾았다")
+                return res, trace
+            if name == "responsible":
+                return responsible(self.drv, linked.places, as_of=as_of), trace
+            if missing or not cands:
+                return BranchResult(name, [], ["질문의 사고는 기준일에 그래프에 없다(대상 사고 없음)"]), trace
+            start = [cands[0]["incident"]]
+            if name == "recs_seed":
+                recs = sorted({p["path"][2]["key"] for p in expand(self.drv, start, "recs", as_of)})
+                trace["recs"] = recs
+                return rec_status(self.drv, recs=recs or ["-"], as_of=as_of), trace
+            return from_paths(expand(self.drv, start, name.split(":")[1], as_of)), trace
+        if name in ("aggregate", "recs_t2c"):
+            t = self.t2c(item)
+            cond = t.get("conditions") or {}
+            trace.update(t2c_status=t["status"], conditions=cond, rows=len(t["rows"]))
+            target = cond.get("target", "reports")
+            notes = [f"집합 조건(Text2Cypher): {cond.get('interpretation', '')}"] if cond else ["집합 조건을 정하지 못함"]
+            if name == "aggregate":
+                reports = sorted(ids_in(t["rows"], "reports"))
+                trace["reports"] = reports
+                if not reports:
+                    return BranchResult("aggregate", [], notes + ["조건에 맞는 보고서 없음"]), trace
+                res = from_aggregate(aggregate(self.drv, reports=reports, as_of=as_of,
+                                               cause_kind="주원인" if target == "causes" else None))
+                res.notes = notes + [f"집계 기준: 보고서 {', '.join(reports)}"] + res.notes
+                return res, trace
+            recs = sorted(ids_in(t["rows"], "recs"))
+            reports = sorted(ids_in(t["rows"], "reports"))
+            trace.update(recs=recs, reports=reports)
+            if not recs and not reports:
+                return BranchResult("temporal", [], notes + ["조건에 맞는 권고 없음"]), trace
+            res = rec_status(self.drv, recs=recs or None, reports=None if recs else reports, as_of=as_of)
+            res.notes = notes + res.notes
+            return res, trace
+        raise ValueError(name)
+
+    # --- 근거로 옮기기 ---
+    def chunk_evidence(self, ids: list[str], published: dict) -> list[P.Evidence]:
+        real = [c for c in ids if c in self.ret.by_id]
+        ev = {e.chunk_id: e for e in _evidence(self.ret, real, published)}
+        for c in ids:
+            if c in self.internal:
+                r = self.internal[c]
+                ev[c] = P.Evidence(c, r["doc_no"] or "사내 문서", f"사내 문서(합성 자료) {r['title']}", r["date"] or "",
+                                   "", f"{r['kind']} 문서", r["text"])
+        return [ev[c] for c in ids if c in ev]
+
+
+def facts(res: BranchResult) -> str:
+    """가지 결과 중 원문 조각이 아닌 것(관계 경로, 건수, 상태, 담당자)을 근거 조각 하나로 적는다."""
+    lines = [f"- {n}" for n in res.notes]
+    for c in res.candidates:
+        d = c.data
+        if c.branch == "aggregate":
+            lines.append(f"- {d['dim']} = {d['value']}: 사고 {d['count']}건 ({', '.join(d['incidents'])})")
+        elif c.branch == "similar":
+            lines.append(f"- 비슷한 사고 {c.key} {d['date']} {d['title']} (점수 {c.score}, 공유: {', '.join(d['shared'])})")
+        elif c.branch == "temporal" and c.kind == "Recommendation":
+            tl = " → ".join(f"{t['date']} {t['kind']}{'(' + t['verdict'] + ')' if t['verdict'] else ''} {t['doc_no']}"
+                            for t in d["timeline"]) or "사내 문서 없음"
+            lines.append(f"- 권고 {c.key} ({d['number'] or '번호 없음'}) 상태: {d['status']} | {tl} | 권고 내용: {d['text'][:120]}")
+        elif c.branch == "temporal" and c.kind == "Person":
+            contact = ", ".join(x for x in (d.get("office"), d.get("mobile"), d.get("email")) if x)
+            lines.append(f"- {c.start} 관할 {d['org']} {d['hq']} {d['unit']} {d['title']} {d['name']} "
+                         f"({'책임자' if d['role'] == 'head' else '담당자'}, 배치 기록 {d['since']}) {contact}")
+        elif c.path:
+            lines.append("- " + " → ".join(f"{n['label']} {str(n.get('show') or n['key'])[:80]}" for n in c.path))
+    return "\n".join(lines)[:MAX_FACTS_CHARS]
+
+
+def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue: dict, runner: Runner, gen,
+               published: dict) -> list[dict]:
+    by_id = {r["id"]: r for r in rows}
+    final_text: dict[str, str] = {}
+    results = []
+    for r in rows:
+        history, prev, previous = [], r.get("follows"), []
+        while prev:
+            history.insert(0, (by_id[prev]["question"], final_text.get(prev, "(답 없음)")))
+            previous.insert(0, by_id[prev]["question"])
+            prev = by_id[prev].get("follows")
+        situation = ctx["contexts"][ctx["questions"][r["id"]]]
+        rule = dialogue["questions"][r["id"]]
+        item = {"question": r["question"], "as_of": r["as_of"], "context": situation, "previous": previous}
+        branches = ["vector"] if method == "vector_all" else ROUTES[r["id"]]
+        turns, question, query = [], r["question"], queries[r["id"]]
+        for _ in range(2):
+            k_each = K if len(branches) == 1 else K // 2
+            results_b, traces = [], []
+            for b in branches:
+                res, tr = runner.run_branch(b, r, query, {**item, "question": question}, k_each)
+                results_b.append(res)
+                traces.append(tr)
+            m = merge(results_b)
+            chunk_ids = list(m["chunks"])[:K]
+            ev = []
+            graph = [x for x in results_b if x.branch != "vector"]
+            for i, g in enumerate(graph):
+                ev.append(P.Evidence(f"graph:{g.branch}:{i}", "그래프", f"그래프 조회 결과({g.branch})", r["as_of"], "",
+                                     "가지 결과", facts(g) or "(결과 없음)"))
+            ev += runner.chunk_evidence(chunk_ids, published)
+            ids = [e.chunk_id for e in ev]
+            system, user = P.build(r["as_of"], situation, history, question, ev)
+            rec = answer_call(gen, system, user)
+            out = P.parse(rec["raw"])
+            cited = [ids[i - 1] for i in out["citations"] if 1 <= i <= len(ids)]
+            turns.append({"question": question, "query": query, "branches": branches, "trace": traces,
+                          "branch_notes": {x.branch: x.notes for x in results_b}, "candidates": ids,
+                          "action": out["action"], "text": out["text"], "cited": cited, "seconds": rec["seconds"],
+                          "usage": rec["usage"]})
+            if out["action"] != "clarify" or "user_reply" not in rule or len(turns) == 2:
+                break
+            history = history + [(question, out["text"])]
+            question = rule["user_reply"]
+            query = f"{query} {rule['user_reply']}"
+        final_text[r["id"]] = turns[-1]["text"]
+        results.append({"method": method, "id": r["id"], "expected_dialogue": rule["behavior"],
+                        "first_action": turns[0]["action"], "final_action": turns[-1]["action"], "turns": turns})
+        print(f"{method} {r['id']}: {'+'.join(branches)} {turns[0]['action']}"
+              + (f" → {turns[-1]['action']}" if len(turns) > 1 else "") + f" ({sum(t['seconds'] for t in turns):.0f}s)",
+              flush=True)
+    return results
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--methods", default="vector_all,graph_manual")
+    ap.add_argument("--only")
+    ap.add_argument("--out")
+    args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
+    methods = args.methods.split(",")
+    rows = [json.loads(l) for l in FINAL.read_text(encoding="utf-8").splitlines() if l.strip()]
+    queries = _queries(rows, "context")
+    if args.only:  # 앞 질문 답이 필요하므로 이어진 질문은 함께 돌린다
+        keep = set(args.only.split(","))
+        by_id = {r["id"]: r for r in rows}
+        for q in list(keep):
+            while by_id[q].get("follows"):
+                q = by_id[q]["follows"]
+                keep.add(q)
+        rows = [r for r in rows if r["id"] in keep]
+    ctx = json.loads(CONTEXT.read_text(encoding="utf-8"))
+    dialogue = json.loads(DIALOGUE.read_text(encoding="utf-8"))
+    published = {r["board_id"]: r["published_date"] for r in csv.DictReader(open(META, encoding="utf-8-sig"))}
+    gen = generator("codex")
+    drv = driver()
+    try:
+        runner = Runner(drv, Retriever(drv))
+        with ThreadPoolExecutor(len(methods)) as pool:
+            parts = list(pool.map(lambda m: run_method(m, rows, queries, ctx, dialogue, runner, gen, published), methods))
+    finally:
+        drv.close()
+    config = {"date": dt.date.today().isoformat(), "generator": gen.name, "model": gen.model, "effort": gen.effort,
+              "prompt_version": P.PROMPT_VERSION, "route_version": ROUTE_VERSION, "t2c_version": T2C_VERSION,
+              "query": "context", "k": K, "sources": list(ALL_SOURCES), "methods": methods, "routes": ROUTES}
+    out = args.out or OUT / f"answers_final_{P.PROMPT_VERSION}_route-manual_{config['date']}.jsonl"
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps({"config": config}, ensure_ascii=False) + "\n")
+        for part in parts:
+            for res in part:
+                f.write(json.dumps(res, ensure_ascii=False, default=str) + "\n")
+    print(f"\n저장: {out}")
+
+
+if __name__ == "__main__":
+    main()
