@@ -59,10 +59,13 @@ class KeywordIndex:
         self.retriever = bm25s.BM25(method="lucene")
         self.retriever.index([self.tokenize(t) for t in texts], show_progress=False)
 
-    def search(self, query: str, k: int = 10) -> list[Hit]:
+    def search(self, query: str, k: int = 10, exclude: frozenset[str] = frozenset()) -> list[Hit]:
+        """exclude: 빼야 하는 청크 ID(예: 질문 기준일 뒤에 공개된 보고서). 빼고 남은 것으로 상위 k개를 채운다."""
         q = self.tokenize(query)
         if not q:
             return []
-        docs, scores = self.retriever.retrieve([q], k=min(k, len(self.chunk_ids)), show_progress=False)
-        return [Hit(self.chunk_ids[d], float(s), i + 1)
-                for i, (d, s) in enumerate(zip(docs[0], scores[0])) if s > 0]
+        n = min(k + len(exclude), len(self.chunk_ids))
+        docs, scores = self.retriever.retrieve([q], k=n, show_progress=False)
+        kept = [(self.chunk_ids[d], float(s)) for d, s in zip(docs[0], scores[0])
+                if s > 0 and self.chunk_ids[d] not in exclude][:k]
+        return [Hit(cid, s, i + 1) for i, (cid, s) in enumerate(kept)]
