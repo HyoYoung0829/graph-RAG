@@ -1,0 +1,15 @@
+{"id": "dev-01-original", "base": "dev-01", "category": "original", "question": "도담역 탈선 사고에서 성신양회에 권고한 내용은 무엇인가?", "evidence": [{"board_id": "268424", "pdf_page": 67}]}
+{"id": "dev-01-notation", "base": "dev-01", "category": "notation", "question": "ARAIB 2026-5 보고서에서 (주)성신양회에 한 안전권고는?", "evidence": [{"board_id": "268424", "pdf_page": 67}]}
+{"id": "dev-01-paraphrase", "base": "dev-01", "category": "paraphrase", "question": "도담역에서 화물차 바퀴가 레일 밖으로 벗어난 사고 때 그 화차를 가진 시멘트 회사에 무엇을 하라고 했나?", "evidence": [{"board_id": "268424", "pdf_page": 67}]}
+{"id": "dev-02-original", "base": "dev-02", "category": "original", "question": "북영천–금호와 북영천–화산 화물열차 탈선의 공통 원인과 각 사고에서 명시한 기여 요인의 차이는?", "evidence": [{"board_id": "258420", "pdf_page": 47}, {"board_id": "261010", "pdf_page": 63}]}
+{"id": "dev-02-notation", "base": "dev-02", "category": "notation", "question": "2024-1 보고서와 2024-8 보고서의 화물열차 탈선 공통 원인과 각 사고의 기여 요인 차이는?", "evidence": [{"board_id": "258420", "pdf_page": 47}, {"board_id": "261010", "pdf_page": 63}]}
+{"id": "dev-02-paraphrase", "base": "dev-02", "category": "paraphrase", "question": "북영천 근처에서 화물차가 선로를 벗어난 두 사고에 공통된 원인과 각 사고에만 있던 요인은?", "evidence": [{"board_id": "258420", "pdf_page": 47}, {"board_id": "261010", "pdf_page": 63}]}
+{"id": "dev-03-original", "base": "dev-03", "category": "original", "question": "구로역 충돌 사고의 긴급권고 이후 한국철도공사가 시행했다고 최종보고서에서 밝힌 조치는 무엇인가?", "evidence": [{"board_id": "266189", "pdf_page": 79}]}
+{"id": "dev-03-notation", "base": "dev-03", "category": "notation", "question": "ARAIB 2025-9 보고서의 긴급권고 이후 한국철도공사가 시행한 조치는?", "evidence": [{"board_id": "266189", "pdf_page": 79}]}
+{"id": "dev-03-paraphrase", "base": "dev-03", "category": "paraphrase", "question": "구로역에서 작업 차량끼리 부딪친 사고 뒤 급하게 내린 권고에 따라 철도공사가 실제로 한 일은?", "evidence": [{"board_id": "266189", "pdf_page": 79}]}
+{"id": "dev-05-original", "base": "dev-05", "category": "original", "question": "도담역 사고의 물적 피해액 합계와 표의 단위는 무엇인가?", "evidence": [{"board_id": "268424", "pdf_page": 7}]}
+{"id": "dev-05-notation", "base": "dev-05", "category": "notation", "question": "ARAIB 2026-5 보고서의 물적 피해액 합계와 표의 단위는?", "evidence": [{"board_id": "268424", "pdf_page": 7}]}
+{"id": "dev-05-paraphrase", "base": "dev-05", "category": "paraphrase", "question": "도담역 화물차 사고로 망가진 시설과 차량의 피해 금액은 모두 얼마이고 금액 단위는?", "evidence": [{"board_id": "268424", "pdf_page": 7}]}
+{"id": "dev-07-original", "base": "dev-07", "category": "original", "question": "남성현–청도 철도교통사상 사고는 언제 발생했으며 보고서 안에 날짜 충돌이 있는가?", "evidence": [{"board_id": "269328", "pdf_page": 1}, {"board_id": "269328", "pdf_page": 5}, {"board_id": "269328", "pdf_page": 111}]}
+{"id": "dev-07-notation", "base": "dev-07", "category": "notation", "question": "ARAIB 2026-6 보고서의 사고 발생일과 보고서 안 날짜 충돌 여부는?", "evidence": [{"board_id": "269328", "pdf_page": 1}, {"board_id": "269328", "pdf_page": 5}, {"board_id": "269328", "pdf_page": 111}]}
+{"id": "dev-07-paraphrase", "base": "dev-07", "category": "paraphrase", "question": "남성현과 청도 사이에서 열차에 사람이 치인 사고는 언제 일어났고 보고서 안에서 날짜가 서로 다르게 적힌 곳이 있나?", "evidence": [{"board_id": "269328", "pdf_page": 1}, {"board_id": "269328", "pdf_page": 5}, {"board_id": "269328", "pdf_page": 111}]}

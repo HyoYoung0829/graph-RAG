@@ -10,6 +10,8 @@
 - 최종 후보 수는 모두 K=10. RRF는 BM25·벡터 상위 CANDIDATES=50씩을 받아 합친다.
 - 근거 하나(board_id, pdf_page)는 그 페이지를 포함하는 청크(page_start~page_end)가 후보에 있으면 찾은 것으로 센다.
   순위는 그런 청크 중 가장 높은 것이다.
+- 표기형·풀어 쓴 질문(--set variant): 개발 질문 5개(dev-01·02·03·05·07)를 원래 질문, 보고서 번호를 쓴 질문,
+  전문 용어·고유 이름을 풀어 쓴 질문 셋으로 바꿔 같은 근거 쪽을 찾게 한다. 개발용이라 결과를 보고 고쳐도 된다.
 - 최종 평가(--set final): 질문의 기준일(as_of) 뒤에 공개된 보고서(unavailable_board_ids)의 청크는 세 검색기 모두
   후보에서 빼고, 남은 청크로 상위 후보를 채운다. 근거 쪽(evidence)과 보조 근거 쪽(supporting_evidence)을 따로 세고,
   건수형 질문의 정답 보고서(expected_reports)는 그 보고서의 청크가 후보에 처음 나온 순위로 센다.
@@ -36,6 +38,7 @@ from .vector import VectorSearch
 
 DEV = ROOT / "evaluation/datasets/rail_survey_dev.jsonl"
 FINAL = ROOT / "evaluation/datasets/rail_scenario_final.jsonl"
+VARIANT = ROOT / "evaluation/datasets/rail_variant_dev.jsonl"
 CONTEXT = ROOT / "evaluation/datasets/rail_scenario_final_context.json"
 OUT = ROOT / "evaluation/results"
 K = 10
@@ -106,7 +109,8 @@ def _queries(rows: list[dict], mode: str) -> dict[str, str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--set", choices=("dev", "final"), default="dev", help="개발 질문(dev) 또는 최종 평가 질문(final)")
+    ap.add_argument("--set", choices=("dev", "variant", "final"), default="dev",
+                    help="개발 질문(dev), 표기형·풀어 쓴 질문(variant), 최종 평가 질문(final)")
     ap.add_argument("--query", choices=("question", "context"), default="question",
                     help="검색어: 질문 문장만(question) 또는 사용자 상황과 앞 질문을 붙인 것(context, final 전용)")
     ap.add_argument("--out", help="결과 JSONL 경로(기본: evaluation/results/retrieval_{baseline|final}_{날짜}.jsonl)")
@@ -127,7 +131,7 @@ def main() -> None:
         index_seconds = time.perf_counter() - t0
         vec = VectorSearch(drv)
 
-        rows = [json.loads(line) for line in (FINAL if final else DEV).read_text(encoding="utf-8").splitlines()
+        rows = [json.loads(line) for line in {"dev": DEV, "variant": VARIANT, "final": FINAL}[args.set].read_text(encoding="utf-8").splitlines()
                 if line.strip()]
         queries = _queries(rows, args.query)
         by_board: dict[str, set[str]] = {}
@@ -173,7 +177,8 @@ def main() -> None:
               "chunker_version": CHUNK_VERSION, "tokenizer_version": TOKENIZER_VERSION,
               "embedding_model": model, "k": K, "candidates": CANDIDATES, "rrf_k": RRF_K,
               "bm25_index_seconds": round(index_seconds, 2)}
-    name = "final" + ("_context" if args.query == "context" else "") if final else "baseline"
+    name = "final" + ("_context" if args.query == "context" else "") if final else (
+        "variant" if args.set == "variant" else "baseline")
     out = args.out or OUT / f"retrieval_{name}_{config['date']}.jsonl"
     with open(out, "w", encoding="utf-8") as f:
         f.write(json.dumps({"config": config}, ensure_ascii=False) + "\n")
@@ -192,8 +197,10 @@ def _summary(config: dict, results: list[dict]) -> None:
         for e in r["evidence"]:
             cells = [str(e[m]) if e[m] else "-" for m in METHODS]
             print(f"| {r['id']} | {r['category']} | {e['board_id']} p.{e['pdf_page']} | " + " | ".join(cells) + " |")
-    for group, pick in (("검색형", lambda r: r["category"] not in AGGREGATE),
-                        ("집계·시점형", lambda r: r["category"] in AGGREGATE)):
+    groups = ([(k, lambda r, k=k: r["category"] == k) for k in ("original", "notation", "paraphrase")]
+              if config["set"] == "variant" else
+              [("검색형", lambda r: r["category"] not in AGGREGATE), ("집계·시점형", lambda r: r["category"] in AGGREGATE)])
+    for group, pick in groups:
         ev = [e for r in results if pick(r) for e in r["evidence"]]
         if not ev:
             continue

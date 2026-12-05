@@ -38,3 +38,13 @@ def test_keyword_exclude_fills_k_from_rest():
     hits = idx.search("탈선", k=2, exclude=frozenset({"a"}))
     assert [h.chunk_id for h in hits] == ["b", "c"]
     assert [h.rank for h in hits] == [1, 2]
+
+
+def test_answer_parse_handles_fences_and_bad_output():
+    from app.answer.prompt import parse
+    ok = parse('```json\n{"action": "clarify", "clarify_question": "차량인가요?", "citations": [1, "2"]}\n```')
+    assert ok["action"] == "clarify" and ok["text"] == "차량인가요?" and ok["citations"] == [1, 2]
+    ans = parse('{"action": "answer", "answer": "있다", "basis": "155296 p.5", "note": "", "citations": [1]}')
+    assert ans["text"] == "답: 있다\n근거: 155296 p.5"
+    assert parse("그냥 문장")["action"] == "invalid"
+    assert parse('{"action": "maybe", "answer": "x"}')["action"] == "invalid"
