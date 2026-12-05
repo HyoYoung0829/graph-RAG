@@ -1,0 +1,68 @@
+import math
+
+from app.graph_search.aggregate import group
+from app.graph_search.link import Catalog, link, target_missing
+from app.graph_search.similar import adamic_adar
+
+CAT = Catalog(places=["도담역", "북영천역", "영천역", "금호역", "용산역", "매암건널목"],
+              orgs=["성신양회", "한국철도공사", "공항철도"], lines={"한국철도공사 중앙선": "중앙선", "부산교통공사 1호선": "1호선",
+                                                         "서울교통공사 1호선": "1호선"},
+              classes=["8500호대 기관차", "KTX-산천"], report_nos={"ARAIB/R 2026-5": "268424", "ARAIB/R 2024-1": "258420"})
+
+
+def test_link_place_stem_and_word_start():
+    l = link("북영천–금호 화물열차 탈선", CAT)
+    assert l.places == ["북영천역", "금호역"]          # "북영천"의 "영천"은 영천역으로 잡지 않는다
+    assert l.accident_types == ["탈선"] and l.freight
+    assert link("도담에서 화차 바퀴가 레일 밖으로 벗어난 사고", CAT).accident_types == ["탈선"]
+
+
+def test_link_report_no_org_alias_and_longest_match():
+    l = link("ARAIB 2026-5 보고서에서 (주)성신양회에 한 안전권고는?", CAT)
+    assert l.reports == ["268424"] and l.orgs == ["성신양회"]
+    assert link("2024-1 보고서", CAT).reports == ["258420"]
+    assert link("2025-11-06 사고", CAT).reports == []                # 날짜는 보고서 번호가 아니다
+    assert link("코레일공항철도 사고", CAT).orgs == ["공항철도"]          # 긴 이름이 먼저
+    assert link("철도공사가 한 조치", CAT).orgs == ["한국철도공사"]
+
+
+def test_link_lines_only_when_unique_and_dates():
+    l = link("1호선과 중앙선 2025-11-06", CAT)
+    assert l.lines == ["한국철도공사 중앙선"]                            # "1호선"은 운영기관이 갈려 받지 않는다
+    assert l.dates == ["2025-11-06"]
+    assert target_missing(l, [{"date_match": False}])
+    assert not target_missing(l, [{"date_match": True}])
+    assert not target_missing(link("용산역", CAT), [])
+
+
+def test_adamic_adar_weights_rare_features_more():
+    inc = {
+        "A": {"title": "a", "date": "2020", "features": {"type:탈선", "class:8500"}},
+        "B": {"title": "b", "date": "2021", "features": {"type:탈선", "class:8500"}},
+        "C": {"title": "c", "date": "2022", "features": {"type:탈선"}},
+        "D": {"title": "d", "date": "2023", "features": {"type:탈선"}},
+    }
+    res = adamic_adar(inc["A"]["features"], inc, {"A"}, query_in_graph=True)
+    assert [r["incident"] for r in res] == ["B", "C", "D"]
+    assert math.isclose(res[0]["shared"]["class:8500"], 1 / math.log(2))
+    assert math.isclose(res[1]["score"], 1 / math.log(4), abs_tol=1e-4)
+    # 그래프 밖 출발점은 자기도 이웃으로 센다: 한 사고만 가진 속성도 점수를 받는다
+    out = adamic_adar({"class:8500", "place:X"}, {"Z": {"title": "z", "date": "", "features": {"place:X"}}})
+    assert math.isclose(out[0]["score"], 1 / math.log(2), abs_tol=1e-4)
+
+
+def test_group_counts_distinct_incidents_and_keeps_evidence():
+    rows = [
+        {"incident": "I1", "report": "1", "accident_type": "탈선", "line": "L", "operator": "O", "vehicle_class": None,
+         "cause": "1:C1", "cause_kind": "주원인", "cause_type": "차량", "chunk": "k1", "page": 3},
+        {"incident": "I1", "report": "1", "accident_type": "탈선", "line": "L", "operator": "O", "vehicle_class": None,
+         "cause": "1:C2", "cause_kind": "기여요인", "cause_type": "차량", "chunk": "k2", "page": 4},
+        {"incident": "I2", "report": "2", "accident_type": "충돌", "line": "L", "operator": "O", "vehicle_class": "V",
+         "cause": "2:C1", "cause_kind": "주원인", "cause_type": "선로", "chunk": "k3", "page": 9},
+    ]
+    g = group(rows)
+    assert g["incidents"] == ["I1", "I2"]
+    assert [(x["value"], x["count"]) for x in g["by"]["line"]["groups"]] == [("L", 2)]
+    ct = {x["value"]: x for x in g["by"]["cause_type"]["groups"]}
+    assert ct["차량"]["count"] == 1 and [c["cause"] for c in ct["차량"]["causes"]] == ["1:C1", "1:C2"]
+    assert g["by"]["vehicle_class"]["no_value"] == ["I1"]
