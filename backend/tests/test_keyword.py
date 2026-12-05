@@ -31,3 +31,10 @@ def test_rrf_rewards_agreement():
     fused = rrf(a, b, k=3)
     assert [h.chunk_id for h in fused] == ["y", "x", "z"]
     assert [h.rank for h in fused] == [1, 2, 3]
+
+
+def test_keyword_exclude_fills_k_from_rest():
+    idx = KeywordIndex(["a", "b", "c"], ["탈선 탈선 탈선", "탈선 탈선", "탈선"])
+    hits = idx.search("탈선", k=2, exclude=frozenset({"a"}))
+    assert [h.chunk_id for h in hits] == ["b", "c"]
+    assert [h.rank for h in hits] == [1, 2]

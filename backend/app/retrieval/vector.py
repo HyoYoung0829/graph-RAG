@@ -13,7 +13,8 @@ class VectorSearch:
         self.drv = drv
         self.embedder = embedder or Embedder()
 
-    def search(self, query: str, k: int = 10) -> list[Hit]:
+    def search(self, query: str, k: int = 10, exclude: frozenset[str] = frozenset()) -> list[Hit]:
+        """exclude: 빼야 하는 청크 ID. 인덱스에서 k+len(exclude)개를 받아 빼므로 남은 것만으로 상위 k개가 찬다."""
         qv = self.embedder([query], "query")[0]
         with self.drv.session() as s:
             # Neo4j 2026.x: db.index.vector.queryNodes는 폐기 예정이고 Cypher 25의 SEARCH 절로 바뀌었다
@@ -23,5 +24,6 @@ class VectorSearch:
                 SEARCH c IN (VECTOR INDEX {VECTOR_INDEX} FOR $qv LIMIT $k) SCORE AS score
                 RETURN c.chunk_id AS chunk_id, score
                 ORDER BY score DESC
-            """, k=k, qv=qv).data()
-        return [Hit(r["chunk_id"], r["score"], i + 1) for i, r in enumerate(rows)]
+            """, k=k + len(exclude), qv=qv).data()
+        kept = [r for r in rows if r["chunk_id"] not in exclude][:k]
+        return [Hit(r["chunk_id"], r["score"], i + 1) for i, r in enumerate(kept)]
