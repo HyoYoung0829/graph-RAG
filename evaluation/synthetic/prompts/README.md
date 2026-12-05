@@ -16,6 +16,7 @@ python evaluation/synthetic/scripts/fill_prompts.py 05           # 정답 작성
 python evaluation/synthetic/scripts/run_codex.py 05_answer --effort high answers
 python evaluation/synthetic/scripts/check_answers.py             # 형식·근거 검사 → v0/answers.jsonl
 python evaluation/synthetic/scripts/make_review.py              # 사람 검수 페이지 → v0/review.html (커밋 안 함)
+python evaluation/synthetic/scripts/build_eval_set.py           # 검수·수정 반영 → evaluation/datasets/rail_scenario_final_synthetic_v0.jsonl
 ```
 
 ## 파일
