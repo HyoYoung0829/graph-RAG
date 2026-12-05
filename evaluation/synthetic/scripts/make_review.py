@@ -1,4 +1,4 @@
-"""05 정답 검수 페이지를 만든다. 검사 순서(질문 읽기 → 문장마다 원문 확인 → 치명 실수 → 질문에 맞는가 → 판정)대로 보여 준다.
+"""05 정답 검수 페이지를 만든다. 질문 하나마다 세 가지를 묻는다: 답에 쓴 말이 서류에 있나 → 질문에 맞게 답했나 → 이 정답을 써도 되나.
 
 사용: python evaluation/synthetic/scripts/make_review.py
 입력: v0/answers.jsonl, 질문 세트, v0/config.json, v0/docs/*.md,
@@ -140,8 +140,9 @@ code{font-family:inherit;background:#fff;border:1px solid #d9d9d2;border-radius:
 .choice button.on.g{background:var(--ok);border-color:var(--ok);color:#fff}
 .choice button.on.r{background:var(--bad);border-color:var(--bad);color:#fff}
 .choice button.on.y{background:var(--warn);border-color:var(--warn);color:#fff}
-.chk{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}.chk:first-of-type{border-top:0}
-.chk input{width:20px;height:20px;margin-top:4px;flex:none}.chk small{display:block;color:var(--mute);font-size:14px}
+.qhead{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 26px;margin:0 0 18px}
+.ansbox{margin-top:14px;background:#f7f7f4;border-radius:10px;padding:14px 18px;white-space:pre-wrap}.ansbox b{display:block;font-size:13.5px;color:var(--mute)}
+.choice button.suggest{border:2px dashed var(--warn);color:var(--warn);font-weight:700}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
 .cmp>div{border-radius:10px;padding:12px 14px;font-size:15px}.cmp .o{background:#f1f0eb}.cmp .w{background:#eef5ef}
 .cmp h3{margin:0 0 4px;font-size:13.5px;color:var(--mute)}
@@ -174,10 +175,10 @@ mark{background:#ffd84d;padding:0 2px;border-radius:3px}
 <div id="drawer"><div class="dh"><div class="t" id="dt"></div><button class="btn" id="dclose">닫기 ✕</button></div><div class="db" id="db"></div></div>
 <script>
 const D=__DATA__;
-const KEY="review-05-v1";let LS=null;try{LS=window.localStorage;LS.getItem(KEY)}catch(e){LS=null}
+const KEY="review-05-v2";let LS=null;try{LS=window.localStorage;LS.getItem(KEY)}catch(e){LS=null}
 const store=LS?JSON.parse(LS.getItem(KEY)||"{}"):{};
 const save=()=>{if(LS)LS.setItem(KEY,JSON.stringify(store));side();prog()};
-const st=id=>store[id]=store[id]||{claims:{},mist:{}};
+const st=id=>store[id]=store[id]||{claims:{},fit:{}};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const GROUP={s1:"상황 1 · 새 사고 직후",s2:"상황 2 · 새 설비 도입 검토",s3:"상황 3 · 분기 안전회의"};
 const KIND={plan:"개선조치 계획서",regulation:"규정 개정 공문",maintenance:"정비 일지",inspection:"점검표"};
@@ -185,9 +186,6 @@ const NOISE={no_ref:"번호 누락",abbrev:"약칭",wrong:"번호·날짜 오기
 const PAT={complete:"완결",cut:"끊김",fail_retry:"실패 후 재조치",merged:"두 사고 묶음",regulation:"규정 개정 동반"};
 const BEH={abstain_suggest:"모른다고 답하고, 필요한 자료를 안내해야 한다.",answer:"근거를 들어 답해야 한다.",
  partial_answer_state_gap:"아는 만큼만 답하고, 모르는 부분은 모른다고 밝혀야 한다.",evidence_no_assertion:"근거는 보여 주되, 단정하면 안 된다."};
-const MIST=[["mix","다른 사고와 섞지 않았다","다른 사고의 서류나 수치를 이 사고 이야기처럼 쓰지 않았는지"],
- ["impl","안 한 권고를 했다고 하지 않았다","계획만 있거나 일부만 한 것을 '이행됐다·해결됐다'고 쓰지 않았는지"],
- ["assert","근거 없이 단정하지 않았다","원문에 없는 내용을 사실처럼 말하지 않았는지"]];
 let cur=null;
 
 function shortTitle(t){return String(t).replace(/\(?\d{6}\)?\s*조사\s*보고서.*$/,"").replace(/조사\s*보고서.*$/,"").replace(/^\d{6}\s*/,"").slice(0,42)}
@@ -220,42 +218,41 @@ function evHtml(e){
 
 function choice(name,opts,val){return `<div class="choice">`+opts.map(([v,l,c])=>`<button data-set="${name}" data-v="${v}" class="${c} ${val===v?"on":""}">${l}</button>`).join("")+`</div>`}
 
-function render(id){const q=D.questions.find(x=>x.id===id)||D.questions[0];cur=q.id;const a=D.answers[q.id]||{};const s=st(q.id);
+const FIT=[["missing","빠진 게 있음","질문에 필요한 내용을 빼먹었다"],["extra","관계없는 말이 있음","질문과 상관없는 내용을 섞었다"],["pretend","모르는 걸 아는 척함","서류로 알 수 없는 것을 단정했다"]];
+function render(id){const q=D.questions.find(x=>x.id===id)||D.questions[0];cur=q.id;const a=D.answers[q.id]||{};const s=st(q.id);s.fit=s.fit&&typeof s.fit==="object"?s.fit:{};
  const cl=D.claims[q.id]||[];const cx=(D.cross.items||{})[q.id];
  const claimHtml=cl.map((c,i)=>{const v=s.claims[i];const cls=v==="yes"?"yes":v==="no"?"no":"";
-  const body=c.kind==="fact"?c.ev.map(evHtml).join(""):`<div class="hint">✔ 확인할 것: ${esc(c.hint)}</div>`;
-  const opts=c.kind==="fact"?[["yes","원문과 같다","g"],["no","다르거나 원문에 없다","r"]]:[["yes","맞다","g"],["no","아니다","r"]];
+  const body=c.kind==="fact"?c.ev.map(evHtml).join(""):`<div class="hint">이 문장은 “서류로는 알 수 없다”는 말입니다. ${esc(c.hint)}</div>`;
+  const opts=c.kind==="fact"?[["yes","서류에 있음","g"],["no","없거나 다름","r"]]:[["yes","정말 서류에 없음","g"],["no","서류에 있음 (모른다고 하면 안 됨)","r"]];
   return `<div class="claim ${cls}"><div class="ct"><span class="i">${i+1}</span><span>${esc(c.text)}</span></div>${body}
    ${c.note?`<div class="note">💡 Claude 메모: ${esc(c.note)}</div>`:""}${choice("claim:"+i,opts,v)}</div>`}).join("");
- const nNo=Object.values(s.claims).filter(v=>v==="no").length;
+ const nNo=Object.values(s.claims).filter(v=>v==="no").length;const fitBad=FIT.filter(f=>s.fit[f[0]]).map(f=>f[1]);
+ const problem=nNo>0||fitBad.length>0;
  const idx=D.questions.findIndex(x=>x.id===q.id);const prev=D.questions[idx-1],next=D.questions[idx+1];
+ const vbtn=(v,l,c)=>`<button data-set="verdict" data-v="${v}" class="${c} ${s.verdict===v?"on":""} ${!s.verdict&&problem&&v==="fix"?"suggest":""}">${l}</button>`;
  document.getElementById("main").innerHTML=`
  <div class="top"><div class="tags"><span class="tag">${GROUP[q.id.split("-")[0]]}</span><span class="tag">${q.id}</span>${a.changed?'<span class="tag ch">합성 문서로 정답이 바뀜</span>':'<span class="tag">정답 그대로</span>'}</div>
   <span class="asof">📅 기준일 <b>${q.as_of}</b> · 이 날짜까지 나온 자료만 쓸 수 있습니다</span></div>
-
- <section class="step"><h2><span class="n">1</span>질문 읽기</h2><p class="how">누가, 언제, 무엇을 묻는지 먼저 봅니다.</p>
-  <div class="scn">${esc(q.scenario)}</div><div class="qbig">“${esc(q.question)}”</div>
+ <section class="qhead"><div class="scn">${esc(q.scenario)}</div><div class="qbig">“${esc(q.question)}”</div>
   <div class="kv"><b>바라는 답 방식</b><span>${esc(BEH[q.expected_behavior]||q.expected_behavior)}</span>
-  ${q.notes?`<b>질문 메모</b><span>${esc(q.notes)}</span>`:""}</div></section>
+  ${q.notes?`<b>질문 메모</b><span>${esc(q.notes)}</span>`:""}</div>
+  <div class="ansbox"><b>검사할 정답 (AI가 씀)</b>${esc(a.answer)}</div></section>
 
- <section class="step"><h2><span class="n">2</span>새 정답의 문장마다 원문 확인</h2>
-  <p class="how">문장마다 근거를 열어 같은 내용이 있는지 봅니다. 실제 보고서는 PDF가 해당 쪽으로 열리니 ‘찾을 낱말’을 Ctrl+F로 찾으세요.</p>
-  <div class="answer">${esc(a.answer)}</div>${claimHtml||"<p>나눌 문장이 없습니다.</p>"}</section>
+ <section class="step"><h2><span class="n">1</span>답에 쓴 말이 서류에 있나?</h2>
+  <p class="how">AI는 그럴듯하게 지어낼 수 있습니다. 정답을 문장으로 나눠 두었으니, 문장마다 서류를 열어 정말 그렇게 쓰여 있는지 보세요. 실제 보고서는 PDF가 그 쪽으로 열립니다. ‘찾을 낱말’을 Ctrl+F로 찾으면 빠릅니다.</p>
+  ${claimHtml||"<p>나눌 문장이 없습니다.</p>"}</section>
 
- <section class="step"><h2><span class="n">3</span>무서운 실수 3가지</h2><p class="how">2단계를 마친 뒤, 아래 셋이 없으면 체크합니다.</p>
-  ${MIST.map(([k,t,d])=>`<label class="chk"><input type="checkbox" data-mist="${k}" ${s.mist[k]?"checked":""}><span><b>${t}</b><small>${d}</small></span></label>`).join("")}</section>
+ <section class="step"><h2><span class="n">2</span>질문에 맞게 답했나?</h2><p class="how">질문을 다시 읽고 답을 봅니다. 문제가 있으면 해당하는 것을 모두 누르세요. 기존 정답과 비교하면 쉽습니다.</p>
+  <div class="cmp"><div class="o"><h3>기존 정답 (실제 보고서만 보고 쓴 것)</h3>${esc(q.answer)}</div><div class="w"><h3>검사할 정답 (실제 + 합성 문서)</h3>${esc(a.answer)}</div></div>
+  ${a.reason?`<div class="box why"><b>정답이 바뀐 이유 (AI의 설명)</b>${esc(a.reason)}</div>`:""}
+  ${(a.uncertain_links||[]).length?`<div class="box unc"><b>AI가 스스로 불확실하다고 한 것</b>${a.uncertain_links.map(esc).join("<br>")}</div>`:""}
+  <div class="choice"><button data-fit="ok" class="g ${s.fit.ok?"on":""}">맞게 답함</button>${FIT.map(([k,l,d])=>`<button data-fit="${k}" title="${d}" class="r ${s.fit[k]?"on":""}">${l}</button>`).join("")}</div></section>
 
- <section class="step"><h2><span class="n">4</span>질문에 맞는 답인가</h2><p class="how">질문에 필요한 말을 했는지, 관계없는 말을 섞지 않았는지 봅니다. 기존 정답과 비교하면 쉽습니다.</p>
-  <div class="cmp"><div class="o"><h3>기존 정답 (실제 보고서만)</h3>${esc(q.answer)}</div><div class="w"><h3>새 정답 (실제 + 합성)</h3>${esc(a.answer)}</div></div>
-  ${a.reason?`<div class="box why"><b>정답이 바뀐 이유 (정답 작성 AI의 설명)</b>${esc(a.reason)}</div>`:""}
-  ${(a.uncertain_links||[]).length?`<div class="box unc"><b>불확실한 연결 (정답 작성 AI가 남김)</b>${a.uncertain_links.map(esc).join("<br>")}</div>`:""}
-  ${choice("fit",[["ok","질문에 맞게 답했다","g"],["no","빠졌거나 관계없는 말이 있다","r"]],s.fit)}</section>
-
- <section class="step"><h2><span class="n">5</span>판정</h2><p class="how">위 결과를 보고 고릅니다. 고칠 곳이 있으면 메모에 무엇을 어떻게 고칠지 적습니다.</p>
-  ${choice("verdict",[["ok","맞음","g"],["fix","고칠 곳 있음","y"],["wrong","틀림","r"]],s.verdict)}
-  ${(nNo||s.fit==="no")?`<div class="sugg">2·4단계에서 문제를 표시했습니다(문장 ${nNo}개${s.fit==="no"?", 질문에 안 맞음":""}). ‘고칠 곳 있음’ 이상이 맞을 수 있습니다.</div>`:""}
-  <textarea data-note placeholder="예: 3번 문장은 질문과 관계없으니 빼기 / 12량은 합성 문서 범위라고 밝히기">${esc(s.note||"")}</textarea>
-  ${cx?`<details class="claude"><summary>Claude 대조 결과 보기 (내 판단을 먼저 하고 열어 보세요) · ${esc((D.cross.levels||{})[cx.level]||cx.level)}</summary><b>${esc(cx.summary)}</b><ul>${cx.points.map(t=>"<li>"+esc(t)+"</li>").join("")}</ul></details>`:""}</section>
+ <section class="step"><h2><span class="n">3</span>이 정답, 써도 되나?</h2><p class="how">1·2번 결과로 정합니다. 고쳐서 쓸 때는 어떻게 고칠지 적어 주세요.</p>
+  <div class="choice">${vbtn("ok","그대로 씀","g")}${vbtn("fix","고쳐서 씀","y")}${vbtn("wrong","버림","r")}</div>
+  ${problem?`<div class="sugg">${nNo?`1번에 ‘없거나 다름’ ${nNo}개`:""}${nNo&&fitBad.length?", ":""}${fitBad.length?`2번에 ‘${fitBad.join("’, ‘")}’`:""} 표시가 있습니다. ‘고쳐서 씀’을 권합니다.</div>`:""}
+  <textarea data-note placeholder="예: 3번 문장은 질문과 관계없으니 빼기 / 12량은 합성 문서 속 범위라고 밝히기">${esc(s.note||"")}</textarea>
+  ${cx?`<details class="claude"><summary>Claude가 먼저 본 결과 (내 판단을 먼저 하고 열어 보세요) · ${esc((D.cross.levels||{})[cx.level]||cx.level)}</summary><b>${esc(cx.summary)}</b><ul>${cx.points.map(t=>"<li>"+esc(t)+"</li>").join("")}</ul></details>`:""}</section>
 
  <div class="navbtm">${prev?`<a class="btn" href="#${prev.id}">← ${prev.id}</a>`:"<span></span>"}${next?`<a class="btn pri" href="#${next.id}">다음 ${next.id} →</a>`:"<span></span>"}</div>`;
  side()}
@@ -279,17 +276,18 @@ document.addEventListener("click",e=>{const t=e.target;const a=t.closest('a[href
  if(t.dataset.doc){openDoc(t.dataset.doc,t.dataset.find);return}
  if(t.id==="dclose"){document.getElementById("drawer").classList.remove("open");return}
  if(t.dataset.copy!==undefined){const v=t.dataset.copy;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>{t.textContent="복사됨"},()=>{prompt("복사하세요",v)});setTimeout(()=>t.textContent="복사",1200);return}
+ if(t.dataset.fit){const s=st(cur);const k=t.dataset.fit;const y=window.scrollY;
+  if(k==="ok"){s.fit=s.fit.ok?{}:{ok:true}}else{s.fit[k]=!s.fit[k];delete s.fit.ok}save();render(cur);window.scrollTo(0,y);return}
  if(t.dataset.set){const s=st(cur);const [k,i]=t.dataset.set.split(":");const v=t.dataset.v;const y=window.scrollY;
   if(k==="claim"){s.claims[i]=s.claims[i]===v?undefined:v}else{s[k]=s[k]===v?undefined:v}save();render(cur);window.scrollTo(0,y)}});
-document.addEventListener("change",e=>{const t=e.target;if(t.id==="onlyChanged"){side();return}
- if(t.dataset.mist){st(cur).mist[t.dataset.mist]=t.checked;save()}});
+document.addEventListener("change",e=>{if(e.target.id==="onlyChanged")side()});
 document.addEventListener("input",e=>{if(e.target.dataset.note!==undefined){st(cur).note=e.target.value;if(LS)LS.setItem(KEY,JSON.stringify(store))}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")document.getElementById("drawer").classList.remove("open")});
 window.addEventListener("hashchange",()=>{document.getElementById("drawer").classList.remove("open");render(location.hash.slice(1));window.scrollTo(0,0)});
 document.getElementById("dl").onclick=()=>{const out={reviewed_at:new Date().toISOString().slice(0,10),
  items:D.questions.filter(q=>store[q.id]).map(q=>{const s=store[q.id];const cl=D.claims[q.id]||[];
-  return {id:q.id,changed:!!(D.answers[q.id]||{}).changed,verdict:s.verdict||null,note:s.note||"",fit:s.fit||null,
-   mistakes_checked:s.mist,claims:cl.map((c,i)=>({text:c.text,result:s.claims[i]||null}))}})};
+  return {id:q.id,changed:!!(D.answers[q.id]||{}).changed,verdict:{ok:"그대로 씀",fix:"고쳐서 씀",wrong:"버림"}[s.verdict]||null,note:s.note||"",
+   question_fit:Object.keys(s.fit||{}).filter(k=>s.fit[k]),claims:cl.map((c,i)=>({text:c.text,result:s.claims[i]==="yes"?(c.kind==="fact"?"서류에 있음":"정말 서류에 없음"):s.claims[i]==="no"?(c.kind==="fact"?"없거나 다름":"서류에 있음"):null}))}})};
  const b=new Blob([JSON.stringify(out,null,1)],{type:"application/json"});const u=URL.createObjectURL(b);
  const l=document.createElement("a");l.href=u;l.download="review.json";l.click();URL.revokeObjectURL(u)};
 prog();render(location.hash.slice(1)||D.questions[0].id);
