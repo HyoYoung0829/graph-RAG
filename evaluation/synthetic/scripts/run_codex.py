@@ -1,6 +1,6 @@
 """채운 프롬프트를 Codex(GPT Astra)로 실행하고 응답을 저장한다.
 
-사용: python evaluation/synthetic/scripts/run_codex.py 01_plan [--effort low] [--limit N] [문서 ID ...]
+사용: [SYNTHETIC_SET=v1] python evaluation/synthetic/scripts/run_codex.py 01_plan [--effort low] [--limit N] [문서 ID ...]
       (문서 ID를 빼면 그 단계에서 응답이 없는 문서를 모두 실행. --limit로 개수 제한)
 
 - 빈 임시 폴더에서 읽기 전용(-s read-only)으로 실행한다. 생성 역할이 저장소(평가 질문 등)를 보지 않게 하려는 것이다.
@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-V0 = ROOT / "evaluation/synthetic/v0"
+V0 = ROOT / "evaluation/synthetic" / os.environ.get("SYNTHETIC_SET", "v0")  # v1: SYNTHETIC_SET=v1
 CODEX = Path(os.environ["USERPROFILE"]) / ".codex/plugins/.plugin-appserver/codex.exe"
 MODEL = "gpt-6.2-astra"
 STOP_AT = 95.0  # 5시간 한도 사용률이 이 값 이상이면 다음 문서를 실행하지 않는다
