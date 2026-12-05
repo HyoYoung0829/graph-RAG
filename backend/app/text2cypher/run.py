@@ -27,7 +27,7 @@ from ..ingest.stages.load import driver
 from .gold import GOLD
 from .schema import describe
 
-PROMPT_VERSION = "t2c-v2"  # v1 대비: 규칙 3·6 보강, 8 추가, 스키마에 보고서 번호 형식 (개발용 실패 보고 고침)
+PROMPT_VERSION = "t2c-v3"  # v2 + 업무 용어집(schema.GLOSSARY). v2: v1 대비 규칙 3·6 보강, 8 추가, 보고서 번호 형식
 CACHE = ROOT / "data/processed/t2c/cache"
 MAX_ROWS = 500
 TIMEOUT_S = 15
@@ -43,7 +43,7 @@ SYSTEM_RULES = """너는 철도사고 그래프에 대한 질문을 Neo4j Cypher
    원인·권고 내용을 낼 때는 그 cause_id·rec_id를 함께 낸다(collect(c.text)처럼 글만 모으지 않는다).
    사고를 낼 때는 그 사고를 다룬 report_id도 함께 낸다.
 4. 조건 값은 [값 목록]의 값을 글자 그대로 쓴다. 장소·기관 이름은 목록에서 가장 가까운 값을 고른다.
-5. 질문이 모호하면(예: "최근", "이런 유형") 업무 담당자가 가장 흔히 뜻할 해석 하나를 고르고 interpretation에 밝힌다.
+5. 질문이 모호하면 먼저 [업무 용어집]의 뜻을 따른다. 용어집에 없으면 업무 담당자가 가장 흔히 뜻할 해석 하나를 고른다. 어느 쪽이든 interpretation에 밝힌다.
 6. 그래프로 전혀 답할 수 없는 질문(그래프에 없는 정보)이면 cypher를 null로 두고 reason에 이유를 쓴다.
    일부만 답할 수 있으면 null로 두지 말고 답할 수 있는 부분을 조회한 뒤, 빠진 부분을 reason에 쓴다.
 7. Cypher 25 문법을 지킨다. 집계 뒤 ORDER BY에는 RETURN의 별칭을 쓴다. 결과 열에는 AS로 이름을 붙인다.
