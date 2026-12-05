@@ -142,6 +142,7 @@ code{font-family:inherit;background:#fff;border:1px solid #d9d9d2;border-radius:
 .choice button.on.y{background:var(--warn);border-color:var(--warn);color:#fff}
 .qhead{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 26px;margin:0 0 18px}
 .ansbox{margin-top:14px;background:#f7f7f4;border-radius:10px;padding:14px 18px;white-space:pre-wrap}.ansbox b{display:block;font-size:13.5px;color:var(--mute)}
+.nodoc{background:#eef1f7;border:1px solid #c9d3e6;border-radius:10px;padding:12px 16px;margin:0 0 14px;font-size:15px}
 .choice button.suggest{border:2px dashed var(--warn);color:var(--warn);font-weight:700}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
 .cmp>div{border-radius:10px;padding:12px 14px;font-size:15px}.cmp .o{background:#f1f0eb}.cmp .w{background:#eef5ef}
@@ -240,6 +241,7 @@ function render(id){const q=D.questions.find(x=>x.id===id)||D.questions[0];cur=q
 
  <section class="step"><h2><span class="n">1</span>답에 쓴 말이 서류에 있나?</h2>
   <p class="how">AI는 그럴듯하게 지어낼 수 있습니다. 정답을 문장으로 나눠 두었으니, 문장마다 서류를 열어 정말 그렇게 쓰여 있는지 보세요. 실제 보고서는 PDF가 그 쪽으로 열립니다. ‘찾을 낱말’을 Ctrl+F로 찾으면 빠릅니다.</p>
+  ${cl.some(c=>(c.ev||[]).length)?"":`<div class="nodoc">📭 이 질문은 열어 볼 서류가 없습니다. 정답이 “서류로는 알 수 없다”고만 말하기 때문입니다. 아래 문장마다 ‘확인할 것’을 읽고, 정말 알 수 없는 게 맞는지만 판단하세요.</div>`}
   ${claimHtml||"<p>나눌 문장이 없습니다.</p>"}</section>
 
  <section class="step"><h2><span class="n">2</span>질문에 맞게 답했나?</h2><p class="how">질문을 다시 읽고 답을 봅니다. 문제가 있으면 해당하는 것을 모두 누르세요. 기존 정답과 비교하면 쉽습니다.</p>
