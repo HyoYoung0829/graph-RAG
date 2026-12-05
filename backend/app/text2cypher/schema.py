@@ -1,0 +1,63 @@
+"""Text2Cypher 모델에 주는 그래프 설명. 고정 설명에 지금 그래프의 값 목록(장소, 기관, 원인 유형 등)을 붙인다.
+
+값 목록을 주는 이유: 질문의 "도담역", "철도공사", "신호 문제"를 그래프의 정확한 값('도담역', '한국철도공사',
+'신호·통신')으로 옮기게 하려는 것이다. 목록에 없는 값을 지어 넣으면 결과가 비기 때문이다.
+"""
+from __future__ import annotations
+
+STATIC = """[그래프 구조] Neo4j. 철도사고 조사보고서 158건에서 만든 그래프다.
+
+노드와 속성
+- Report: 조사보고서 한 건. report_id(6자리 숫자 문자열, 예 '268424'), title, report_no(예 'ARAIB/R 2026-5'),
+  report_kind('중간' 또는 '최종'), published_date(공개일 'YYYY-MM-DD'), accident_date(발생일 'YYYY-MM-DD')
+- Incident: 사고 한 건. 중간·최종 보고서가 같은 사고를 다루면 하나로 묶었다. incident_id('I'+6자리, 예 'I245743'),
+  accident_date, accident_type, freight(화물열차 사고면 true), title, line(제목의 노선 표기), operator(운영기관)
+- Cause: 보고서가 결정한 원인. cause_id('보고서ID:C번호', 예 '269581:C1'), kind('주원인' 또는 '기여요인'), text,
+  types(원인 유형 목록, 중심 유형이 첫째), equipment(원인 문장에 나온 설비 이름 목록)
+- Recommendation: 안전권고 한 건. rec_id('보고서ID:R번호'), number(예 '4.1.1', 없으면 ''), text, urgent(긴급권고면 true)
+- Organization: 권고를 받은 기관 또는 노선 운영기관. name(지금 이름. 옛 이름은 TO 관계의 raw_name에 있다)
+- Place: 사고 장소(역·차량기지·신호소·건널목). name(예 '용산역'), kind
+- Line: 노선. line_id('운영기관 노선명', 예 '한국철도공사 경원선', '부산교통공사 1호선'), name
+- Vehicle: 사고에 관련된 열차. train_no(예 '3223'), train_type, model(형식·번호 원문, 예 'EL8508호'), formation,
+  role('사고 열차', '충돌 상대', '구원 열차', '기타'. 충돌 사고에서는 믿기 어려우니 거르는 데 쓰지 않는다)
+- VehicleClass: 차량 계열. name(예 '8500호대 기관차', 'KTX-산천')
+- CauseType: 원인 유형. name
+
+관계
+- (Report)-[:ABOUT]->(Incident)
+- (Report)-[:FOUND_CAUSE]->(Cause), (Report)-[:ISSUED]->(Recommendation)
+- (Recommendation)-[:TO {raw_name}]->(Organization)
+- (Recommendation)-[:ADDRESSES {basis}]->(Cause)   권고가 직접 다루는 원인
+- (Cause)-[:OF_TYPE {rank}]->(CauseType)          rank 1이 중심 유형
+- (Incident)-[:AT]->(Place), (Incident)-[:ON_LINE]->(Line)-[:OPERATED_BY]->(Organization)
+- (Report)-[:INVOLVED]->(Vehicle)-[:OF_CLASS]->(VehicleClass)
+- (Cause|Recommendation|Vehicle)-[:EVIDENCE]->(Chunk)  원문 조각. Chunk.page_start가 쪽 번호
+
+알아둘 점
+- 원인·권고·차량은 사고가 아니라 보고서에 붙는다. 중간보고서에는 원인·권고가 대개 없다.
+- "공개"는 Report.published_date, "발생"은 Incident.accident_date(또는 Report.accident_date)다.
+- 기관 이름은 지금 이름으로 모았다(서울메트로 → '서울교통공사', 한국철도시설공단 → '국가철도공단', 코레일 → '한국철도공사').
+- 구간 사고("북영천-화산역 사이")는 양쪽 역이 모두 Place로 붙어 있다.
+- 그래프에 없는 것: 권고 이행 기록, 담당자, 정비 기록, 민원, 피해액, 조사 결과(사실 정보)의 세부 내용."""
+
+
+def value_lists(drv) -> str:
+    q = {
+        "사고 종류(accident_type)": "MATCH (i:Incident) WHERE i.accident_type IS NOT NULL RETURN DISTINCT i.accident_type AS v ORDER BY v",
+        "원인 유형(CauseType.name)": "MATCH (k:CauseType) RETURN k.name AS v ORDER BY v",
+        "열차 종류(Vehicle.train_type)": "MATCH (v:Vehicle) RETURN DISTINCT v.train_type AS v ORDER BY v",
+        "차량 계열(VehicleClass.name)": "MATCH (k:VehicleClass) RETURN k.name AS v ORDER BY v",
+        "기관(Organization.name)": "MATCH (o:Organization) RETURN o.name AS v ORDER BY v",
+        "노선(Line.line_id)": "MATCH (l:Line) RETURN l.line_id AS v ORDER BY v",
+        "장소(Place.name)": "MATCH (p:Place) RETURN p.name AS v ORDER BY v",
+    }
+    out = []
+    with drv.session() as s:
+        for name, cy in q.items():
+            vals = [r["v"] for r in s.run(cy).data()]
+            out.append(f"- {name}: " + ", ".join(f"'{v}'" for v in vals))
+    return "[값 목록] 조건에는 아래 값을 글자 그대로 쓴다.\n" + "\n".join(out)
+
+
+def describe(drv) -> str:
+    return STATIC + "\n\n" + value_lists(drv)

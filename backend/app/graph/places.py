@@ -4,7 +4,7 @@
   "서울 7호선"처럼 지역만 있으면 노선으로 정한다.
 - 노선: 운영기관이 다르면 이름이 같아도 다른 노선이다(서울 1호선과 부산 1호선). "제2호선", "서울3호선",
   "부산교통공사1호선"은 "2호선", "3호선", "1호선"으로 모은다. 노선 ID는 "운영기관 노선명"이다.
-- 장소: 제목의 역·기지·신호소·건널목·터널. 노선 이름은 장소에서 뺀다. 같은 역을 여러 기관이 쓰면(신도림역) 장소는
+- 장소: 제목의 역·기지·신호소·건널목·터널. 구간 앞쪽 역("북영천-화산역")은 "역"을 붙여 더한다. 노선 이름은 장소에서 뺀다. 같은 역을 여러 기관이 쓰면(신도림역) 장소는
   하나이고, 사고마다 어느 기관 노선에서 났는지가 다르다.
 
 실행 (저장소 루트): cd backend && uv run python -m app.graph.places   → docs/research/place_table.csv
@@ -58,6 +58,19 @@ def line_name(line: str | None) -> str | None:
     return f"{m.group(1)}호선" if m else line
 
 
+RANGE = re.compile(r"([가-힣]{2,})\s*[~～∼\-–]\s*[가-힣]+역")
+
+
+def range_starts(title: str) -> set[str]:
+    """구간 앞쪽 역. "북영천-화산역 사이", "범계～금정역간"처럼 앞 역에는 "역"을 붙이지 않고 쓴다."""
+    out = set()
+    for m in RANGE.finditer(re.sub(r"\([^)]*\)", " ", title)):
+        w = m.group(1)
+        if not w.endswith(("역", "선", "기지")) and not re.search(r"(공사|공단|사고|열차)$", w):
+            out.add(w + "역")
+    return out
+
+
 def kind(place: str) -> str:
     return next((k for suf, k in STATION_KIND if place.endswith(suf)), "기타")
 
@@ -70,7 +83,7 @@ def build(rows: list[dict] | None = None):
     for r in rows:
         op = operator(r["title"])
         ln = line_name(r["line"])
-        found = title_places(r["title"])
+        found = title_places(r["title"]) | range_starts(r["title"])
         lines_in_title = {line_name(p) for p in found if p.endswith("선")} - {None}
         if not ln and len(lines_in_title) == 1:
             ln = next(iter(lines_in_title))

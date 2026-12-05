@@ -1,6 +1,8 @@
 """v1 조직 기본 정보의 생성 설정을 고정한다. 생성 전에 한 번 만들고, 결과를 본 뒤 바꾸지 않는다.
 
 입력: docs/research/place_table.csv (backend/app/graph/places.py, 사고 제목의 장소·노선·운영기관)
+      v1은 커밋 1fca702의 장소 표(130곳)로 만들었다. 그 뒤 구간 앞쪽 역 규칙으로 장소가 150곳이 됐으므로
+      다시 실행하면 설정이 달라진다. v1 설정(v1/config.json)은 고정한 것을 쓴다.
 출력: evaluation/synthetic/v1/config.json
 
 무엇을 정하나

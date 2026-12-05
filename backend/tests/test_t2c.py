@@ -1,0 +1,55 @@
+import json
+
+from app.text2cypher import score as score_mod
+from app.text2cypher.gold import ids_in
+from app.text2cypher.run import WRITE, build_user
+
+
+def test_ids_in_finds_ids_anywhere_in_rows():
+    rows = [{"r": "269581", "cs": ["269581:C1", "269581:C2"], "i": {"id": "I269581"}, "n": 3, "t": "268424 아님"}]
+    assert ids_in(rows, "reports") == {"269581"}
+    assert ids_in(rows, "causes") == {"269581:C1", "269581:C2"}
+    assert ids_in(rows, "incidents") == {"I269581"}
+    assert ids_in(rows, "recs") == set()
+
+
+def test_write_guard_ignores_words_inside_strings():
+    import re
+    strip = lambda c: re.sub(r"'[^']*'|\"[^\"]*\"", "''", c)
+    assert WRITE.search(strip("MATCH (n) SET n.x = 1 RETURN n"))
+    assert WRITE.search(strip("MATCH (n) DETACH DELETE n"))
+    assert WRITE.search(strip("CALL db.labels()"))
+    assert not WRITE.search(strip("MATCH (n:Place) WHERE n.name = 'CREATE' RETURN n.name AS name"))
+    assert not WRITE.search(strip("MATCH (r:Report) WHERE r.published_date <= '2025-11-06' RETURN r.report_id AS id"))
+
+
+def test_build_user_has_as_of_context_and_previous_questions():
+    u = build_user({"question": "이전에도 문제가 되었었나??", "as_of": "2025-11-06", "context": "용산역 구내 화물열차 탈선",
+                    "previous": ["사고 원인은??"]})
+    assert u.index("[기준일]") < u.index("[사용자 상황]") < u.index("[같은 대화의 앞 질문]") < u.index("[질문]")
+    assert "2025-11-06" in u and "- 사고 원인은??" in u
+
+
+def test_score_exact_recall_and_empty(tmp_path, monkeypatch):
+    gold = [
+        {"id": "a", "kind": "reports", "match": "exact", "expected_ids": ["111111", "222222"]},
+        {"id": "b", "kind": "incidents", "match": "recall", "expected_ids": ["I111111"]},
+        {"id": "c", "kind": "causes", "match": "exact", "expected_ids": []},
+        {"id": "d", "kind": "causes", "match": "exact", "expected_ids": []},
+        {"id": "e", "kind": "reports", "match": "exact", "expected_ids": ["111111"]},
+    ]
+    preds = [
+        {"id": "a", "status": "ok", "rows": [{"r": ["111111", "222222"]}]},
+        {"id": "b", "status": "ok", "rows": [{"i": "I111111"}, {"i": "I333333"}]},
+        {"id": "c", "status": "no_query", "rows": []},
+        {"id": "d", "status": "ok", "rows": [{"c": "333333:C1"}]},
+        {"id": "e", "status": "error", "rows": [], "error": "SyntaxError"},
+    ]
+    g, p = tmp_path / "gold.jsonl", tmp_path / "pred.jsonl"
+    g.write_text("".join(json.dumps(x) + "\n" for x in gold), encoding="utf-8")
+    p.write_text("".join(json.dumps(x) + "\n" for x in preds), encoding="utf-8")
+    monkeypatch.setattr(score_mod, "GOLD", g)
+    rows, s = score_mod.score(p)
+    assert [r["correct"] for r in rows] == [True, True, True, False, False]
+    assert rows[1]["extra"] == ["I333333"]
+    assert s == {"n": 5, "executed": 3, "correct": 3, "no_query": 1, "errors": 1}
