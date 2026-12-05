@@ -105,3 +105,10 @@ def test_facts_verify_repairs_reworded_evidence_by_train_no():
     v = clean["vehicles"][0]
     assert "제3398호" in v["text"] and v["text"] in ps[0].text
     assert v["formation"] == "" and v["model"] == ""  # DL7412는 원문에 없으므로 살리지 않는다
+
+
+def test_range_start_station_gets_suffix():
+    from app.graph.places import range_starts
+    assert range_starts("한국철도공사 중앙선 북영천-화산역 사이 화물열차 탈선사고") == {"북영천역"}
+    assert range_starts("서울메트로 전동열차 과천선 범계～금정역간 탈선") == {"범계역"}
+    assert range_starts("한국철도공사 경부선 용산역 구내 화물열차 탈선") == set()
