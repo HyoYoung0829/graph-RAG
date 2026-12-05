@@ -27,7 +27,7 @@ from ..ingest.stages.load import driver
 from .gold import GOLD
 from .schema import describe
 
-PROMPT_VERSION = "t2c-v3"  # v2 + 업무 용어집(schema.GLOSSARY). v2: v1 대비 규칙 3·6 보강, 8 추가, 보고서 번호 형식
+PROMPT_VERSION = "t2c-v4"  # v4: v3 + 업무 용어집(schema.GLOSSARY). v3: v2에서 규칙 5만 바꿈(용어집이 빠진 채 돎). v2: 규칙 3·6 보강, 8 추가, 보고서 번호 형식
 CACHE = ROOT / "data/processed/t2c/cache"
 MAX_ROWS = 500
 TIMEOUT_S = 15

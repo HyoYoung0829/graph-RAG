@@ -53,3 +53,17 @@ def test_score_exact_recall_and_empty(tmp_path, monkeypatch):
     assert [r["correct"] for r in rows] == [True, True, True, False, False]
     assert rows[1]["extra"] == ["I333333"]
     assert s == {"n": 5, "executed": 3, "correct": 3, "no_query": 1, "errors": 1}
+
+
+def test_slots_clean_and_build():
+    from app.text2cypher.slots import build_cypher, clean
+    cat = {"places": {"용산역"}, "lines": set(), "rec_orgs": {"한국철도공사"}, "report_nos": set(), "accident_types": {"탈선"}}
+    c, notes = clean({"target": "causes", "date_basis": "published", "date_from": "2026-07-01", "date_to": "2026-09-30",
+                      "places": ["용산역", "없는역"], "accident_type": "탈선", "freight": True, "cause_kind": "주원인"}, cat)
+    assert c["places"] == ["용산역"] and notes
+    cy = build_cypher(c, "2026-12-04")
+    assert "rep.published_date >= '2026-07-01'" in cy and "i.accident_date" not in cy
+    assert "c.kind = '주원인'" in cy and "rep.published_date <= '2026-12-04'" in cy
+    c2, _ = clean({"target": "x", "date_from": "2020-01-01"}, cat)
+    assert c2["target"] == "reports" and c2["date_basis"] == "accident"
+    assert "O\\'Neil" in build_cypher({"target": "recs", "rec_orgs": ["O'Neil"]}, None)
