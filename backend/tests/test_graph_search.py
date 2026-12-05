@@ -173,3 +173,16 @@ def test_t2c_period_mismatch_and_retry():
         slots._call = orig
     assert r["retried"] and r["mismatch"] is None and r["cond"]["interpretation"] == "2026년 3분기 공개"
     assert len(seen) == 2 and "[앞 답의 문제]" in seen[1]
+
+
+def test_auto_router_clean_and_hit():
+    from app.route.auto import BRANCHES, clean, hit, system_prompt
+    assert clean(None) == (["vector"], ["형식 깨짐 → vector"])
+    b, notes = clean({"branches": ["metapath:causes", "모름", "metapath:causes"]})
+    assert b == ["metapath:causes"] and notes == ["모르는 가지 '모름' 버림"]
+    assert clean({"branches": ["vector", "similar", "aggregate"]})[0] == ["vector", "similar"]
+    assert clean({"branches": []})[0] == ["vector"]
+    gold = {"main": ["metapath:recs"], "ok": ["vector"]}
+    assert hit(["metapath:recs"], gold) and hit(["metapath:recs", "vector"], gold)
+    assert not hit(["vector"], gold) and not hit(["metapath:recs", "similar"], gold)
+    assert all(k in system_prompt() for k in BRANCHES)
