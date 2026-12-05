@@ -63,7 +63,9 @@ def main():
         reports[b] = {"pdf": f"{rel}/{t['sha']}.pdf" if t else None,
                       "pages": {p: (t["pages"].get(p, "(이 페이지에 청크 없음)") if t else "(원문 없음)") for p in ps}}
 
-    data = {"questions": qs, "answers": answers, "docs": docs, "reports": reports}
+    cross_path = V0 / "checks/05_crosscheck.json"
+    cross = json.load(open(cross_path, encoding="utf-8")) if cross_path.exists() else {"items": {}}
+    data = {"questions": qs, "answers": answers, "docs": docs, "reports": reports, "cross": cross}
     html = TEMPLATE.replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
     (V0 / "review.html").write_text(html, encoding="utf-8")
     print(f"질문 {len(qs)}개, 합성 문서 {len(docs)}건, 실제 보고서 {len(reports)}건 → {(V0 / 'review.html').relative_to(ROOT)}")
@@ -87,7 +89,7 @@ main{max-width:1500px;margin:0 auto;padding:16px 20px 80px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}.col{border-radius:6px;padding:10px 14px}.old{background:var(--old)}.new{background:var(--new)}
 .col h3{margin:0 0 6px;font-size:14px;color:var(--mute)}.col p{margin:0 0 8px;white-space:pre-wrap}
 ul.ev{margin:4px 0;padding-left:18px;font-size:14px}.ev a{cursor:pointer;color:#1d4e89;text-decoration:underline}
-.box{margin:10px 0;padding:8px 12px;border-radius:6px;font-size:14px}.unc{background:var(--warn)}.why{background:#eef1f6}
+.box{margin:10px 0;padding:8px 12px;border-radius:6px;font-size:14px}.unc{background:var(--warn)}.cx{border:1px solid #ccc;background:#fff}.cx.fix{border-color:#c0392b;background:#fdf1ef}.cx.check{border-color:#d4a017;background:#fffaf0}.cx.ok{border-color:#7a9;background:#f4faf6}.cx ul{margin:4px 0 0;padding-left:18px}nav a .m{font-size:11px;margin-left:3px}.why{background:#eef1f6}
 .box b{display:block;margin-bottom:2px}
 details{scroll-margin-top:110px;margin:8px 0;border:1px solid var(--line);border-radius:6px;background:#fafafa}summary{cursor:pointer;padding:6px 10px;font-size:14px}
 .doc{padding:4px 14px 12px;font-size:13.5px;white-space:pre-wrap;max-height:560px;overflow:auto}.doc table{border-collapse:collapse;white-space:normal;margin:6px 0}
@@ -100,7 +102,7 @@ details{scroll-margin-top:110px;margin:8px 0;border:1px solid var(--line);border
 </style></head><body>
 <header><h1>05 정답 검수 (합성 문서 v0)</h1>
 <label><input type="checkbox" id="onlyChanged" checked> 바뀐 질문만</label>
-<span id="prog"></span>
+<span id="prog"></span><span style="font-size:12px;color:#ccc">● 고칠 곳 제안 ○ 확인 필요 (Claude 대조)</span>
 <button id="dl">결과 내려받기</button></header>
 <nav id="nav"></nav><main id="main"></main>
 <script>
@@ -130,7 +132,8 @@ function chainDocs(a){const ch=new Set();(a.evidence||[]).forEach(e=>{if(typeof 
  return Object.entries(D.docs).filter(([id,d])=>ch.has(d.chain)).sort((x,y)=>x[1].date.localeCompare(y[1].date)).map(([id])=>id)}
 function render(){const only=document.getElementById("onlyChanged").checked;let html="",nav="";
  for(const q of D.questions){const a=D.answers[q.id]||{};if(only&&!a.changed)continue;const v=store[q.id]||{};
-  nav+=`<a href="#${q.id}" class="${a.changed?"changed ":""}${v.verdict||""}">${q.id}</a>`;
+  const cx=(D.cross.items||{})[q.id];const CXL=(D.cross.levels||{});
+  nav+=`<a href="#${q.id}" class="${a.changed?"changed ":""}${v.verdict||""}">${q.id}${cx&&cx.level!=="ok"?`<span class=m>${cx.level==="fix"?"●":"○"}</span>`:""}</a>`;
   const all=[...(a.evidence||[])];const seen=new Set(all.map(evKey));
   [...(q.evidence||[]),...(q.supporting_evidence||[])].forEach(e=>{if(!seen.has(evKey(e))){seen.add(evKey(e));all.push(e)}});
   chainDocs(a).forEach(id=>{if(!seen.has("d:"+id)){seen.add("d:"+id);all.push(id)}});
@@ -145,6 +148,7 @@ function render(){const only=document.getElementById("onlyChanged").checked;let 
      ${(a.uncertain_links||[]).length?`<div class="box unc"><b>불확실한 연결</b>${a.uncertain_links.map(esc).join("<br>")}</div>`:""}</div></div>
    <h3 style="font-size:14px;margin:14px 0 4px">근거 원문 (새 정답 근거 → 기존 근거 → 같은 연쇄의 다른 문서 순)</h3>
    ${all.map(e=>`<details data-k="${esc(evKey(e))}"><summary>${esc(evLabel(e))}</summary>${evBody(e)}</details>`).join("")}
+   ${cx?`<div class="box cx ${cx.level}"><b>Claude 대조: ${esc(CXL[cx.level]||cx.level)} · ${esc(cx.summary)}</b><ul>${cx.points.map(t=>"<li>"+esc(t)+"</li>").join("")}</ul></div>`:""}
    <div class=verdict data-q="${q.id}">
     <label><input type=radio name="v-${q.id}" value=ok ${v.verdict==="ok"?"checked":""}> 맞음</label>
     <label><input type=radio name="v-${q.id}" value=fix ${v.verdict==="fix"?"checked":""}> 고칠 곳 있음</label>
