@@ -1,0 +1,24 @@
+{
+ "description": "최종 평가 질문 21개에 붙이는 사용자 쪽 상황. 사용자가 대화를 시작할 때 말했을 내용만 적는다.",
+ "rule": [
+  "scenario 칸은 채점자용 메모라 보고서 번호·권고 번호 같은 정답 단서가 있다. 그대로 쓰지 않는다.",
+  "scenario가 '사용자는 ~ 정도만 안다'고 적은 범위, 또는 그 업무를 맡은 사람이면 당연히 아는 것(검토 대상 설비, 회의 분기)만 쓴다.",
+  "보고서 번호, 권고 번호, 정답에 나오는 사실(공개 보고서 목록, 원인 등)은 넣지 않는다.",
+  "같은 대화의 앞 질문(follows로 이어진 질문)은 질문 문장만 붙인다. 앞 질문의 답은 붙이지 않는다.",
+  "질문 결과를 보기 전에 정하고, 정한 뒤에는 바꾸지 않는다 (2026-12-05)."
+ ],
+ "contexts": {
+  "new_accident": "2025-11-06 용산역 구내에서 화물열차가 탈선했다.",
+  "device_review": "화물열차 탈선감지장치 도입을 검토하고 있다.",
+  "signal_review": "신도림역 열차 자동운전(ATO) 정위치 정차를 위한 궤도·신호시스템 개선 도입을 검토하고 있다.",
+  "safety_meeting": "2026년 3분기(7~9월) 안전회의를 준비하고 있다."
+ },
+ "questions": {
+  "s1-1": "new_accident", "s1-2": "new_accident", "s1-3": "new_accident", "s1-4": "new_accident",
+  "s1-5": "new_accident", "s1-6": "new_accident", "s1-7": "new_accident", "s1-8": "new_accident",
+  "s2-1": "device_review", "s2-2": "device_review", "s2-3": "device_review", "s2-4": "device_review",
+  "s2-5": "device_review", "s2-6": "signal_review", "s2-7": "signal_review", "s2-8": "signal_review",
+  "s3-1": "safety_meeting", "s3-2": "safety_meeting", "s3-3": "safety_meeting", "s3-4": "safety_meeting",
+  "s3-5": "safety_meeting"
+ }
+}

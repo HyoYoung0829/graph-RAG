@@ -84,3 +84,13 @@ def test_count_answers_follow_rules():
     assert rows["s2-4"]["expected_reports"] == _freight_derailments("2021-12-04", "2026-12-04", "2026-12-04")
     q3 = sorted(b for b, m in META.items() if "2026-07-01" <= m["published_date"] <= "2026-09-30")
     assert rows["s3-1"]["expected_reports"] == q3
+
+
+def test_user_context_has_no_answer_hints():
+    """검색어에 붙이는 사용자 상황에는 보고서 번호·권고 번호 같은 정답 단서가 없어야 한다."""
+    import re
+    ctx = json.loads((ROOT / "evaluation/datasets/rail_scenario_final_context.json").read_text(encoding="utf-8"))
+    assert set(ctx["questions"]) == {r["id"] for r in _rows()}
+    assert set(ctx["questions"].values()) == set(ctx["contexts"])
+    for text in ctx["contexts"].values():
+        assert not re.search(r"\d{6}|\d+\.\d+\.\d+", text), text

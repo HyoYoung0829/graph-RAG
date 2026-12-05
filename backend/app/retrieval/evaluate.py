@@ -3,6 +3,7 @@
 실행 (저장소 루트):
     cd backend && uv run --env-file ../.env python -m app.retrieval.evaluate            # 개발 질문 11개
     cd backend && uv run --env-file ../.env python -m app.retrieval.evaluate --set final  # 최종 평가 질문 21개
+    ... --set final --query context  # 사용자 상황 + 앞 질문 + 질문을 검색어로
 
 조건
 - 세 검색기 모두 같은 청크 집합(Neo4j에 적재된 문서 버전의 청크 JSONL)을 본다.
@@ -35,6 +36,7 @@ from .vector import VectorSearch
 
 DEV = ROOT / "evaluation/datasets/rail_survey_dev.jsonl"
 FINAL = ROOT / "evaluation/datasets/rail_scenario_final.jsonl"
+CONTEXT = ROOT / "evaluation/datasets/rail_scenario_final_context.json"
 OUT = ROOT / "evaluation/results"
 K = 10
 CANDIDATES = 50
@@ -86,12 +88,32 @@ def _pages(items: list[dict], lists, by_id, owner) -> list[dict]:
             for e in items]
 
 
+def _queries(rows: list[dict], mode: str) -> dict[str, str]:
+    """검색어. question: 질문 문장만. context: 사용자 상황 + 같은 대화의 앞 질문들(답은 빼고) + 질문."""
+    if mode == "question":
+        return {r["id"]: r["question"] for r in rows}
+    ctx = json.loads(CONTEXT.read_text(encoding="utf-8"))
+    by_id = {r["id"]: r for r in rows}
+    out = {}
+    for r in rows:
+        chain, prev = [], r.get("follows")
+        while prev:
+            chain.insert(0, by_id[prev]["question"])
+            prev = by_id[prev].get("follows")
+        out[r["id"]] = " ".join([ctx["contexts"][ctx["questions"][r["id"]]], *chain, r["question"]])
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--set", choices=("dev", "final"), default="dev", help="개발 질문(dev) 또는 최종 평가 질문(final)")
+    ap.add_argument("--query", choices=("question", "context"), default="question",
+                    help="검색어: 질문 문장만(question) 또는 사용자 상황과 앞 질문을 붙인 것(context, final 전용)")
     ap.add_argument("--out", help="결과 JSONL 경로(기본: evaluation/results/retrieval_{baseline|final}_{날짜}.jsonl)")
     args = ap.parse_args()
     final = args.set == "final"
+    if args.query == "context" and not final:
+        ap.error("--query context는 --set final에서만 쓴다")
     sys.stdout.reconfigure(encoding="utf-8")
 
     drv = driver()
@@ -107,6 +129,7 @@ def main() -> None:
 
         rows = [json.loads(line) for line in (FINAL if final else DEV).read_text(encoding="utf-8").splitlines()
                 if line.strip()]
+        queries = _queries(rows, args.query)
         by_board: dict[str, set[str]] = {}
         for cid, b in owner.items():
             by_board.setdefault(b, set()).add(cid)
@@ -117,15 +140,15 @@ def main() -> None:
             needed = r["evidence"] + r.get("supporting_evidence", [])
             missing = sorted(({e["board_id"] for e in needed} | set(r.get("expected_reports", []))) - set(titles))
             t = time.perf_counter()
-            bm = kw.search(r["question"], CANDIDATES, exclude)
+            bm = kw.search(queries[r["id"]], CANDIDATES, exclude)
             t_bm = time.perf_counter() - t
             t = time.perf_counter()
-            ve = vec.search(r["question"], CANDIDATES, exclude)
+            ve = vec.search(queries[r["id"]], CANDIDATES, exclude)
             t_ve = time.perf_counter() - t
             fused = rrf(bm, ve, k=K)
             lists = {"bm25": bm[:K], "vector": ve[:K], "rrf": fused}
             result = {"id": r["id"], "category": r["answerability"] if final else r["category"],
-                      "question": r["question"], "missing_reports": missing,
+                      "question": r["question"], "query": queries[r["id"]], "missing_reports": missing,
                       "evidence": _pages(r["evidence"], lists, by_id, owner)}
             if final:
                 result.update({
@@ -146,11 +169,12 @@ def main() -> None:
     finally:
         drv.close()
 
-    config = {"date": dt.date.today().isoformat(), "set": args.set, "reports": sorted(titles), "chunks": len(chunks),
+    config = {"date": dt.date.today().isoformat(), "set": args.set, "query": args.query, "reports": sorted(titles), "chunks": len(chunks),
               "chunker_version": CHUNK_VERSION, "tokenizer_version": TOKENIZER_VERSION,
               "embedding_model": model, "k": K, "candidates": CANDIDATES, "rrf_k": RRF_K,
               "bm25_index_seconds": round(index_seconds, 2)}
-    out = args.out or OUT / f"retrieval_{'final' if final else 'baseline'}_{config['date']}.jsonl"
+    name = "final" + ("_context" if args.query == "context" else "") if final else "baseline"
+    out = args.out or OUT / f"retrieval_{name}_{config['date']}.jsonl"
     with open(out, "w", encoding="utf-8") as f:
         f.write(json.dumps({"config": config}, ensure_ascii=False) + "\n")
         for res in results:
