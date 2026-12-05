@@ -35,6 +35,31 @@ def test_final_set_shape():
             assert r["evidence"] or r["expected_reports"], r["id"]
 
 
+def test_synthetic_set_matches_final():
+    """실제+합성 정답 세트는 같은 질문을 쓰고, 근거는 기준일에 볼 수 있는 실제 쪽과 합성 문서만 쓴다."""
+    path = ROOT / "evaluation/datasets/rail_scenario_final_synthetic_v0.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    final = {r["id"]: r for r in _rows()}
+    assert [r["id"] for r in rows] == list(final)
+    cfg = json.loads((ROOT / "evaluation/synthetic/v0/config.json").read_text(encoding="utf-8"))
+    dates = {d["doc_id"]: d["date"] for c in cfg["chains"] for d in c["docs"] if not d.get("skipped")}
+    for r in rows:
+        f = final[r["id"]]
+        for k in ("question", "as_of", "scenario", "unavailable_board_ids", "fatal"):
+            assert r[k] == f[k], (r["id"], k)
+        assert r["expected_behavior"] == BEHAVIOR[r["answerability"]]
+        assert r["answerability"] == f["answerability"] or r.get("answerability_change"), r["id"]
+        corpus = set(SNAPSHOTS[r["corpus_id"]]["board_ids"])
+        for e in r["evidence"]:
+            assert e["board_id"] in corpus and e["pdf_page"] >= 1
+            assert e["board_id"] not in r["unavailable_board_ids"], (r["id"], e)
+        for d in r["synthetic_evidence"]:
+            assert d in dates and dates[d] <= r["as_of"], (r["id"], d)
+        if r["answerability"] in "AB":
+            assert r["evidence"] or r["synthetic_evidence"] or r["expected_reports"], r["id"]
+        assert r["answer"].strip() and r["review"]["status"]
+
+
 def test_unavailable_reports_follow_as_of():
     for r in _rows():
         later = {b for b, m in META.items() if m["published_date"] and m["published_date"] > r["as_of"]}
