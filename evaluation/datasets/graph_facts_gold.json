@@ -1,0 +1,21 @@
+{
+  "note": "5단계 보강(graph-facts) 정답 표본. 추출 결과를 보기 전에 원문(개요·차량 정보·원인)을 읽고 Claude가 만들었다(2026-12-05). 원인 ID는 graph-extract-v2 결과의 ID. cause_types는 주된 유형(첫째)이 허용 목록 안에 있으면 맞음으로 본다. 판단이 갈릴 수 있는 원인은 허용 목록에 둘을 둔다.",
+  "reports": {
+    "269582": {
+      "vehicles": [{"role": "사고 열차", "train_no": "W8695", "train_type": "작업·장비", "model_has": ["RM0053"], "vehicle_class": null}],
+      "cause_types": {"C1": ["운전 취급"], "C2": ["관리 체계"], "C3": ["작업·관제 취급"], "C4": ["작업·관제 취급"], "C5": ["차량"], "C6": ["관리 체계", "작업·관제 취급"]}
+    },
+    "154301": {
+      "vehicles": [{"role": "사고 열차", "train_no": "5621", "train_type": "화물", "model_has": [], "vehicle_class": null}],
+      "cause_types": {"C1": ["선로"]}
+    },
+    "269581": {
+      "vehicles": [{"role": "사고 열차", "train_no": "3223", "train_type": "화물", "model_has": ["8508"], "vehicle_class": "8500호대 기관차"}],
+      "cause_types": {"C1": ["선로", "차량"], "C2": ["관리 체계", "선로"], "C3": ["선로", "관리 체계"]}
+    },
+    "252549": {
+      "vehicles": [{"role": "사고 열차", "train_no": "338", "train_type": "고속", "model_has": ["산천"], "vehicle_class": "KTX-산천"}],
+      "cause_types": {"C1": ["선로"], "C2": ["선로"], "C3": ["선로"], "C4": ["선로", "관리 체계"], "C5": ["외부 요인"], "C6": ["작업·관제 취급", "관리 체계"]}
+    }
+  }
+}

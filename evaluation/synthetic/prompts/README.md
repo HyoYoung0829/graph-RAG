@@ -19,6 +19,16 @@ python evaluation/synthetic/scripts/make_review.py              # 사람 검수 
 python evaluation/synthetic/scripts/build_eval_set.py           # 검수·수정 반영 → evaluation/datasets/rail_scenario_final_synthetic_v0.jsonl
 ```
 
+v1 조직 기본 정보(2026-12-05 추가):
+
+```powershell
+cd backend; uv run python -m app.graph.places; cd ..          # 사고 제목의 장소·노선·운영기관 → docs/research/place_table.csv
+python evaluation/synthetic/scripts/make_org_config.py         # 본부·단위·사람·바뀜·문서·흠 고정 → v1/config.json
+python evaluation/synthetic/scripts/fill_org_prompts.py        # 06 프롬프트
+$env:SYNTHETIC_SET = "v1"; python evaluation/synthetic/scripts/run_codex.py 06_org
+python evaluation/synthetic/scripts/check_org.py               # 검사 → v1/docs, v1/checks/06_org.json
+```
+
 ## 파일
 
 | 파일 | 역할 | 받는 것 | 만드는 것 |
@@ -28,6 +38,7 @@ python evaluation/synthetic/scripts/build_eval_set.py           # 검수·수정
 | `02_regulation.md` | 규정 담당 | 인계 목록 중 규정 항목만 | 규정 개정 공문 |
 | `03_maintenance.md` | 정비 담당 | 작업 지시 요약만 | 정비 작업 기록 |
 | `04_inspection.md` | 점검 담당 | 정비 작업 기록 | 후속 점검 보고서 |
+| `06_org.md` | 인사·총무 담당 (v1) | 설정이 정한 단위·관할·사람·연락처·바뀜 | 업무분장표, 비상연락망, 인사발령 |
 | `05_answer.md` | 정답 작성자 | 완성된 합성 문서 전체, 평가 질문 | 실제+합성 기준 정답 |
 
 ## 지키는 것

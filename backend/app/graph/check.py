@@ -13,8 +13,10 @@ from ..ingest.config import ROOT
 from ..ingest.stages.load import driver
 from . import orgs
 from .extract import EXTRACTED
+from .facts import CAUSE_TYPES, FACTS
 
 GOLD = ROOT / "evaluation/datasets/graph_extract_gold.json"
+FACTS_GOLD = ROOT / "evaluation/datasets/graph_facts_gold.json"
 CURATED = ROOT / "docs/research/incident_metadata.csv"     # 표본 조사 때 사람이 확인한 26건
 PAIRS = ROOT / "docs/research/temporal_pairs.csv"          # 중간·최종 보고서 4쌍
 FINAL = ROOT / "evaluation/datasets/rail_scenario_final.jsonl"
@@ -160,12 +162,74 @@ def count_check(drv) -> list[str]:
     return ["건수 질문 고정 Cypher:"] + out
 
 
+def facts_check(drv) -> list[str]:
+    """5단계 보강: 차량·원인 유형 정답 표본, 채워진 정도, 새 관계로 묻는 예시."""
+    if not FACTS.exists():
+        return ["차량·원인 유형: 추출 결과 없음"]
+    fx = {json.loads(l)["board_id"]: json.loads(l) for l in FACTS.read_text(encoding="utf-8").splitlines() if l}
+    gold = json.loads(FACTS_GOLD.read_text(encoding="utf-8"))["reports"]
+    out, vh, vn, th, tn = [], 0, 0, 0, 0
+    for b, g in gold.items():
+        x = fx.get(b, {"vehicles": [], "cause_types": []})
+        for gv in g["vehicles"]:
+            vn += 1
+            ok = any(v["role"] == gv["role"] and v["train_no"] == gv["train_no"] and v["train_type"] == gv["train_type"]
+                     and all(m in f"{v['model']} {v['formation']}" for m in gv["model_has"])
+                     and v["vehicle_class"] == gv["vehicle_class"] for v in x["vehicles"])
+            vh += ok
+            if not ok:
+                out.append(f"  {b} 차량 틀림: 정답 {gv} / 추출 {x['vehicles']}")
+        got = {c["cause"]: c["types"] for c in x["cause_types"]}
+        for cid, allowed in g["cause_types"].items():
+            tn += 1
+            ok = bool(got.get(cid)) and got[cid][0] in allowed
+            th += ok
+            if not ok:
+                out.append(f"  {b} {cid} 유형 틀림: 허용 {allowed} / 추출 {got.get(cid)}")
+    out.insert(0, f"차량·원인 유형 정답 표본 {len(gold)}건: 차량 {vh}/{vn}, 원인 유형(주된 유형) {th}/{tn}")
+    status = {}
+    for x in fx.values():
+        status[x["status"]] = status.get(x["status"], 0) + 1
+    with drv.session() as s:
+        g = s.run("""MATCH (r:Report) WITH count(r) AS rep
+                     OPTIONAL MATCH (r2:Report) WHERE (r2)-[:INVOLVED]->(:Vehicle) WITH rep, count(r2) AS with_v
+                     OPTIONAL MATCH (v:Vehicle) WITH rep, with_v, count(v) AS v
+                     OPTIONAL MATCH (c:Cause) WITH rep, with_v, v, count(c) AS c
+                     OPTIONAL MATCH (c2:Cause) WHERE (c2)-[:OF_TYPE]->() WITH rep, with_v, v, c, count(c2) AS typed
+                     OPTIONAL MATCH (i:Incident) WHERE (i)-[:ON_LINE]->() WITH rep, with_v, v, c, typed, count(i) AS on_line
+                     OPTIONAL MATCH (i2:Incident) WHERE (i2)-[:AT]->() WITH rep, with_v, v, c, typed, on_line, count(i2) AS at
+                     OPTIONAL MATCH (p:Place) WITH rep, with_v, v, c, typed, on_line, at, count(p) AS places
+                     OPTIONAL MATCH (l:Line) RETURN rep, with_v, v, c, typed, on_line, at, places, count(l) AS lines""").single()
+        cls = s.run("""MATCH (k:VehicleClass)<-[:OF_CLASS]-(:Vehicle)<-[:INVOLVED]-(:Report)-[:ABOUT]->(i:Incident)
+                       WITH k, count(DISTINCT i) AS n WHERE n > 1
+                       RETURN k.name AS k, n ORDER BY n DESC""").data()
+        types = s.run("""MATCH (c:Cause)-[:OF_TYPE {rank: 1}]->(k:CauseType)
+                         RETURN k.name AS k, count(c) AS n ORDER BY n DESC""").data()
+        tt = s.run("MATCH (v:Vehicle) RETURN v.train_type AS t, count(*) AS n ORDER BY n DESC").data()
+        yongsan = s.run("""MATCH (i:Incident)-[:AT]->(:Place {name: '용산역'}) MATCH (r:Report)-[:ABOUT]->(i)
+                           WHERE r.published_date <= '2025-11-06'
+                           RETURN i.incident_id AS i, i.accident_date AS d, i.title AS t ORDER BY d""").data()
+        k8500 = s.run("""MATCH (k:VehicleClass {name: '8500호대 기관차'})<-[:OF_CLASS]-(:Vehicle)<-[:INVOLVED]-(r:Report)-[:ABOUT]->(i:Incident)
+                         WHERE r.published_date <= '2025-11-06'
+                         RETURN DISTINCT i.incident_id AS i, i.accident_date AS d ORDER BY d""").data()
+    return out + [
+        f"추출 상태: {status}, 버리거나 비운 항목 {sum(len(x.get('dropped', [])) for x in fx.values())}",
+        f"차량 {g['v']}대 (차량이 있는 보고서 {g['with_v']}/{g['rep']}), 종류: " + ", ".join(f"{t['t']} {t['n']}" for t in tt),
+        f"유형이 붙은 원인 {g['typed']}/{g['c']}. 주된 유형: " + ", ".join(f"{t['k']} {t['n']}" for t in types),
+        f"장소 {g['places']}곳, 노선 {g['lines']}개. 장소가 붙은 사고 {g['at']}, 노선이 붙은 사고 {g['on_line']}",
+        "둘 이상의 사고에 나온 차량 계열: " + ", ".join(f"{c['k']} {c['n']}건" for c in cls),
+        f"예시 질의(기준일 2025-11-06): 용산역 사고 {[(r['i'], r['d']) for r in yongsan]}, "
+        f"8500호대 기관차 사고 {len(k8500)}건 {[r['i'] for r in k8500]}",
+        f"원인 유형 목록: {', '.join(CAUSE_TYPES)}"]
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ext = _load_extract()
     drv = driver()
     try:
-        for block in (coverage(ext, drv), date_check(drv), gold_check(ext), recipient_check(ext), count_check(drv)):
+        for block in (coverage(ext, drv), date_check(drv), gold_check(ext), recipient_check(ext), count_check(drv),
+                      facts_check(drv)):
             print("\n".join(block), end="\n\n")
     finally:
         drv.close()
