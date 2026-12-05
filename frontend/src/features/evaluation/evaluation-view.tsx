@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDownRight, ArrowUpRight, Equal, Info } from "lucide-react";
+import { Tabs } from "radix-ui";
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { Badge } from "@/components/ui/badge";
@@ -246,7 +247,7 @@ export function EvaluationView() {
         {isSampleData && <Badge tone="warning">예시 수치 · 측정 결과 아님</Badge>}
         <span className="text-ink-muted">평가 질문 <strong className="text-ink">{run.cases.length}개</strong></span>
         <span className="text-ink-muted">자료 기준일 <strong className="tabular text-ink">{snapshot ? formatDate(snapshot.asOf) : run.snapshotId}</strong></span>
-        <span className="text-ink-muted">답변 모델·근거 분량 <strong className="text-ink">두 방식 동일</strong> (질문당 최대 {run.evidenceTokenBudget.toLocaleString("ko-KR")} 토큰)</span>
+        <details className="ml-auto"><summary className="font-semibold text-action">비교 조건</summary><p className="mt-2"><span className="text-ink-muted">답변 모델·근거 분량 <strong className="text-ink">두 방식 동일</strong> (질문당 최대 {run.evidenceTokenBudget.toLocaleString("ko-KR")} 토큰)</span></p></details>
       </section>
 
       <section aria-labelledby="headline-heading">
@@ -259,13 +260,18 @@ export function EvaluationView() {
         <p className="mt-3 flex items-start gap-2 text-sm text-ink-muted">
           <Info className="mt-0.5 size-4 shrink-0 text-ink-subtle" aria-hidden />
           <span>
-            대신 GraphRAG의 응답 시간 중앙값은 <strong className="tabular text-ink">{formatLatency(latency.graphrag)}</strong>로 기준선(<span className="tabular">{formatLatency(latency.baseline)}</span>)보다 길고,
+            GraphRAG의 응답 시간 중앙값은 <strong className="tabular text-ink">{formatLatency(latency.graphrag)}</strong>로 기준선(<span className="tabular">{formatLatency(latency.baseline)}</span>)보다 길고,
             질문당 비용은 <strong className="tabular text-ink">{formatCost(cost.graphrag)}</strong>로 기준선(<span className="tabular">{formatCost(cost.baseline)}</span>)의 <strong className="tabular text-ink">{(cost.graphrag / cost.baseline).toFixed(1)}배</strong>입니다.
           </span>
         </p>
       </section>
 
-      <div className="grid items-start gap-6 xl:grid-cols-2">
+      <Tabs.Root defaultValue="charts">
+        <Tabs.List aria-label="평가 상세 보기" className="analysis-tabs">
+          <Tabs.Trigger value="charts">유형별 분석</Tabs.Trigger>
+          <Tabs.Trigger value="cases">질문별 결과 · {run.cases.length}</Tabs.Trigger>
+        </Tabs.List>
+        <Tabs.Content value="charts"><div className="grid items-start gap-6 xl:grid-cols-2">
         <ChartCard
           title="질문 유형별 성공률"
           description="답할 수 있는 유형은 근거를 갖춘 정답, ‘자료 부족’ 유형은 적절한 보류를 성공으로 셉니다."
@@ -282,7 +288,8 @@ export function EvaluationView() {
         </ChartCard>
       </div>
 
-      <CaseList cases={run.cases} snapshotId={run.snapshotId} />
+      </Tabs.Content><Tabs.Content value="cases"><CaseList cases={run.cases} snapshotId={run.snapshotId} /></Tabs.Content>
+      </Tabs.Root>
     </div>
   );
 }

@@ -58,7 +58,7 @@ function ChangeBadge({ change, previousLabel }: { change: ClaimChange | undefine
   );
 }
 
-function ClaimItem({ answer, claim, context, change }: { answer: RetrievalAnswer; claim: AnswerClaim; context: AnswerContext; change: ClaimChange | undefined }) {
+function ClaimItem({ answer, claim, context, change, showIncident }: { showIncident: boolean; answer: RetrievalAnswer; claim: AnswerClaim; context: AnswerContext; change: ClaimChange | undefined }) {
   const dimmed = context.focusIncidentId !== null && !claim.incidentIds.includes(context.focusIncidentId);
   const focused = context.focusIncidentId !== null && !dimmed;
   const citations = claim.citationIds
@@ -89,9 +89,9 @@ function ClaimItem({ answer, claim, context, change }: { answer: RetrievalAnswer
               ))}
             </span>
           </p>
-          {(claim.incidentIds.length > 0 || visibleChange) && (
+          {((showIncident && claim.incidentIds.length > 0) || visibleChange) && (
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              {claim.incidentIds.map((id) => {
+              {showIncident && claim.incidentIds.map((id) => {
                 const incident = context.incidents.get(id);
                 return incident ? <IncidentMarker key={id} incident={incident} /> : null;
               })}
@@ -104,7 +104,7 @@ function ClaimItem({ answer, claim, context, change }: { answer: RetrievalAnswer
                 <ChevronRight className="size-3.5 transition-transform group-open/prev:rotate-90 motion-reduce:transition-none" aria-hidden />
                 {context.previousLabel ?? "이전 시점"}의 문장
               </summary>
-              <p className="mt-1 border-l-2 border-updated/30 pl-2.5 text-[0.8125rem] leading-6 text-ink-muted">
+              <p className="mt-1 rounded-md bg-surface px-3 py-2 text-[0.8125rem] leading-6 text-ink-muted">
                 <span className="sr-only">이전 문장: </span>
                 {visibleChange.previousText}
               </p>
@@ -126,6 +126,7 @@ function groupByIncident(claims: AnswerClaim[]) {
 }
 
 function ClaimList({ answer, context, diff }: { answer: RetrievalAnswer; context: AnswerContext; diff: AnswerDiff | null }) {
+  const multipleIncidents = new Set(answer.claims.flatMap(claim => claim.incidentIds)).size > 1;
   if (answer.claims.length === 0) {
     return <p className="rounded-xl bg-sunken/60 px-3 py-2.5 text-sm text-ink-muted">근거로 뒷받침한 주장이 없습니다.</p>;
   }
@@ -134,7 +135,7 @@ function ClaimList({ answer, context, diff }: { answer: RetrievalAnswer; context
     return (
       <ul className="-mx-3 space-y-0.5">
         {answer.claims.map((claim) => (
-          <ClaimItem key={claim.id} answer={answer} claim={claim} context={context} change={diff?.claims.get(claim.id)} />
+          <ClaimItem showIncident={multipleIncidents} key={claim.id} answer={answer} claim={claim} context={context} change={diff?.claims.get(claim.id)} />
         ))}
       </ul>
     );
@@ -164,7 +165,7 @@ function ClaimList({ answer, context, diff }: { answer: RetrievalAnswer; context
             </h5>
             <ul className="-mx-3 mt-1 space-y-0.5">
               {claims.map((claim) => (
-                <ClaimItem key={claim.id} answer={answer} claim={claim} context={context} change={diff?.claims.get(claim.id)} />
+                <ClaimItem showIncident={multipleIncidents} key={claim.id} answer={answer} claim={claim} context={context} change={diff?.claims.get(claim.id)} />
               ))}
             </ul>
           </section>
@@ -223,7 +224,7 @@ export function AnswerBody({
   const showDiff = context.showChanges && diff !== null;
   return (
     <>
-        <section aria-label="확인된 사실">
+        <section aria-label="확인된 사실" className="reading-block">
           <SectionLabel count={answer.claims.length}>확인된 사실</SectionLabel>
           <div className="mt-2">
             <ClaimList answer={answer} context={context} diff={diff} />
@@ -238,7 +239,7 @@ export function AnswerBody({
           )}
         </section>
 
-        <section aria-label="아직 확인할 수 없는 내용">
+        {(answer.unresolved.length > 0 || (showDiff && diff.resolved.length > 0)) && <section aria-label="아직 확인할 수 없는 내용" className="reading-block">
           <SectionLabel count={answer.unresolved.length}>아직 확인할 수 없는 내용</SectionLabel>
           {answer.unresolved.length === 0 ? (
             <p className="mt-2 text-[0.8125rem] leading-6 text-ink-subtle">
@@ -268,7 +269,7 @@ export function AnswerBody({
               </ul>
             </div>
           )}
-        </section>
+        </section>}
 
         {paths && (
           <section aria-label="관계 경로">

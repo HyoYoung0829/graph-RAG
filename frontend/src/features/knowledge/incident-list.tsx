@@ -33,12 +33,6 @@ export function IncidentList() {
 
   const columns = useMemo<ColumnDef<IncidentRow, unknown>[]>(() => [
     {
-      id: "code",
-      header: "사건 번호",
-      meta: { sortField: "code", className: "w-32" } satisfies SortableMeta<IncidentSort>,
-      cell: ({ row }) => <span className="font-mono text-xs text-ink-muted">{row.original.code}</span>,
-    },
-    {
       id: "title",
       header: "사건",
       cell: ({ row }) => (
@@ -49,6 +43,12 @@ export function IncidentList() {
           <p className="mt-0.5 text-xs text-ink-subtle">{row.original.line} · {row.original.station}</p>
         </div>
       ),
+    },
+    {
+      id: "code",
+      header: "사건 번호",
+      meta: { sortField: "code", className: "w-32" } satisfies SortableMeta<IncidentSort>,
+      cell: ({ row }) => <span className="font-mono text-xs text-ink-muted">{row.original.code}</span>,
     },
     { id: "category", header: "유형", cell: ({ row }) => <Badge tone="outline">{row.original.category}</Badge> },
     {

@@ -14,7 +14,7 @@ type NavItem = { href: string; label: string; icon: typeof Search; match: (path:
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "검색",
-    items: [{ href: "/", label: "질문하기", icon: MessageSquareText, match: (path) => path === "/" }],
+    items: [{ href: "/", label: "문서에 질문", icon: MessageSquareText, match: (path) => path === "/" }],
   },
   {
     label: "지식 베이스",
@@ -38,8 +38,8 @@ function Brand() {
     <Link href="/" className="flex items-center gap-2.5 rounded-lg">
       <BrandMark className="size-8 shrink-0" />
       <span className="leading-tight">
-        <span className="block text-[0.9375rem] font-bold tracking-[-0.02em]">철도사고 Graph RAG</span>
-        <span className="block text-xs text-ink-subtle">사내 조사보고서 검색</span>
+        <span className="block text-[0.9375rem] font-bold tracking-[-0.02em]">철도안전 자료실</span>
+        <span className="block text-xs text-ink-subtle">GraphRAG Workspace</span>
       </span>
     </Link>
   );
@@ -67,55 +67,27 @@ function SearchButton({ onOpen, className }: { onOpen: () => void; className?: s
       )}
     >
       <Search className="size-4" aria-hidden />
-      <span className="flex-1 text-left">사건·보고서·권고 찾기</span>
+      <span className="flex-1 text-left">자료 바로 찾기</span>
       <kbd className="rounded bg-sunken px-1.5 font-sans text-[0.6875rem] font-semibold text-ink-muted ring-1 ring-line">Ctrl K</kbd>
     </button>
   );
 }
 
-/** 넓은 화면의 왼쪽 사이드바. */
-export function SiteSidebar() {
+/** 데스크톱 상단 내비게이션. */
+export function WorkspaceBar() {
   const pathname = usePathname();
   const palette = useCommandPalette();
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-surface px-3 py-5 lg:flex">
+    <header className="workspace-bar">
       <SkipLink />
-      <div className="px-2"><Brand /></div>
-      <SearchButton onOpen={palette.open} className="mt-5" />
-      <nav aria-label="주요 화면" className="mt-5 space-y-5">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.label}>
-            <p className="px-2.5 text-[0.6875rem] font-semibold text-ink-subtle">{group.label}</p>
-            <ul className="mt-1 space-y-0.5">
-              {group.items.map((item) => {
-                const active = item.match(pathname);
-                const Icon = item.icon;
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors",
-                        active ? "bg-sunken font-semibold text-ink" : "text-ink-muted hover:bg-sunken/60 hover:text-ink",
-                      )}
-                    >
-                      <Icon className={cn("size-4 shrink-0", active ? "text-ink" : "text-ink-subtle")} aria-hidden />
-                      {item.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+      <Brand />
+      <nav aria-label="주요 화면">
+        {ALL_ITEMS.map(({href, label, match, icon: Icon}) => <Link key={href} href={href} aria-current={match(pathname) ? "page" : undefined}><Icon size={15} aria-hidden />{label}</Link>)}
       </nav>
-      <div className="mt-auto">
-        <SampleDataCard />
-      </div>
+      <div className="workspace-tools"><SearchButton onOpen={palette.open} /><SampleDataCard /></div>
       <CommandPalette open={palette.isOpen} onOpenChange={palette.setOpen} />
-    </aside>
+    </header>
   );
 }
 

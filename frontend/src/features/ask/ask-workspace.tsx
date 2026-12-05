@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, FileStack, GitFork, Layers3, ListChecks } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
+import type { ReportRow } from "@/domain/knowledge-types";
 import { StateMessage } from "@/components/ui/state-message";
 import { useResource } from "@/components/use-resource";
 import { dataSource, isSampleData } from "@/data-access";
@@ -18,15 +18,15 @@ import { useAsk } from "./use-ask";
 
 function ExampleList({ questions, onAsk }: { questions: ExampleQuestion[]; onAsk: (text: string) => void }) {
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line">
+    <ul className="question-grid">
       {questions.map((question) => (
         <li key={question.id}>
           <button
             type="button"
             onClick={() => onAsk(question.text)}
-            className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-paper"
+            className="question-tile group"
           >
-            <Badge tone="outline" className="w-[5.5rem] shrink-0 justify-center">{QUESTION_TYPE_LABEL[question.type]}</Badge>
+            <span className="question-type">{QUESTION_TYPE_LABEL[question.type]}</span>
             <span className="min-w-0 flex-1 text-sm font-medium">{question.text}</span>
             <ArrowRight className="size-4 shrink-0 text-ink-subtle transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
           </button>
@@ -36,8 +36,25 @@ function ExampleList({ questions, onAsk }: { questions: ExampleQuestion[]; onAsk
   );
 }
 
+type RecentQuestion = { text: string; at: string };
+
+function readQuestions(): RecentQuestion[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const value = JSON.parse(sessionStorage.getItem("rail-search.questions") ?? "[]");
+    return Array.isArray(value) ? value.filter(item => typeof item?.text === "string" && typeof item.at === "string").slice(0, 6) : [];
+  } catch { return []; }
+}
+
+function storeQuestions(items: RecentQuestion[]) {
+  try { sessionStorage.setItem("rail-search.questions", JSON.stringify(items)); } catch { /* Storage can be unavailable in private browsing. */ }
+}
+
 function AskEntry({
   stats,
+  recentReports,
+  recentQuestions,
+  onClearHistory,
   questions,
   snapshots,
   snapshotId,
@@ -45,38 +62,62 @@ function AskEntry({
   onSnapshotChange,
 }: {
   stats: CorpusStats;
+  recentReports: ReportRow[];
+  recentQuestions: RecentQuestion[];
+  onClearHistory: () => void;
   questions: ExampleQuestion[];
   snapshots: CorpusSnapshot[];
   snapshotId: string;
   onAsk: (text: string) => void;
   onSnapshotChange: (id: string) => void;
 }) {
+  const [showRecent, setShowRecent] = useState(recentQuestions.length > 0);
   return (
-    <div className="mx-auto max-w-2xl pt-2 lg:pt-12">
-      <h1 className="text-[1.75rem] font-bold leading-tight tracking-[-0.035em] sm:text-[2rem]">조사보고서에 질문하세요</h1>
-      <p className="mt-2 text-[0.9375rem] leading-7 text-ink-muted">
-        철도사고 조사보고서 <strong className="font-semibold text-ink">{stats.reports.toLocaleString("ko-KR")}건</strong>에서 답을 찾습니다. 답변의 문장마다 근거가 된 보고서와 쪽을 함께 보여주고, 보고서로 확인할 수 없는 내용은 따로 표시합니다.
-      </p>
-      <div className="mt-6">
+    <div className="search-desk">
+      <section className="search-cover">
+        <div className="cover-heading"><div>
+          
+          <h1>조사보고서 검색</h1>
+          <p className="cover-description">사고 원인과 안전권고를 질문하고, 답변의 근거가 된 문단을 확인하세요.</p>
+        </div>
+</div>
         <QuestionInput initialText="" snapshots={snapshots} snapshotId={snapshotId} onAsk={onAsk} onSnapshotChange={onSnapshotChange} />
-      </div>
-
-      <section aria-labelledby="examples-heading" className="mt-10">
-        <h2 id="examples-heading" className="text-sm font-semibold">예시 질문</h2>
-        {isSampleData && (
-          <p className="mt-1 text-xs leading-5 text-ink-subtle">
-            예시 데이터 모드에서는 답변을 생성하지 않고, 아래 질문(같은 핵심어를 담은 입력 포함)에만 미리 준비한 답변을 보여줍니다.
-          </p>
-        )}
-        <div className="mt-3"><ExampleList questions={questions} onAsk={onAsk} /></div>
+        <p className="cover-count"><FileStack size={14} aria-hidden /> 선택한 기준일의 검색 대상 <strong>{snapshots.find(item => item.id === snapshotId)?.documentIds.length}건</strong></p>
       </section>
+      <section className="desk-examples" aria-labelledby="examples-heading">
+        <div className="question-switcher">
+          <h2 id="examples-heading" className="sr-only">질문 목록</h2>
+          <button type="button" aria-pressed={!showRecent} onClick={() => setShowRecent(false)}>업무별 질문</button>
+          <button type="button" aria-pressed={showRecent} onClick={() => setShowRecent(true)}>최근 질문 <span>{recentQuestions.length}</span></button>
+        </div>
+        {showRecent ? <>
+          {recentQuestions.length ? <><ul className="question-grid">{recentQuestions.map(item => (
+            <li key={JSON.stringify([item.text,item.at])}><Link className="recent-question" href={{pathname:"/",query:{q:item.text,at:item.at}}}>
+              <span>{item.text}</span><small>{snapshots.find(snapshot => snapshot.id === item.at)?.label}</small><ArrowUpRight size={15} aria-hidden />
+            </Link></li>
+          ))}</ul><button className="history-clear" type="button" onClick={onClearHistory}>기록 지우기</button></> :
+            <p className="history-empty">이 탭에서 검색한 질문이 여기에 표시됩니다.</p>}
+        </> : <>
+          <ExampleList questions={questions} onAsk={onAsk} />
+          {isSampleData && <p className="desk-note mt-3">예시 질문으로 답변과 원문 근거를 확인할 수 있습니다.</p>}
+        </>}
+      </section>
+      <aside className="collection"><h2 className="desk-title">자료 보관함</h2>
 
-      <p className="mt-8 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-subtle">
-        <span>사건 <Link href="/incidents" className="font-semibold text-ink hover:underline">{stats.incidents.toLocaleString("ko-KR")}건</Link></span>
-        <span>안전권고 <Link href="/recommendations" className="font-semibold text-ink hover:underline">{stats.recommendations.toLocaleString("ko-KR")}건</Link></span>
-        <span>보고서 <Link href="/reports" className="font-semibold text-ink hover:underline">{stats.reports.toLocaleString("ko-KR")}건</Link></span>
-        <span className="tabular">마지막 공개 보고서 {formatDate(stats.latestPublishedAt)}</span>
-      </p>
+        {[
+          { label: "조사보고서", href: "/reports", count: stats.reports, icon: BookOpen },
+          { label: "사건 기록", href: "/incidents", count: stats.incidents, icon: Layers3 },
+          { label: "안전권고", href: "/recommendations", count: stats.recommendations, icon: ListChecks },
+        ].map(({label,href,count,icon: Icon}) => <Link key={href} href={href} className="collection-row"><Icon size={19} aria-hidden/><span>{label}</span><strong>{count}</strong><ArrowUpRight size={13} aria-hidden/></Link>)}
+        <Link href="/graph" className="graph-entry"><GitFork size={18} aria-hidden/> 지식 그래프 탐색 <ArrowRight size={15} aria-hidden/></Link>
+        <section className="recent-reports">
+          <h2 className="desk-title">최근 공개 보고서</h2>
+          {recentReports.map(report => <Link key={report.id} href={`/reports/${report.id}`} className="report-preview">
+            <span className="document-icon" aria-hidden><span>보고서</span><i /><i /><i /></span>
+            <span><small className="report-ref">{report.reportNumber}</small><strong>{report.title}</strong><small>{formatDate(report.publishedAt)} · {report.kind === "interim_report" ? "중간 조사 결과" : "최종 보고서"}</small></span>
+          </Link>)}
+        </section>
+      </aside>
     </div>
   );
 }
@@ -123,12 +164,13 @@ export function AskWorkspace() {
   const meta = useResource(
     "ask-meta",
     async (options) => {
-      const [snapshots, questions, stats] = await Promise.all([
+      const [snapshots, questions, stats, reports] = await Promise.all([
         dataSource.listSnapshots(options),
         dataSource.listExampleQuestions(options),
         dataSource.getCorpusStats(options),
+        dataSource.listReports({ page: 1, pageSize: 3, sort: { field: "publishedAt", direction: "desc" } }, options),
       ]);
-      return { snapshots, questions, stats };
+      return { snapshots, questions, stats, recentReports: reports.items };
     },
     { applyScenario: false },
   );
@@ -138,6 +180,7 @@ export function AskWorkspace() {
   const snapshot = snapshots.find((item) => item.id === requestedSnapshotId) ?? snapshots[snapshots.length - 1] ?? null;
   const { resource, retry } = useAsk(text, snapshot, snapshots);
   const focusResult = useRef(false);
+  const [recentQuestions, setRecentQuestions] = useState(readQuestions);
 
   useEffect(() => {
     if (!focusResult.current || resource.status !== "ready") return;
@@ -175,11 +218,16 @@ export function AskWorkspace() {
   }
 
   const { questions, stats } = meta.resource.data;
-  const ask = (value: string) => navigate({ q: value, at: snapshot.id }, "push");
+  const ask = (value: string) => {
+    const items = [{text:value, at:snapshot.id}, ...recentQuestions.filter(item => item.text !== value || item.at !== snapshot.id)].slice(0, 6);
+    setRecentQuestions(items);
+    storeQuestions(items);
+    navigate({ q: value, at: snapshot.id }, "push");
+  };
   const changeSnapshot = (id: string) => navigate({ at: id }, "replace");
 
   if (!text) {
-    return <AskEntry stats={stats} questions={questions} snapshots={snapshots} snapshotId={snapshot.id} onAsk={ask} onSnapshotChange={changeSnapshot} />;
+    return <AskEntry recentQuestions={recentQuestions} onClearHistory={() => {setRecentQuestions([]);storeQuestions([]);}} recentReports={meta.resource.data.recentReports} stats={stats} questions={questions} snapshots={snapshots} snapshotId={snapshot.id} onAsk={ask} onSnapshotChange={changeSnapshot} />;
   }
 
   // 같은 질문의 기준일만 바꿀 때는 새 답변이 올 때까지 직전 답변을 흐리게 유지해 화면이 튀지 않게 한다.
@@ -189,7 +237,7 @@ export function AskWorkspace() {
 
   return (
     <div className="space-y-8">
-      <QuestionInput compact initialText={text} snapshots={snapshots} snapshotId={snapshot.id} onAsk={ask} onSnapshotChange={changeSnapshot} />
+      <div className="result-navigation"><Link href="/">← 문서 검색</Link><details key={text}><summary>질문·기준일 변경</summary><QuestionInput compact initialText={text} snapshots={snapshots} snapshotId={snapshot.id} onAsk={ask} onSnapshotChange={changeSnapshot} /></details></div>
 
       <p role="status" className="sr-only">
         {data?.outcome.status === "answered" && !refreshing && "답변을 불러왔습니다."}

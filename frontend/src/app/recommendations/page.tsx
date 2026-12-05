@@ -11,7 +11,7 @@ export default function RecommendationsPage() {
     <>
       <PageHeader
         title="안전권고"
-        description="조사보고서가 기관에 요구한 개선 사항입니다. ‘이행 기록’은 수집한 자료에 이행 관련 기록이 있는지만 나타내며, 실제 이행 완료를 뜻하지 않습니다."
+        description="기관별 개선 요구와 관련 사건을 조회합니다. 이행 기록은 자료의 유무를 나타내며, 완료 여부와는 다릅니다."
       />
       <Suspense fallback={<p role="status" className="text-sm text-ink-muted">안전권고 목록을 준비하는 중입니다…</p>}>
         <RecommendationList />

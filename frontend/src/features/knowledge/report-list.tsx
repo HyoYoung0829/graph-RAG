@@ -34,7 +34,7 @@ function StatusTiles({ selected, onSelect }: { selected: string | undefined; onS
   const { resource } = useResource("corpus-stats", (options) => dataSource.getCorpusStats(options), { applyScenario: false });
   const stats = resource.status === "ready" ? resource.data : null;
   return (
-    <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="report-status grid sm:grid-cols-2 lg:grid-cols-4">
       {STATUS_TILES.map(({ status, label, hint, icon: Icon }) => {
         const count = stats ? (status ? stats.processing[status] : stats.reports) : null;
         const active = (selected ?? null) === status;
@@ -74,12 +74,6 @@ export function ReportList() {
 
   const columns = useMemo<ColumnDef<ReportRow, unknown>[]>(() => [
     {
-      id: "reportNumber",
-      header: "보고서 번호",
-      meta: { sortField: "reportNumber", className: "whitespace-nowrap" } satisfies SortableMeta<ReportSort>,
-      cell: ({ row }) => <span className="font-mono text-xs text-ink-muted">{row.original.reportNumber}</span>,
-    },
-    {
       id: "title",
       header: "제목",
       cell: ({ row }) => (
@@ -88,6 +82,12 @@ export function ReportList() {
           <p className="mt-0.5 font-mono text-[0.6875rem] text-ink-subtle">{row.original.incidentCodes.join(", ")}</p>
         </div>
       ),
+    },
+    {
+      id: "reportNumber",
+      header: "보고서 번호",
+      meta: { sortField: "reportNumber", className: "whitespace-nowrap" } satisfies SortableMeta<ReportSort>,
+      cell: ({ row }) => <span className="font-mono text-xs text-ink-muted">{row.original.reportNumber}</span>,
     },
     { id: "kind", header: "종류", cell: ({ row }) => <DocumentKindBadge kind={row.original.kind} /> },
     {

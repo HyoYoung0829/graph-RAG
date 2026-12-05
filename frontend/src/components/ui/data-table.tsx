@@ -54,7 +54,7 @@ export function DataTable<T, S extends string>({
   const to = page ? Math.min(page.page * page.pageSize, total) : 0;
 
   return (
-    <div className="overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line">
+    <><h2 className="results-heading">{caption} {page && <span>{total.toLocaleString()}건</span>}</h2><div className="register-table">
       <div className={cn("relative overflow-x-auto transition-opacity", loading && page && "opacity-60")} aria-busy={loading || undefined}>
         <table className="w-full min-w-[44rem] text-left text-sm">
           <caption className="sr-only">{caption}</caption>
@@ -154,6 +154,6 @@ export function DataTable<T, S extends string>({
           </button>
         </nav>
       </div>
-    </div>
+    </div></>
   );
 }
