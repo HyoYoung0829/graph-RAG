@@ -39,11 +39,17 @@ WHERE rep.report_kind = '최종'
 RETURN rep.report_id, x.rec_id, x.text"""
 
 
-def final_cause(place: str, as_of: str) -> str:
-    """기준일까지 공개된 보고서가 밝힌 원인. 중간보고서만 있으면 빈 결과(아직 확정 안 됨)."""
+def final_cause(place: str, as_of: str, main_only: bool = True) -> str:
+    """기준일까지 공개된 보고서가 밝힌 주원인. 중간보고서만 있으면 빈 결과(아직 확정 안 됨).
+
+    2026-12-06 고침: 처음에는 기여요인까지 넣었으나, 시점 질문의 기존 정답 문장(rail_temporal_dev)은 모두 주원인만
+    말한다. "최종 주원인"(time-06)은 주원인과 같은 집합(exact), "최종 사고원인"(time-02·04)은 주원인을 포함하면
+    맞음(recall, 기여요인까지 내도 틀리지 않음)으로 바꿨다. 개발용 정답만 고쳤고 최종 정답은 그대로다.
+    """
+    kind = " {kind: '주원인'}" if main_only else ""
     return f"""MATCH (rep:Report)-[:ABOUT]->(i:Incident)-[:AT]->(:Place {{name: '{place}'}})
 WHERE rep.published_date <= '{as_of}' AND i.accident_date >= '2019-01-01'
-MATCH (rep)-[:FOUND_CAUSE]->(c:Cause)
+MATCH (rep)-[:FOUND_CAUSE]->(c:Cause{kind})
 RETURN rep.report_id, rep.report_kind, c.cause_id, c.kind, c.text"""
 
 
@@ -59,10 +65,10 @@ ITEMS = [
     # --- dev: 시점 질문 (rail_temporal_dev). 기준일까지 공개된 보고서만 쓴다 ---
     {"id": "time-01", "set": "dev", "kind": "causes", "match": "exact", "cypher": final_cause("상계역", "2021-07-15"),
      "note": "중간보고서만 공개된 때라 원인이 없어야 한다(빈 집합)."},
-    {"id": "time-02", "set": "dev", "kind": "causes", "match": "exact", "cypher": final_cause("상계역", "2021-08-04")},
+    {"id": "time-02", "set": "dev", "kind": "causes", "match": "recall", "cypher": final_cause("상계역", "2021-08-04")},
     {"id": "time-03", "set": "dev", "kind": "causes", "match": "exact", "cypher": final_cause("발산역", "2021-06-15"),
      "note": "중간보고서만 공개된 때라 원인이 없어야 한다(빈 집합)."},
-    {"id": "time-04", "set": "dev", "kind": "causes", "match": "exact", "cypher": final_cause("발산역", "2021-08-04")},
+    {"id": "time-04", "set": "dev", "kind": "causes", "match": "recall", "cypher": final_cause("발산역", "2021-08-04")},
     {"id": "time-05", "set": "dev", "kind": "causes", "match": "exact", "cypher": final_cause("수락산역", "2020-04-01"),
      "note": "중간보고서만 공개된 때라 원인이 없어야 한다(빈 집합)."},
     {"id": "time-06", "set": "dev", "kind": "causes", "match": "exact", "cypher": final_cause("수락산역", "2020-11-26")},
