@@ -130,11 +130,11 @@ dev-11             기준일 -          {'places': ['서울역'], 'accident_type
 O dev-01-original  recs    기대 3 결과 3
 O dev-02-original  causes  기대 6 결과 6
 O time-01          causes  기대 0 결과 0
-O time-02          causes  기대 2 결과 2
+O time-02          causes  기대 1 결과 1
 O time-03          causes  기대 0 결과 0
-O time-04          causes  기대 2 결과 2
+O time-04          causes  기대 1 결과 1
 O time-05          causes  기대 0 결과 0
-O time-06          causes  기대 5 결과 5
+O time-06          causes  기대 1 결과 1
 O s1-4             same_place 용산역 기준일 2025-11-06 → ['I155296']
 
 ## 3. 가지 2 비슷한 사고: 용산역 화물열차 탈선 당일(2025-11-06), 질문 속성으로 찾기

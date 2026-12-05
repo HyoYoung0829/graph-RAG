@@ -19,13 +19,13 @@ from .aggregate import aggregate
 from .metapath import expand
 from .similar import similar_to_features
 
-# (질문 ID, 출발 사고, 메타패스, 끝에서 거꾸로 몇 번째 노드가 정답 종류인지, 걸러낼 기관)
+# (질문 ID, 출발 사고, 메타패스, 끝에서 거꾸로 몇 번째 노드가 정답 종류인지, 거르기: 기관 이름 또는 원인 종류)
 REGRESSION = [
     ("dev-01-original", ["I268424"], "recs", -2, "성신양회"),
     ("dev-02-original", ["I258420", "I261010"], "causes", -1, None),
-    ("time-01", ["I245743"], "causes", -1, None), ("time-02", ["I245743"], "causes", -1, None),
-    ("time-03", ["I245181"], "causes", -1, None), ("time-04", ["I245181"], "causes", -1, None),
-    ("time-05", ["I241417"], "causes", -1, None), ("time-06", ["I241417"], "causes", -1, None),
+    ("time-01", ["I245743"], "causes", -1, "주원인"), ("time-02", ["I245743"], "causes", -1, "주원인"),
+    ("time-03", ["I245181"], "causes", -1, "주원인"), ("time-04", ["I245181"], "causes", -1, "주원인"),
+    ("time-05", ["I241417"], "causes", -1, "주원인"), ("time-06", ["I241417"], "causes", -1, "주원인"),
 ]
 
 
@@ -54,7 +54,11 @@ def main() -> None:
         gold = {json.loads(l)["id"]: json.loads(l) for l in GOLD.read_text(encoding="utf-8").splitlines() if l.strip()}
         for qid, starts, mp, pos, org in REGRESSION:
             paths = expand(drv, starts, mp, gold[qid].get("as_of"))
-            if org:
+            if org == "주원인":
+                with drv.session() as s:
+                    main = {r["k"] for r in s.run("MATCH (c:Cause {kind: '주원인'}) RETURN c.cause_id AS k")}
+                paths = [p for p in paths if p["path"][-1]["key"] in main]
+            elif org:
                 paths = [p for p in paths if p["path"][-1]["key"] == org]
             got = sorted({p["path"][pos]["key"] for p in paths})
             want = gold[qid]["expected_ids"]
