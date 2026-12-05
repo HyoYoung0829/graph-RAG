@@ -15,6 +15,7 @@ python evaluation/synthetic/scripts/fill_prompts.py next         # 앞 문서가
 python evaluation/synthetic/scripts/fill_prompts.py 05           # 정답 작성 프롬프트
 python evaluation/synthetic/scripts/run_codex.py 05_answer --effort high answers
 python evaluation/synthetic/scripts/check_answers.py             # 형식·근거 검사 → v0/answers.jsonl
+python evaluation/synthetic/scripts/make_review.py              # 사람 검수 페이지 → v0/review.html (커밋 안 함)
 ```
 
 ## 파일
