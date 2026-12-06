@@ -1,0 +1,3107 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "철도사고 Graph RAG API",
+  "description": "ARAIB 철도사고 조사보고서와 합성 사내 문서로 만든 지식 그래프·검색·답변 API",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/api/health": {
+   "get": {
+    "summary": "Health",
+    "operationId": "health_api_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Health Api Health Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/stats": {
+   "get": {
+    "summary": "Get Stats",
+    "operationId": "get_stats_api_stats_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Stats"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/facets": {
+   "get": {
+    "summary": "Get Facets",
+    "operationId": "get_facets_api_facets_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Facets"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/incidents": {
+   "get": {
+    "summary": "List Incidents",
+    "operationId": "list_incidents_api_incidents_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "accident_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Accident Type"
+      }
+     },
+     {
+      "name": "line",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Line"
+      }
+     },
+     {
+      "name": "operator",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Operator"
+      }
+     },
+     {
+      "name": "place",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Place"
+      }
+     },
+     {
+      "name": "year",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Year"
+      }
+     },
+     {
+      "name": "freight",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Freight"
+      }
+     },
+     {
+      "name": "has_final",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Has Final"
+      }
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "accident_date",
+        "first_published",
+        "recommendation_count",
+        "title"
+       ],
+       "type": "string",
+       "default": "accident_date",
+       "title": "Sort"
+      }
+     },
+     {
+      "name": "order",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "asc",
+        "desc"
+       ],
+       "type": "string",
+       "default": "desc",
+       "title": "Order"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1,
+       "title": "Page"
+      }
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 20,
+       "title": "Page Size"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_IncidentRow_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/incidents/{incident_id}": {
+   "get": {
+    "summary": "Get Incident",
+    "operationId": "get_incident_api_incidents__incident_id__get",
+    "parameters": [
+     {
+      "name": "incident_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Incident Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IncidentDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/reports": {
+   "get": {
+    "summary": "List Reports",
+    "operationId": "list_reports_api_reports_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "report_kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Report Kind"
+      }
+     },
+     {
+      "name": "year",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Year"
+      }
+     },
+     {
+      "name": "incident_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Incident Id"
+      }
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "published_date",
+        "report_no",
+        "accident_date"
+       ],
+       "type": "string",
+       "default": "published_date",
+       "title": "Sort"
+      }
+     },
+     {
+      "name": "order",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "asc",
+        "desc"
+       ],
+       "type": "string",
+       "default": "desc",
+       "title": "Order"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1,
+       "title": "Page"
+      }
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 20,
+       "title": "Page Size"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_ReportRow_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/reports/{report_id}": {
+   "get": {
+    "summary": "Get Report",
+    "operationId": "get_report_api_reports__report_id__get",
+    "parameters": [
+     {
+      "name": "report_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Report Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/recommendations": {
+   "get": {
+    "summary": "List Recommendations",
+    "operationId": "list_recommendations_api_recommendations_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "organization",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Organization"
+      }
+     },
+     {
+      "name": "urgent",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Urgent"
+      }
+     },
+     {
+      "name": "year",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Year"
+      }
+     },
+     {
+      "name": "incident_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Incident Id"
+      }
+     },
+     {
+      "name": "report_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Report Id"
+      }
+     },
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "주면 이날 기준 이행 상태를 붙인다",
+       "title": "As Of"
+      },
+      "description": "주면 이날 기준 이행 상태를 붙인다"
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "기록 없음",
+          "계획만 있음",
+          "작업 기록, 점검 전",
+          "미흡 판정",
+          "재조치 중",
+          "점검 적합(점검 범위만 확인)"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "as_of와 함께 쓴다",
+       "title": "Status"
+      },
+      "description": "as_of와 함께 쓴다"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "published_date",
+        "rec_id"
+       ],
+       "type": "string",
+       "default": "published_date",
+       "title": "Sort"
+      }
+     },
+     {
+      "name": "order",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "asc",
+        "desc"
+       ],
+       "type": "string",
+       "default": "desc",
+       "title": "Order"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1,
+       "title": "Page"
+      }
+     },
+     {
+      "name": "page_size",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 20,
+       "title": "Page Size"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_RecommendationRow_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/recommendations/{rec_id}": {
+   "get": {
+    "summary": "Get Recommendation",
+    "operationId": "get_recommendation_api_recommendations__rec_id__get",
+    "parameters": [
+     {
+      "name": "rec_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Rec Id"
+      }
+     },
+     {
+      "name": "as_of",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "As Of"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RecommendationDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/organizations": {
+   "get": {
+    "summary": "List Organizations",
+    "operationId": "list_organizations_api_organizations_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/OrganizationCount"
+         },
+         "type": "array",
+         "title": "Response List Organizations Api Organizations Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/graph/neighborhood": {
+   "get": {
+    "summary": "Graph Neighborhood",
+    "operationId": "graph_neighborhood_api_graph_neighborhood_get",
+    "parameters": [
+     {
+      "name": "node_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "'라벨:키' (예: Incident:I268424)",
+       "title": "Node Id"
+      },
+      "description": "'라벨:키' (예: Incident:I268424)"
+     },
+     {
+      "name": "depth",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 2,
+       "minimum": 1,
+       "default": 1,
+       "title": "Depth"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 2000,
+       "minimum": 1,
+       "default": 300,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "labels",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "enum": [
+           "Incident",
+           "Report",
+           "Cause",
+           "Recommendation",
+           "Organization",
+           "Place",
+           "Line",
+           "Vehicle",
+           "VehicleClass",
+           "CauseType",
+           "InternalDoc",
+           "Person",
+           "Unit"
+          ],
+          "type": "string"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "이 라벨의 노드만 넓힌다",
+       "title": "Labels"
+      },
+      "description": "이 라벨의 노드만 넓힌다"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Graph"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/graph/overview": {
+   "get": {
+    "summary": "Graph Overview",
+    "operationId": "graph_overview_api_graph_overview_get",
+    "parameters": [
+     {
+      "name": "labels",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "Incident",
+         "Report",
+         "Cause",
+         "Recommendation",
+         "Organization",
+         "Place",
+         "Line",
+         "Vehicle",
+         "VehicleClass",
+         "CauseType",
+         "InternalDoc",
+         "Person",
+         "Unit"
+        ],
+        "type": "string"
+       },
+       "default": [
+        "Incident",
+        "Report",
+        "Organization"
+       ],
+       "title": "Labels"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 10000,
+       "minimum": 1,
+       "default": 3000,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Graph"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/ask": {
+   "post": {
+    "summary": "Ask",
+    "operationId": "ask_api_ask_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AskRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AskResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/evaluation/runs": {
+   "get": {
+    "summary": "List Runs",
+    "operationId": "list_runs_api_evaluation_runs_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/EvaluationRun"
+         },
+         "type": "array",
+         "title": "Response List Runs Api Evaluation Runs Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/evaluation/runs/{run_id}": {
+   "get": {
+    "summary": "Get Run",
+    "operationId": "get_run_api_evaluation_runs__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EvaluationRunDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/evaluation/questions": {
+   "get": {
+    "summary": "List Questions",
+    "operationId": "list_questions_api_evaluation_questions_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/EvaluationQuestion"
+         },
+         "type": "array",
+         "title": "Response List Questions Api Evaluation Questions Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AskRequest": {
+    "properties": {
+     "question": {
+      "type": "string",
+      "title": "Question"
+     },
+     "as_of": {
+      "type": "string",
+      "title": "As Of",
+      "description": "기준일. 이날까지 공개된 보고서와 작성된 사내 문서만 쓴다"
+     },
+     "context": {
+      "type": "string",
+      "title": "Context",
+      "description": "사용자 상황",
+      "default": ""
+     },
+     "history": {
+      "items": {
+       "$ref": "#/components/schemas/Turn"
+      },
+      "type": "array",
+      "title": "History",
+      "description": "같은 대화의 앞 질문과 답"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "graph_auto",
+       "vector"
+      ],
+      "title": "Method",
+      "default": "graph_auto"
+     },
+     "verify": {
+      "type": "boolean",
+      "title": "Verify",
+      "description": "8단계 검증기를 붙일지(기본 끔, 효과 없음이 확인됨)",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "question",
+     "as_of"
+    ],
+    "title": "AskRequest"
+   },
+   "AskResponse": {
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "answer",
+       "clarify",
+       "invalid"
+      ],
+      "title": "Action"
+     },
+     "answer": {
+      "type": "string",
+      "title": "Answer"
+     },
+     "basis": {
+      "type": "string",
+      "title": "Basis"
+     },
+     "note": {
+      "type": "string",
+      "title": "Note"
+     },
+     "clarify_question": {
+      "type": "string",
+      "title": "Clarify Question"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text",
+      "description": "화면에 그대로 보여 줄 답 글(답·근거·참고)"
+     },
+     "citations": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Citations",
+      "description": "인용한 근거 번호(Evidence.index)"
+     },
+     "evidence": {
+      "items": {
+       "$ref": "#/components/schemas/Evidence"
+      },
+      "type": "array",
+      "title": "Evidence"
+     },
+     "branches": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Branches",
+      "description": "라우터가 고른 검색 가지"
+     },
+     "route_reason": {
+      "type": "string",
+      "title": "Route Reason"
+     },
+     "branch_notes": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "title": "Branch Notes"
+     },
+     "verify_problems": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Verify Problems"
+     },
+     "revised": {
+      "type": "boolean",
+      "title": "Revised",
+      "default": false
+     },
+     "seconds": {
+      "type": "number",
+      "title": "Seconds"
+     },
+     "versions": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Versions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "action",
+     "answer",
+     "basis",
+     "note",
+     "clarify_question",
+     "text",
+     "citations",
+     "evidence",
+     "branches",
+     "route_reason",
+     "branch_notes",
+     "seconds",
+     "versions"
+    ],
+    "title": "AskResponse"
+   },
+   "Cause": {
+    "properties": {
+     "cause_id": {
+      "type": "string",
+      "title": "Cause Id"
+     },
+     "report_id": {
+      "type": "string",
+      "title": "Report Id"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind",
+      "description": "주원인, 기여요인"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "page": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page"
+     },
+     "types": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Types",
+      "description": "원인 유형(정해진 9개 중)"
+     },
+     "equipment": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Equipment",
+      "description": "원인에 관련된 설비·부품"
+     },
+     "evidence_chunk_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Evidence Chunk Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "cause_id",
+     "report_id",
+     "kind",
+     "text",
+     "page",
+     "types",
+     "equipment",
+     "evidence_chunk_ids"
+    ],
+    "title": "Cause"
+   },
+   "Chunk": {
+    "properties": {
+     "chunk_id": {
+      "type": "string",
+      "title": "Chunk Id"
+     },
+     "order": {
+      "type": "integer",
+      "title": "Order"
+     },
+     "page_start": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page Start"
+     },
+     "page_end": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page End"
+     },
+     "section_path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Section Path"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind",
+      "description": "text, table"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     }
+    },
+    "type": "object",
+    "required": [
+     "chunk_id",
+     "order",
+     "page_start",
+     "page_end",
+     "section_path",
+     "kind",
+     "text"
+    ],
+    "title": "Chunk"
+   },
+   "EvaluationCase": {
+    "properties": {
+     "method": {
+      "type": "string",
+      "title": "Method"
+     },
+     "question_id": {
+      "type": "string",
+      "title": "Question Id"
+     },
+     "question": {
+      "type": "string",
+      "title": "Question"
+     },
+     "as_of": {
+      "type": "string",
+      "title": "As Of"
+     },
+     "answerability": {
+      "type": "string",
+      "title": "Answerability",
+      "description": "A 답, B 일부 답, C 보류, D 단정 금지"
+     },
+     "expected_dialogue": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Dialogue"
+     },
+     "branches": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Branches"
+     },
+     "first_action": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "First Action"
+     },
+     "final_text": {
+      "type": "string",
+      "title": "Final Text"
+     },
+     "judgement": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Judgement"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "method",
+     "question_id",
+     "question",
+     "as_of",
+     "answerability",
+     "expected_dialogue",
+     "branches",
+     "first_action",
+     "final_text",
+     "judgement"
+    ],
+    "title": "EvaluationCase"
+   },
+   "EvaluationQuestion": {
+    "properties": {
+     "question_id": {
+      "type": "string",
+      "title": "Question Id"
+     },
+     "question": {
+      "type": "string",
+      "title": "Question"
+     },
+     "as_of": {
+      "type": "string",
+      "title": "As Of"
+     },
+     "scenario": {
+      "type": "string",
+      "title": "Scenario"
+     },
+     "context": {
+      "type": "string",
+      "title": "Context"
+     },
+     "follows": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Follows"
+     },
+     "answerability": {
+      "type": "string",
+      "title": "Answerability"
+     }
+    },
+    "type": "object",
+    "required": [
+     "question_id",
+     "question",
+     "as_of",
+     "scenario",
+     "context",
+     "follows",
+     "answerability"
+    ],
+    "title": "EvaluationQuestion"
+   },
+   "EvaluationRun": {
+    "properties": {
+     "run_id": {
+      "type": "string",
+      "title": "Run Id",
+      "description": "결과 파일 이름(확장자 없음)"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date"
+     },
+     "methods": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Methods"
+     },
+     "prompt_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prompt Version"
+     },
+     "route_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Route Version"
+     },
+     "judged": {
+      "type": "boolean",
+      "title": "Judged"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run_id",
+     "date",
+     "methods",
+     "prompt_version",
+     "route_version",
+     "judged",
+     "note"
+    ],
+    "title": "EvaluationRun"
+   },
+   "EvaluationRunDetail": {
+    "properties": {
+     "run": {
+      "$ref": "#/components/schemas/EvaluationRun"
+     },
+     "summary": {
+      "items": {
+       "$ref": "#/components/schemas/MethodSummary"
+      },
+      "type": "array",
+      "title": "Summary"
+     },
+     "cases": {
+      "items": {
+       "$ref": "#/components/schemas/EvaluationCase"
+      },
+      "type": "array",
+      "title": "Cases"
+     }
+    },
+    "type": "object",
+    "required": [
+     "run",
+     "summary",
+     "cases"
+    ],
+    "title": "EvaluationRunDetail"
+   },
+   "Evidence": {
+    "properties": {
+     "index": {
+      "type": "integer",
+      "title": "Index",
+      "description": "답의 citations가 가리키는 번호(1부터)"
+     },
+     "chunk_id": {
+      "type": "string",
+      "title": "Chunk Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "report",
+       "internal",
+       "graph"
+      ],
+      "title": "Kind"
+     },
+     "source_id": {
+      "type": "string",
+      "title": "Source Id",
+      "description": "보고서 번호(게시판), 사내 문서번호, 또는 '그래프'"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date",
+      "description": "보고서 공개일 또는 사내 문서 작성일"
+     },
+     "pages": {
+      "type": "string",
+      "title": "Pages"
+     },
+     "section": {
+      "type": "string",
+      "title": "Section"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     }
+    },
+    "type": "object",
+    "required": [
+     "index",
+     "chunk_id",
+     "kind",
+     "source_id",
+     "title",
+     "date",
+     "pages",
+     "section",
+     "text"
+    ],
+    "title": "Evidence"
+   },
+   "Facets": {
+    "properties": {
+     "accident_types": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Accident Types"
+     },
+     "lines": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Lines"
+     },
+     "operators": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Operators"
+     },
+     "organizations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Organizations"
+     },
+     "places": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Places"
+     },
+     "incident_years": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Incident Years"
+     },
+     "report_years": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Report Years"
+     },
+     "report_kinds": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Report Kinds"
+     },
+     "cause_types": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Cause Types"
+     },
+     "rec_statuses": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Rec Statuses"
+     }
+    },
+    "type": "object",
+    "required": [
+     "accident_types",
+     "lines",
+     "operators",
+     "organizations",
+     "places",
+     "incident_years",
+     "report_years",
+     "report_kinds",
+     "cause_types",
+     "rec_statuses"
+    ],
+    "title": "Facets"
+   },
+   "Graph": {
+    "properties": {
+     "nodes": {
+      "items": {
+       "$ref": "#/components/schemas/GraphNode"
+      },
+      "type": "array",
+      "title": "Nodes"
+     },
+     "edges": {
+      "items": {
+       "$ref": "#/components/schemas/GraphEdge"
+      },
+      "type": "array",
+      "title": "Edges"
+     },
+     "truncated": {
+      "type": "boolean",
+      "title": "Truncated",
+      "description": "limit에 걸려 일부만 돌려줬는지"
+     }
+    },
+    "type": "object",
+    "required": [
+     "nodes",
+     "edges",
+     "truncated"
+    ],
+    "title": "Graph"
+   },
+   "GraphEdge": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "target": {
+      "type": "string",
+      "title": "Target"
+     },
+     "type": {
+      "type": "string",
+      "title": "Type",
+      "description": "관계 이름 (ABOUT, ISSUED, TO, FOUND_CAUSE, ADDRESSES 등)"
+     },
+     "props": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Props"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "source",
+     "target",
+     "type",
+     "props"
+    ],
+    "title": "GraphEdge"
+   },
+   "GraphNode": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id",
+      "description": "'라벨:키' (예: Incident:I268424)"
+     },
+     "label": {
+      "type": "string",
+      "enum": [
+       "Incident",
+       "Report",
+       "Cause",
+       "Recommendation",
+       "Organization",
+       "Place",
+       "Line",
+       "Vehicle",
+       "VehicleClass",
+       "CauseType",
+       "InternalDoc",
+       "Person",
+       "Unit"
+      ],
+      "title": "Label"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "화면에 쓸 이름"
+     },
+     "props": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Props"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "label",
+     "name",
+     "props"
+    ],
+    "title": "GraphNode"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "IncidentDetail": {
+    "properties": {
+     "incident": {
+      "$ref": "#/components/schemas/IncidentRow"
+     },
+     "reports": {
+      "items": {
+       "$ref": "#/components/schemas/ReportRow"
+      },
+      "type": "array",
+      "title": "Reports"
+     },
+     "causes": {
+      "items": {
+       "$ref": "#/components/schemas/Cause"
+      },
+      "type": "array",
+      "title": "Causes"
+     },
+     "recommendations": {
+      "items": {
+       "$ref": "#/components/schemas/Recommendation"
+      },
+      "type": "array",
+      "title": "Recommendations"
+     },
+     "vehicles": {
+      "items": {
+       "$ref": "#/components/schemas/Vehicle"
+      },
+      "type": "array",
+      "title": "Vehicles"
+     },
+     "similar": {
+      "items": {
+       "$ref": "#/components/schemas/SimilarIncident"
+      },
+      "type": "array",
+      "title": "Similar"
+     }
+    },
+    "type": "object",
+    "required": [
+     "incident",
+     "reports",
+     "causes",
+     "recommendations",
+     "vehicles",
+     "similar"
+    ],
+    "title": "IncidentDetail"
+   },
+   "IncidentRow": {
+    "properties": {
+     "incident_id": {
+      "type": "string",
+      "title": "Incident Id",
+      "description": "사고 ID (I + 대표 보고서 번호)"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "accident_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accident Date",
+      "description": "사고 발생일"
+     },
+     "accident_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accident Type",
+      "description": "탈선, 충돌, 화재, 사상 등"
+     },
+     "freight": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Freight"
+     },
+     "line": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Line"
+     },
+     "places": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Places"
+     },
+     "operator": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Operator"
+     },
+     "has_final": {
+      "type": "boolean",
+      "title": "Has Final",
+      "description": "최종보고서가 있는지"
+     },
+     "first_published": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "First Published",
+      "description": "이 사고의 보고서가 처음 공개된 날"
+     },
+     "report_count": {
+      "type": "integer",
+      "title": "Report Count"
+     },
+     "recommendation_count": {
+      "type": "integer",
+      "title": "Recommendation Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "incident_id",
+     "title",
+     "accident_date",
+     "accident_type",
+     "freight",
+     "line",
+     "places",
+     "operator",
+     "has_final",
+     "first_published",
+     "report_count",
+     "recommendation_count"
+    ],
+    "title": "IncidentRow"
+   },
+   "Judgement": {
+    "properties": {
+     "correct": {
+      "type": "string",
+      "enum": [
+       "correct",
+       "partial",
+       "wrong"
+      ],
+      "title": "Correct"
+     },
+     "fatal": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Fatal"
+     },
+     "note": {
+      "type": "string",
+      "title": "Note"
+     },
+     "score": {
+      "type": "number",
+      "title": "Score"
+     }
+    },
+    "type": "object",
+    "required": [
+     "correct",
+     "fatal",
+     "note",
+     "score"
+    ],
+    "title": "Judgement"
+   },
+   "MethodSummary": {
+    "properties": {
+     "method": {
+      "type": "string",
+      "title": "Method"
+     },
+     "score": {
+      "type": "number",
+      "title": "Score"
+     },
+     "judged": {
+      "type": "integer",
+      "title": "Judged"
+     },
+     "fatal": {
+      "type": "integer",
+      "title": "Fatal"
+     }
+    },
+    "type": "object",
+    "required": [
+     "method",
+     "score",
+     "judged",
+     "fatal"
+    ],
+    "title": "MethodSummary"
+   },
+   "OrganizationCount": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "recommendation_count": {
+      "type": "integer",
+      "title": "Recommendation Count"
+     },
+     "incident_count": {
+      "type": "integer",
+      "title": "Incident Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "recommendation_count",
+     "incident_count"
+    ],
+    "title": "OrganizationCount"
+   },
+   "Page_IncidentRow_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/IncidentRow"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "page": {
+      "type": "integer",
+      "title": "Page"
+     },
+     "page_size": {
+      "type": "integer",
+      "title": "Page Size"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total",
+     "page",
+     "page_size"
+    ],
+    "title": "Page[IncidentRow]"
+   },
+   "Page_RecommendationRow_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/RecommendationRow"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "page": {
+      "type": "integer",
+      "title": "Page"
+     },
+     "page_size": {
+      "type": "integer",
+      "title": "Page Size"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total",
+     "page",
+     "page_size"
+    ],
+    "title": "Page[RecommendationRow]"
+   },
+   "Page_ReportRow_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ReportRow"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "page": {
+      "type": "integer",
+      "title": "Page"
+     },
+     "page_size": {
+      "type": "integer",
+      "title": "Page Size"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total",
+     "page",
+     "page_size"
+    ],
+    "title": "Page[ReportRow]"
+   },
+   "Recipient": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "지금 기관 이름"
+     },
+     "raw_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Raw Name",
+      "description": "보고서에 적힌 이름"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "raw_name"
+    ],
+    "title": "Recipient"
+   },
+   "Recommendation": {
+    "properties": {
+     "rec_id": {
+      "type": "string",
+      "title": "Rec Id"
+     },
+     "report_id": {
+      "type": "string",
+      "title": "Report Id"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "page": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page"
+     },
+     "urgent": {
+      "type": "boolean",
+      "title": "Urgent"
+     },
+     "recipients": {
+      "items": {
+       "$ref": "#/components/schemas/Recipient"
+      },
+      "type": "array",
+      "title": "Recipients"
+     },
+     "addresses_cause_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Addresses Cause Ids",
+      "description": "이 권고가 겨냥한 원인"
+     },
+     "evidence_chunk_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Evidence Chunk Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rec_id",
+     "report_id",
+     "number",
+     "text",
+     "page",
+     "urgent",
+     "recipients",
+     "addresses_cause_ids",
+     "evidence_chunk_ids"
+    ],
+    "title": "Recommendation"
+   },
+   "RecommendationDetail": {
+    "properties": {
+     "recommendation": {
+      "$ref": "#/components/schemas/RecommendationRow"
+     },
+     "causes": {
+      "items": {
+       "$ref": "#/components/schemas/Cause"
+      },
+      "type": "array",
+      "title": "Causes",
+      "description": "이 권고가 겨냥한 원인"
+     },
+     "evidence_chunks": {
+      "items": {
+       "$ref": "#/components/schemas/Chunk"
+      },
+      "type": "array",
+      "title": "Evidence Chunks"
+     }
+    },
+    "type": "object",
+    "required": [
+     "recommendation",
+     "causes",
+     "evidence_chunks"
+    ],
+    "title": "RecommendationDetail"
+   },
+   "RecommendationRow": {
+    "properties": {
+     "rec_id": {
+      "type": "string",
+      "title": "Rec Id"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "urgent": {
+      "type": "boolean",
+      "title": "Urgent"
+     },
+     "recipients": {
+      "items": {
+       "$ref": "#/components/schemas/Recipient"
+      },
+      "type": "array",
+      "title": "Recipients"
+     },
+     "report_id": {
+      "type": "string",
+      "title": "Report Id"
+     },
+     "report_no": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Report No"
+     },
+     "published_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published Date"
+     },
+     "incident_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Incident Id"
+     },
+     "incident_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Incident Title"
+     },
+     "accident_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accident Type"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RecommendationStatus"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "as_of를 주었을 때만"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rec_id",
+     "number",
+     "text",
+     "urgent",
+     "recipients",
+     "report_id",
+     "report_no",
+     "published_date",
+     "incident_id",
+     "incident_title",
+     "accident_type",
+     "status"
+    ],
+    "title": "RecommendationRow"
+   },
+   "RecommendationStatus": {
+    "properties": {
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "기록 없음",
+       "계획만 있음",
+       "작업 기록, 점검 전",
+       "미흡 판정",
+       "재조치 중",
+       "점검 적합(점검 범위만 확인)"
+      ],
+      "title": "Status"
+     },
+     "timeline": {
+      "items": {
+       "$ref": "#/components/schemas/TimelineDoc"
+      },
+      "type": "array",
+      "title": "Timeline"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Notes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "as_of",
+     "status",
+     "timeline",
+     "notes"
+    ],
+    "title": "RecommendationStatus"
+   },
+   "ReportDetail": {
+    "properties": {
+     "report": {
+      "$ref": "#/components/schemas/ReportRow"
+     },
+     "incident": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/IncidentRow"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "chunks": {
+      "items": {
+       "$ref": "#/components/schemas/Chunk"
+      },
+      "type": "array",
+      "title": "Chunks",
+      "description": "본문 청크(순서대로)"
+     },
+     "causes": {
+      "items": {
+       "$ref": "#/components/schemas/Cause"
+      },
+      "type": "array",
+      "title": "Causes"
+     },
+     "recommendations": {
+      "items": {
+       "$ref": "#/components/schemas/Recommendation"
+      },
+      "type": "array",
+      "title": "Recommendations"
+     },
+     "vehicles": {
+      "items": {
+       "$ref": "#/components/schemas/Vehicle"
+      },
+      "type": "array",
+      "title": "Vehicles"
+     }
+    },
+    "type": "object",
+    "required": [
+     "report",
+     "incident",
+     "chunks",
+     "causes",
+     "recommendations",
+     "vehicles"
+    ],
+    "title": "ReportDetail"
+   },
+   "ReportRow": {
+    "properties": {
+     "report_id": {
+      "type": "string",
+      "title": "Report Id",
+      "description": "게시판 번호"
+     },
+     "report_no": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Report No",
+      "description": "ARAIB/R YYYY-N"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "report_kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Report Kind",
+      "description": "최종, 중간"
+     },
+     "published_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published Date"
+     },
+     "published_basis": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Published Basis",
+      "description": "공개일의 근거(게시판 등록일, 일괄 등록일 등)"
+     },
+     "accident_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accident Date"
+     },
+     "incident_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Incident Id"
+     },
+     "page_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page Count"
+     },
+     "chunk_count": {
+      "type": "integer",
+      "title": "Chunk Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "report_id",
+     "report_no",
+     "title",
+     "report_kind",
+     "published_date",
+     "published_basis",
+     "accident_date",
+     "incident_id",
+     "page_count",
+     "chunk_count"
+    ],
+    "title": "ReportRow"
+   },
+   "SimilarIncident": {
+    "properties": {
+     "incident_id": {
+      "type": "string",
+      "title": "Incident Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "accident_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accident Date"
+     },
+     "score": {
+      "type": "number",
+      "title": "Score",
+      "description": "Adamic-Adar 점수"
+     },
+     "shared": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Shared",
+      "description": "공유하는 속성(장소, 노선, 종류, 차량 계열, 원인 유형)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "incident_id",
+     "title",
+     "accident_date",
+     "score",
+     "shared"
+    ],
+    "title": "SimilarIncident"
+   },
+   "Stats": {
+    "properties": {
+     "incidents": {
+      "type": "integer",
+      "title": "Incidents"
+     },
+     "reports": {
+      "type": "integer",
+      "title": "Reports"
+     },
+     "causes": {
+      "type": "integer",
+      "title": "Causes"
+     },
+     "recommendations": {
+      "type": "integer",
+      "title": "Recommendations"
+     },
+     "organizations": {
+      "type": "integer",
+      "title": "Organizations"
+     },
+     "internal_docs": {
+      "type": "integer",
+      "title": "Internal Docs"
+     },
+     "report_chunks": {
+      "type": "integer",
+      "title": "Report Chunks"
+     },
+     "latest_published": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latest Published"
+     }
+    },
+    "type": "object",
+    "required": [
+     "incidents",
+     "reports",
+     "causes",
+     "recommendations",
+     "organizations",
+     "internal_docs",
+     "report_chunks",
+     "latest_published"
+    ],
+    "title": "Stats"
+   },
+   "TimelineDoc": {
+    "properties": {
+     "date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind",
+      "description": "plan, regulation, maintenance, inspection"
+     },
+     "doc_no": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Doc No"
+     },
+     "verdict": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Verdict",
+      "description": "점검표 종합 판정: 적합, 미흡"
+     },
+     "scope": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scope",
+      "description": "점검표의 점검 대상(범위)"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "kind",
+     "doc_no",
+     "verdict",
+     "scope",
+     "title"
+    ],
+    "title": "TimelineDoc"
+   },
+   "Turn": {
+    "properties": {
+     "question": {
+      "type": "string",
+      "title": "Question"
+     },
+     "answer": {
+      "type": "string",
+      "title": "Answer",
+      "description": "그 질문에 시스템이 낸 답 글"
+     }
+    },
+    "type": "object",
+    "required": [
+     "question",
+     "answer"
+    ],
+    "title": "Turn"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "Vehicle": {
+    "properties": {
+     "vehicle_id": {
+      "type": "string",
+      "title": "Vehicle Id"
+     },
+     "report_id": {
+      "type": "string",
+      "title": "Report Id"
+     },
+     "role": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Role"
+     },
+     "train_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Train Type"
+     },
+     "train_no": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Train No"
+     },
+     "formation": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Formation"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "vehicle_class": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vehicle Class"
+     }
+    },
+    "type": "object",
+    "required": [
+     "vehicle_id",
+     "report_id",
+     "role",
+     "train_type",
+     "train_no",
+     "formation",
+     "model",
+     "vehicle_class"
+    ],
+    "title": "Vehicle"
+   }
+  }
+ }
+}
