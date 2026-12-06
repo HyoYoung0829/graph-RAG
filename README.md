@@ -29,6 +29,8 @@ uv sync --project backend --locked
 
 그래프 DB는 **Neo4j Desktop**의 로컬 DB를 쓴다(2026.10.2). Desktop에서 DB를 만들어 실행하고, `.env`의 `NEO4J_URI`에 `bolt://127.0.0.1:7687`, `NEO4J_USER`에 `neo4j`, `NEO4J_PASSWORD`에 그 DB의 비밀번호를 넣는다. 적재 결과는 Desktop에서 그 DB의 Query 화면(Neo4j Browser)을 열어 확인한다. 시연 때 Docker로 띄우는 백엔드는 `bolt://host.docker.internal:7687`로 같은 DB에 접속한다. 운영 방식은 [인제스트 설계](docs/INGEST_DESIGN.md#neo4j-운영-방식)에 있다.
 
+질문에 답하는 조회 서버(API)를 다른 사람이 쓰는 곳에 둘 때는 **읽기 권한만 있는 DB 계정**으로 연결한다. 코드도 읽기 트랜잭션, 쓰기 절 막기, 시간 제한, 조건 값의 매개변수 전달로 쓰기를 막지만, 마지막 보장은 DB 권한이다. 역할을 나눌 수 있는 판이면 읽기 역할(`reader`)만 준 계정을 만들어 `NEO4J_USER`에 넣고, 적재(인제스트)만 쓰기 계정으로 돌린다. 역할을 나눌 수 없는 판이면 조회 서버를 공개망에 두지 않는다.
+
 `compose.yaml`의 Neo4j 서비스는 Desktop이 없는 PC에서만 쓰는 선택형이다. 같은 포트(7474, 7687)를 쓰므로 Desktop DB를 끈 뒤 띄운다. 이때 `NEO4J_PASSWORD`는 8자 이상이어야 하고, Docker Compose는 따옴표 없는 값의 `$`를 변수로 해석하므로 `NEO4J_PASSWORD='비밀번호'`처럼 작은따옴표로 감싼다.
 
 ```powershell

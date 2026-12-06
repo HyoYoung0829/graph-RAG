@@ -42,7 +42,7 @@ def gold_cond(t):
 
 
 def incidents(cond, as_of):
-    ex = execute(drv, build_cypher({**cond, "target": "incidents"}, as_of))
+    ex = execute(drv, *build_cypher({**cond, "target": "incidents"}, as_of))
     return ids_in(ex["rows"], "incidents") if ex["status"] == "ok" else None
 
 

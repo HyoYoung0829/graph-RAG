@@ -61,12 +61,17 @@ def test_slots_clean_and_build():
     c, notes = clean({"target": "causes", "date_basis": "published", "date_from": "2026-07-01", "date_to": "2026-09-30",
                       "places": ["용산역", "없는역"], "accident_type": "탈선", "freight": True, "cause_kind": "주원인"}, cat)
     assert c["places"] == ["용산역"] and notes
-    cy = build_cypher(c, "2026-12-04")
-    assert "rep.published_date >= '2026-07-01'" in cy and "i.accident_date" not in cy
-    assert "c.kind = '주원인'" in cy and "rep.published_date <= '2026-12-04'" in cy
+    cy, params = build_cypher(c, "2026-12-04")
+    assert "rep.published_date >= $date_from" in cy and "i.accident_date" not in cy
+    assert "c.kind = '주원인'" in cy and "rep.published_date <= $as_of" in cy
+    assert params == {"as_of": "2026-12-04", "date_from": "2026-07-01", "date_to": "2026-09-30",
+                      "accident_type": "탈선", "freight": True, "places": ["용산역"]}
     c2, _ = clean({"target": "x", "date_from": "2020-01-01"}, cat)
     assert c2["target"] == "reports" and c2["date_basis"] == "accident"
-    assert "O\\'Neil" in build_cypher({"target": "recs", "rec_orgs": ["O'Neil"]}, None)
+    # 조건 값은 쿼리 글에 들어가지 않고 매개변수로만 간다
+    cy3, p3 = build_cypher({"target": "recs", "rec_orgs": ["O'Neil' }) DETACH DELETE (n"], "freight": False}, None)
+    assert "O'Neil" not in cy3 and p3["rec_orgs"] == ["O'Neil' }) DETACH DELETE (n"] and p3["freight"] is False
+    assert not WRITE.search(cy3)
 
 
 def test_carry_basis_over_follow_up():

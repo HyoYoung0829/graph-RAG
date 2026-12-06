@@ -112,3 +112,26 @@ def test_range_start_station_gets_suffix():
     assert range_starts("한국철도공사 중앙선 북영천-화산역 사이 화물열차 탈선사고") == {"북영천역"}
     assert range_starts("서울메트로 전동열차 과천선 범계～금정역간 탈선") == {"범계역"}
     assert range_starts("한국철도공사 경부선 용산역 구내 화물열차 탈선") == set()
+
+
+def _rep(board_id, kind, date, places, accident_type="탈선", freight=False, line="경부선"):
+    from app.graph.meta import ReportMeta
+    return ReportMeta(board_id=board_id, title=board_id, report_kind=kind, report_no=None, published_date="2025-01-01",
+                      published_basis="게시판 등록일", accident_date=date, accident_date_source="", accident_type=accident_type,
+                      freight=freight, line=line, places=places)
+
+
+def test_group_reports_merges_interim_and_final_only():
+    from app.graph.meta import group_reports, mismatches
+    ids = lambda gs: [[r.board_id for r in g] for g in gs]
+    # 중간+최종: 같은 날, 장소가 겹치면 한 사고
+    assert ids(group_reports([_rep("1", "중간", "2021-05-01", ["발산역"]), _rep("2", "최종", "2021-05-01", ["발산역", "5호선"])])) == [["1", "2"]]
+    # 같은 역 다른 날은 다른 사고
+    assert ids(group_reports([_rep("1", "최종", "2021-05-01", ["발산역"]), _rep("2", "최종", "2022-01-01", ["발산역"])])) == [["1"], ["2"]]
+    # 같은 날 같은 역이라도 최종보고서가 둘이면 별개 사고
+    assert ids(group_reports([_rep("1", "최종", "2021-05-01", ["발산역"]), _rep("2", "최종", "2021-05-01", ["발산역"])])) == [["1"], ["2"]]
+    # 지금 규칙의 한계: 장소를 못 뽑은 중간보고서는 따로 남는다(자료에 없음. 생기면 같은 사고를 두 번 센다)
+    assert ids(group_reports([_rep("1", "중간", "2021-05-01", []), _rep("2", "최종", "2021-05-01", ["발산역"])])) == [["1"], ["2"]]
+    # 묶인 보고서끼리 속성이 다르면 경고
+    g = group_reports([_rep("1", "중간", "2021-05-01", ["발산역"], line="중앙선"), _rep("2", "최종", "2021-05-01", ["발산역"], line="경의중앙선")])
+    assert mismatches(g) == ["1·2의 line가 다르다: ['경의중앙선', '중앙선']"]

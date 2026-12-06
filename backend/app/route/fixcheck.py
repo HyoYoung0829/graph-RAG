@@ -92,7 +92,7 @@ def main() -> None:
             c1 = slot_clean(raw, runner.t2c_cat)[0] if raw else None
             r3 = check_and_retry(runner.t2c_gen, runner.t2c_system, user, runner.t2c_cat)
             for tag, cond in (("before", c1), ("after", r3["cond"])):
-                got = incidents(execute(drv, build_cypher(cond, it["as_of"]))["rows"]) if cond else None
+                got = incidents(execute(drv, *build_cypher(cond, it["as_of"]))["rows"]) if cond else None
                 res[tag] = got
                 res[f"{tag}_hit"] = got == res["gold"]
                 res[f"{tag}_period"] = cond and [cond.get("date_basis"), cond.get("date_from"), cond.get("date_to")]

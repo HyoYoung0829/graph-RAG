@@ -23,7 +23,7 @@ def main() -> None:
         cat = catalog(drv)
         for e in exs:
             c, notes = clean(e["slots"], cat)
-            ex = execute(drv, build_cypher(c, e.get("as_of")))
+            ex = execute(drv, *build_cypher(c, e.get("as_of")))
             n = len(ids_in(ex["rows"], c["target"]))
             flag = "X" if notes or ex["status"] != "ok" else ("?" if n == 0 else "O")
             bad += flag == "X"

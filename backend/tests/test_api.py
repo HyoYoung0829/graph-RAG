@@ -121,3 +121,30 @@ def test_aggregate_branch_passes_cause_kind(monkeypatch):
     res, _ = r.run_branch("aggregate", {"as_of": "2026-12-06"}, "q", {"question": "q"}, 5)
     assert seen == [None, "주원인", "주원인", None]
     assert any(n.startswith("결과 일부만") for n in res.notes)
+
+
+def test_ready_failure_leaves_service_retryable(monkeypatch):
+    import app.api.ask as A
+    svc = A.AskService(None)
+    calls = []
+
+    def broken_router():
+        calls.append(1)
+        raise RuntimeError("임베딩 서버 없음")
+    monkeypatch.setattr(A, "Runner", lambda drv, ret: object())
+    monkeypatch.setattr(A, "Retriever", lambda drv: None)
+    monkeypatch.setattr(A, "Router", broken_router)
+    for _ in range(2):
+        try:
+            svc._ready()
+        except RuntimeError:
+            pass
+    assert svc.runner is None and len(calls) == 2   # 반쯤 준비된 채 굳지 않고 다시 시도한다
+
+
+def test_cache_write_is_atomic(tmp_path):
+    from app.ingest.cache import write_text_atomic
+    p = tmp_path / "a" / "x.json"
+    write_text_atomic(p, '{"a": 1}')
+    write_text_atomic(p, '{"a": 2}')
+    assert p.read_text(encoding="utf-8") == '{"a": 2}' and [f.name for f in p.parent.iterdir()] == ["x.json"]
