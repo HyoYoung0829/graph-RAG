@@ -40,6 +40,17 @@ export type EvaluationRun = Schemas["EvaluationRun"];
 export type EvaluationRunDetail = Schemas["EvaluationRunDetail"];
 export type EvaluationCase = Schemas["EvaluationCase"];
 export type EvaluationQuestion = Schemas["EvaluationQuestion"];
+export type MethodSummary = Schemas["MethodSummary"];
+export type Judgement = Schemas["Judgement"];
+export type TimelineDoc = Schemas["TimelineDoc"];
+export type Recipient = Schemas["Recipient"];
+export type Turn = Schemas["Turn"];
+export type RecStatus = RecommendationStatus["status"];
+export type NodeLabel = GraphNode["label"];
+export type Method = NonNullable<AskRequest["method"]>;
+
+/** 목록 응답(Page[T]). 백엔드는 page_size를 쓴다. */
+export type Page<T> = { items: T[]; total: number; page: number; page_size: number };
 
 export class ApiError extends Error {
   readonly status: number;

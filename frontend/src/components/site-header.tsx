@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { BrandMark } from "@/components/brand-mark";
 import { CommandPalette, useCommandPalette } from "@/components/command-palette";
-import { SampleDataCard, SampleDataStrip } from "@/components/sample-data-notice";
+import { ApiStatus } from "@/components/api-status";
 import { cn } from "@/components/ui/cn";
 
 type NavItem = { href: string; label: string; icon: typeof Search; match: (path: string) => boolean };
@@ -20,7 +20,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "지식 베이스",
     items: [
       { href: "/graph", label: "지식 그래프", icon: Share2, match: (path) => path.startsWith("/graph") },
-      { href: "/incidents", label: "사건", icon: Siren, match: (path) => path.startsWith("/incidents") },
+      { href: "/incidents", label: "사고", icon: Siren, match: (path) => path.startsWith("/incidents") },
       { href: "/recommendations", label: "안전권고", icon: Gavel, match: (path) => path.startsWith("/recommendations") },
       { href: "/reports", label: "보고서", icon: FileText, match: (path) => path.startsWith("/reports") },
     ],
@@ -39,7 +39,7 @@ function Brand() {
       <BrandMark className="size-8 shrink-0" />
       <span className="leading-tight">
         <span className="block text-[0.9375rem] font-bold tracking-[-0.02em]">철도사고 Graph RAG</span>
-        <span className="block text-xs text-ink-subtle">사내 조사보고서 검색</span>
+        <span className="block text-xs text-ink-subtle">조사보고서·사내 문서 검색</span>
       </span>
     </Link>
   );
@@ -67,7 +67,7 @@ function SearchButton({ onOpen, className }: { onOpen: () => void; className?: s
       )}
     >
       <Search className="size-4" aria-hidden />
-      <span className="flex-1 text-left">사건·보고서·권고 찾기</span>
+      <span className="flex-1 text-left">사고·보고서·권고 찾기</span>
       <kbd className="rounded bg-sunken px-1.5 font-sans text-[0.6875rem] font-semibold text-ink-muted ring-1 ring-line">Ctrl K</kbd>
     </button>
   );
@@ -112,7 +112,7 @@ export function SiteSidebar() {
         ))}
       </nav>
       <div className="mt-auto">
-        <SampleDataCard />
+        <ApiStatus />
       </div>
       <CommandPalette open={palette.isOpen} onOpenChange={palette.setOpen} />
     </aside>
@@ -133,7 +133,7 @@ export function SiteTopBar() {
           type="button"
           onClick={palette.open}
           className="inline-flex size-9 items-center justify-center rounded-lg text-ink-muted ring-1 ring-line hover:text-ink"
-          aria-label="사건·보고서·권고 찾기"
+          aria-label="사고·보고서·권고 찾기"
         >
           <Search className="size-4" aria-hidden />
         </button>
@@ -159,7 +159,6 @@ export function SiteTopBar() {
           })}
         </ul>
       </nav>
-      <SampleDataStrip />
       <CommandPalette open={palette.isOpen} onOpenChange={palette.setOpen} />
     </header>
   );

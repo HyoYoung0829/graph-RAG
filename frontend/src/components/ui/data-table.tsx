@@ -4,7 +4,9 @@ import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tan
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 
-import type { Page, SortDirection } from "@/domain/types";
+import type { Page } from "@/api/client";
+
+export type SortDirection = "asc" | "desc";
 
 import { cn } from "./cn";
 
@@ -49,9 +51,9 @@ export function DataTable<T, S extends string>({
   });
 
   const total = page?.total ?? 0;
-  const lastPage = page ? Math.max(1, Math.ceil(total / page.pageSize)) : 1;
-  const from = page && total > 0 ? (page.page - 1) * page.pageSize + 1 : 0;
-  const to = page ? Math.min(page.page * page.pageSize, total) : 0;
+  const lastPage = page ? Math.max(1, Math.ceil(total / page.page_size)) : 1;
+  const from = page && total > 0 ? (page.page - 1) * page.page_size + 1 : 0;
+  const to = page ? Math.min(page.page * page.page_size, total) : 0;
 
   return (
     <div className="overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line">

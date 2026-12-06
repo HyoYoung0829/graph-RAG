@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 
-import { DemoScenarioProvider } from "@/components/demo-scenario";
 import { SiteSidebar, SiteTopBar } from "@/components/site-header";
 
 import "./globals.css";
@@ -16,7 +15,7 @@ const pretendard = localFont({
 
 export const metadata: Metadata = {
   title: { default: "철도사고 Graph RAG", template: "%s · 철도사고 Graph RAG" },
-  description: "철도사고 조사보고서를 근거로 답하는 사내 Graph RAG입니다.",
+  description: "철도사고 조사보고서(ARAIB)와 사내 문서(합성 자료)를 근거로 답하는 Graph RAG입니다.",
 };
 
 export const viewport: Viewport = {
@@ -27,7 +26,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ko" className={pretendard.variable}>
       <body className="min-h-dvh">
-        <DemoScenarioProvider>
           <div className="flex min-h-dvh">
             <SiteSidebar />
             <div className="min-w-0 flex-1">
@@ -37,7 +35,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </main>
             </div>
           </div>
-        </DemoScenarioProvider>
       </body>
     </html>
   );
