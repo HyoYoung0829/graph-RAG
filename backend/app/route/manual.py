@@ -43,11 +43,11 @@ from ..text2cypher.run import build_user as t2c_user, execute
 from ..text2cypher.schema import GLOSSARY, value_lists
 from ..verify.check import VERIFY_VERSION, verify_and_revise
 from .dialogue import DIALOGUE_VERSION, Gate
-from ..text2cypher.slots import CARRY_VERSION as T2C_VERSION, SYSTEM as T2C_SYSTEM, build_cypher, carry_view, catalog, \
-    check_and_retry, inherit_basis
+from ..text2cypher.slots import CARRY_VERSION as T2C_VERSION, SLOT_ROWS, SYSTEM as T2C_SYSTEM, build_cypher, carry_view, \
+    catalog, check_and_retry, inherit_basis, unmatched, unmatched_note
 
 ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
-ROUTE_VERSION = "route-manual-v3"   # v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
+ROUTE_VERSION = "route-manual-v4"   # v4: 모르는 이름이면 조회 안 함, 조회 실패·잘림 표시, 원인 종류 전달(검사 B). v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
 
 # 질문 → 가지. 가지 이름: vector, metapath:<종류>, similar, aggregate, recs_t2c(가지 3, Text2Cypher 집합의 권고 상태),
 # recs_seed(가지 3, 출발 사고 보고서의 권고 상태), responsible(가지 3, 장소의 그날 담당자)
@@ -65,6 +65,7 @@ ROUTES: dict[str, list[str]] = {
     "s3-4": ["recs_t2c"], "s3-5": ["recs_t2c"],
 }
 MAX_FACTS_CHARS = 6000
+DROP_NOTES = ("places에서", "lines에서", "rec_orgs에서", "report_nos에서", "사고 종류")   # clean()이 값을 버린 메모. 근거 메모에 싣는다
 AUTO_ROUTES = OUT / "route_auto-v2_final.jsonl"   # auto.py --set final의 결과. 라우터를 다시 부르지 않고 고정한 선택을 쓴다
 
 
@@ -95,15 +96,18 @@ class Runner:
         return linked, cands, missing
 
     def t2c(self, item: dict) -> dict:
+        """Text2Cypher 조건 → 집합. status: ok | unmatched(이름이 값 목록에 없어 조회 안 함) | error | blocked | 형식 깨짐."""
         r = check_and_retry(self.t2c_gen, self.t2c_system, t2c_user(item), self.t2c_cat)
         if not r["cond"]:
-            return {"status": "형식 깨짐", "rows": [], "conditions": None}
+            return {"status": "형식 깨짐", "rows": [], "conditions": None, "notes": [], "error": "조건 응답 형식이 깨짐"}
         r["cond"], carried = inherit_basis(item.get("previous_conditions"), r["cond"], item["question"])
         if carried:
             r["notes"] = r["notes"] + [carried]
-        ex = execute(self.drv, build_cypher(r["cond"], item.get("as_of")))
-        return {**ex, "conditions": r["cond"], "notes": r["notes"], "t2c_retried": r["retried"],
-                "t2c_mismatch": r["mismatch"]}
+        base = {"conditions": r["cond"], "notes": r["notes"], "t2c_retried": r["retried"], "t2c_mismatch": r["mismatch"]}
+        miss = unmatched(r["raw"], r["cond"])
+        if miss:
+            return {"status": "unmatched", "rows": [], "error": unmatched_note(miss), "truncated": False, **base}
+        return {**execute(self.drv, build_cypher(r["cond"], item.get("as_of")), max_rows=SLOT_ROWS), **base}
 
     def future_chunks(self, as_of: str) -> set[str]:
         """기준일에 볼 수 없는 사내 문서 조각. 날짜가 없는 문서도 볼 수 없다고 본다."""
@@ -154,8 +158,16 @@ class Runner:
             cond = t.get("conditions") or {}
             trace.update(t2c_status=t["status"], conditions=cond, rows=len(t["rows"]))
             target = cond.get("target", "reports")
+            out_name = "aggregate" if name == "aggregate" else "temporal"
             notes = [f"집합 조건(Text2Cypher): {cond.get('interpretation', '')}"] if cond else ["집합 조건을 정하지 못함"]
-            notes += [n for n in t.get("notes", []) if n.startswith("앞 질문과 같은 기간")]
+            notes += [n for n in t.get("notes", []) if n.startswith(("앞 질문과 같은 기간", *DROP_NOTES))]
+            if t["status"] == "unmatched":   # 조건을 빼고 전체를 세지 않는다
+                return BranchResult(out_name, [], notes + [t["error"]]), trace
+            if t["status"] != "ok":   # "조건에 맞는 것 없음"과 다르다. 답 쓰기가 "없다"고 단정하지 않게 적는다
+                return BranchResult(out_name, [], notes + [f"조회 실패({t['status']}): {t.get('error', '')}. "
+                                                          "이 가지로는 건수·목록을 알 수 없다"]), trace
+            if t.get("truncated"):
+                notes.append(f"결과 일부만: 조회 결과가 {SLOT_ROWS}행에서 끊겨 집합이 전체가 아닐 수 있다")
             if cond.get("date_from") or cond.get("date_to"):   # 건수의 기준을 답 쓰기·검증이 알 수 있게 적는다(verify-v2에서 더함)
                 basis = {"accident": "사고 발생일", "published": "보고서 공개일"}.get(cond.get("date_basis"), "기준 미정")
                 notes.append(f"건수·기간 기준: {basis} {cond.get('date_from') or '처음'} ~ {cond.get('date_to') or '기준일'}")
@@ -164,8 +176,9 @@ class Runner:
                 trace["reports"] = reports
                 if not reports:
                     return BranchResult("aggregate", [], notes + ["조건에 맞는 보고서 없음"]), trace
-                res = from_aggregate(aggregate(self.drv, reports=reports, as_of=as_of,
-                                               cause_kind="주원인" if target == "causes" else None))
+                # 원인 집계는 조건 칸의 원인 종류를 따른다(all이면 모든 종류, 그 밖에는 주원인. build_cypher와 같은 규칙)
+                kind = (None if cond.get("cause_kind") == "all" else "주원인") if target == "causes" else None
+                res = from_aggregate(aggregate(self.drv, reports=reports, as_of=as_of, cause_kind=kind))
                 res.notes = notes + [f"집계 기준: 보고서 {', '.join(reports)}"] + res.notes
                 return res, trace
             recs = sorted(ids_in(t["rows"], "recs"))

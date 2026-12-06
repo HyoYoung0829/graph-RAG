@@ -92,3 +92,70 @@ def test_build_user_shows_previous_conditions():
                     "previous_conditions": {"date_basis": "published"}})
     assert "[앞 질문에서 정한 조건]" in u and '"published"' in u
     assert "[앞 질문에서 정한 조건]" not in build_user({"question": "q"})
+
+
+def test_unmatched_names_stop_the_query():
+    from app.text2cypher.slots import clean, unmatched, unmatched_note
+    cat = {"places": {"용산역"}, "lines": set(), "rec_orgs": set(), "report_nos": set(), "accident_types": set()}
+    raw = {"target": "incidents", "places": ["없는역"], "rec_orgs": []}
+    c, _ = clean(raw, cat)
+    miss = unmatched(raw, c)
+    assert c["places"] == [] and miss == {"places": ["없는역"]}
+    assert "없는역" in unmatched_note(miss)
+    # 하나라도 남으면 남은 값으로 조회한다
+    raw2 = {"target": "incidents", "places": ["용산역", "없는역"]}
+    assert unmatched(raw2, clean(raw2, cat)[0]) == {}
+    assert unmatched(None, None) == {}
+
+
+def test_carry_keeps_report_numbers_flags_and_not_freight():
+    from app.text2cypher.slots import carry_view
+    c = {"target": "recs", "report_nos": ["ARAIB/R 2021-1"], "urgent_only": True, "final_only": False, "freight": False}
+    assert carry_view(c) == {"target": "recs", "report_nos": ["ARAIB/R 2021-1"], "urgent_only": True, "freight": False}
+
+
+class _Rec:
+    def __init__(self, i):
+        self.i = i
+
+    def data(self):
+        return {"n": self.i}
+
+
+class _Drv:
+    """execute()가 쓰는 만큼만 흉내 낸 드라이버. rows개 행을 돌려주거나 fail이면 오류를 낸다."""
+
+    def __init__(self, rows=0, fail=False):
+        self.rows, self.fail, self.params = rows, fail, None
+
+    def session(self):
+        drv = self
+
+        class S:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def execute_read(self, work):
+                class Tx:
+                    def run(self, cypher, params):
+                        drv.params = params
+                        if drv.fail:
+                            raise RuntimeError("timeout")
+                        return (_Rec(i) for i in range(drv.rows))
+                return work(Tx())
+        return S()
+
+
+def test_execute_reports_truncation_and_errors():
+    from app.text2cypher.run import execute
+    assert execute(_Drv(rows=3), "MATCH (n) RETURN n", max_rows=3) == \
+        {"status": "ok", "rows": [{"n": 0}, {"n": 1}, {"n": 2}], "error": "", "truncated": False}
+    r = execute(_Drv(rows=4), "MATCH (n) RETURN n", max_rows=3)
+    assert r["truncated"] is True and len(r["rows"]) == 3
+    assert execute(_Drv(fail=True), "MATCH (n) RETURN n")["status"] == "error"
+    d = _Drv(rows=1)
+    execute(d, "MATCH (n) WHERE n.x = $x RETURN n", {"x": 1})
+    assert d.params == {"x": 1}
