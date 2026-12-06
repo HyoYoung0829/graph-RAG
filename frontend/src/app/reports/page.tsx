@@ -11,7 +11,7 @@ export default function ReportsPage() {
     <>
       <PageHeader
         title="보고서"
-        description="그래프에 들어간 ARAIB 철도사고 조사보고서입니다. 공개일은 답의 기준일과 비교하는 날짜로, 기준일 뒤에 공개된 보고서는 답에 쓰지 않습니다."
+        description="보고서 제목이나 번호로 원문을 찾으세요. 공개일이 기준일보다 늦은 보고서는 답에 쓰지 않습니다."
       />
       <Suspense fallback={<p role="status" className="text-sm text-ink-muted">보고서 목록을 준비하는 중입니다…</p>}>
         <ReportList />

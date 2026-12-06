@@ -20,12 +20,6 @@ const FILTERS: Filter[] = ["accident_type", "line", "operator", "year", "has_fin
 
 const COLUMNS: ColumnDef<IncidentRow, unknown>[] = [
   {
-    id: "accident_date",
-    header: "발생일",
-    meta: { sortField: "accident_date", className: "whitespace-nowrap tabular" } satisfies SortableMeta<Sort>,
-    cell: ({ row }) => formatDate(row.original.accident_date),
-  },
-  {
     id: "title",
     header: "사고",
     meta: { sortField: "title" } satisfies SortableMeta<Sort>,
@@ -37,6 +31,12 @@ const COLUMNS: ColumnDef<IncidentRow, unknown>[] = [
         <p className="mt-0.5 text-xs text-ink-subtle">{[...new Set([row.original.line, ...row.original.places].filter(Boolean))].join(" · ") || "장소 정보 없음"}</p>
       </div>
     ),
+  },
+  {
+    id: "accident_date",
+    header: "발생일",
+    meta: { sortField: "accident_date", className: "whitespace-nowrap tabular" } satisfies SortableMeta<Sort>,
+    cell: ({ row }) => formatDate(row.original.accident_date),
   },
   {
     id: "accident_type",
@@ -103,7 +103,7 @@ export function IncidentList() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="list-toolbar flex flex-wrap items-end gap-3">
         <SearchInput label="사고 검색" value={list.query.q} onChange={list.setSearch} placeholder="사고 이름, ID, 노선, 장소" className="w-full sm:w-72" />
         <FilterSelect label="종류" value={filters.accident_type} options={options(f?.accident_types)} onChange={(v) => list.setFilter("accident_type", v)} />
         <FilterSelect label="노선" value={filters.line} options={options(f?.lines)} onChange={(v) => list.setFilter("line", v)} />

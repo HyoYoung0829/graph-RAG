@@ -1,5 +1,6 @@
 "use client";
 
+import { Copy } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -42,7 +43,46 @@ function Body({ data, focusChunkId }: { data: ReportDetail; focusChunkId: string
     return out;
   }, [chunks]);
 
+  const [copyStatus, setCopyStatus] = useState("");
+  const [visibleSection, setVisibleSection] = useState(0);
+  const selected = chunks.find((chunk) => chunk.chunk_id === active) ?? null;
+
+  // 지금 읽고 있는 절을 목차에 표시한다.
+  useEffect(() => {
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>(".report-sheet section[data-index]"));
+    let frame = 0;
+    const update = () => {
+      const current = nodes.filter((node) => node.getBoundingClientRect().top <= 160).at(-1) ?? nodes[0];
+      if (current) setVisibleSection(Number(current.dataset.index));
+    };
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [sections]);
+
+  async function copySource() {
+    if (!selected) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("chunk", selected.chunk_id);
+    url.hash = selected.chunk_id;
+    const where = [report.title, report.report_no ?? report.report_id, formatPages(selected.page_start, selected.page_end)].join(" · ");
+    try {
+      await navigator.clipboard.writeText(`“${selected.text}”\n${where}\n${url.href}`);
+      setCopyStatus("원문과 출처 링크를 복사했습니다.");
+    } catch {
+      setCopyStatus("복사 권한을 확인해 주세요.");
+    }
+  }
+
   const go = (chunkId: string) => {
+    setCopyStatus("");
     setActive(chunkId);
     document.getElementById(chunkId)?.scrollIntoView({ block: "center", behavior: "smooth" });
   };
@@ -55,7 +95,7 @@ function Body({ data, focusChunkId }: { data: ReportDetail; focusChunkId: string
 
   return (
     <div className="space-y-6">
-      <header>
+      <header className="case-heading">
         <p className="flex flex-wrap items-center gap-2 text-xs text-ink-subtle">
           <Link href="/reports" className="hover:underline">보고서</Link>
           <span aria-hidden>/</span>
@@ -73,7 +113,7 @@ function Body({ data, focusChunkId }: { data: ReportDetail; focusChunkId: string
           <ul className="space-y-0.5 text-sm">
             {sections.map((section, index) => (
               <li key={`${section.title}-${index}`}>
-                <button type="button" onClick={() => go(section.chunks[0].chunk_id)} className="w-full truncate rounded-lg px-2.5 py-1.5 text-left text-ink-muted hover:bg-sunken hover:text-ink" title={section.title}>
+                <button type="button" aria-current={visibleSection === index ? "location" : undefined} onClick={() => go(section.chunks[0].chunk_id)} className={cn("w-full truncate rounded-lg px-2.5 py-1.5 text-left hover:bg-sunken hover:text-ink", visibleSection === index ? "font-semibold text-action" : "text-ink-muted")} title={section.title}>
                   {section.title}
                 </button>
               </li>
@@ -81,10 +121,10 @@ function Body({ data, focusChunkId }: { data: ReportDetail; focusChunkId: string
           </ul>
         </nav>
 
-        <article aria-label="보고서 본문" className="min-w-0 space-y-8 rounded-2xl bg-surface px-5 py-6 shadow-[var(--shadow-card)] ring-1 ring-line sm:px-8">
+        <article aria-label="보고서 본문" className="report-sheet min-w-0 space-y-8 rounded-2xl bg-surface px-5 py-6 shadow-[var(--shadow-card)] ring-1 ring-line sm:px-8">
           {chunks.length === 0 && <p className="text-sm text-ink-muted">본문 청크가 없습니다.</p>}
           {sections.map((section, index) => (
-            <section key={`${section.title}-${index}`} aria-label={section.title} className="space-y-3">
+            <section key={`${section.title}-${index}`} data-index={index} aria-label={section.title} className="space-y-3">
               <h2 className="text-base font-bold">{section.title}</h2>
               {section.chunks.map((chunk) => {
                 const marks = extracted.get(chunk.chunk_id) ?? [];
@@ -93,7 +133,11 @@ function Body({ data, focusChunkId }: { data: ReportDetail; focusChunkId: string
                   <div
                     key={chunk.chunk_id}
                     id={chunk.chunk_id}
-                    className={cn("scroll-mt-24 rounded-lg px-3 py-2", highlighted && "bg-new-soft/70 ring-1 ring-new/30", marks.length > 0 && !highlighted && "border-l-2 border-[#eb6834]/50")}
+                    onClick={() => {
+                      setCopyStatus("");
+                      setActive(chunk.chunk_id);
+                    }}
+                    className={cn("scroll-mt-24 cursor-pointer rounded-lg px-3 py-2", highlighted && "bg-action-soft ring-1 ring-action/30", marks.length > 0 && !highlighted && "border-l-2 border-action/40")}
                   >
                     <p className="flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-ink-subtle">
                       <span>{chunk.section_path}</span>
@@ -101,7 +145,7 @@ function Body({ data, focusChunkId }: { data: ReportDetail; focusChunkId: string
                       {chunk.kind === "table" && <Badge tone="neutral">표</Badge>}
                       {marks.map((mark) => <Badge key={`${mark.kind}-${mark.id}`} tone={mark.kind === "원인" ? "accent" : "warning"}>추출: {mark.kind} {mark.label}</Badge>)}
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap text-[0.9375rem] leading-7">{chunk.text}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-base leading-8">{chunk.text}</p>
                   </div>
                 );
               })}
@@ -121,9 +165,15 @@ function Body({ data, focusChunkId }: { data: ReportDetail; focusChunkId: string
             </dl>
             <div className="mt-3 border-t border-line pt-3"><GraphLink label="Report" nodeKey={report.report_id}>이 보고서 주변 그래프</GraphLink></div>
           </Card>
-          <Card className="px-5 py-4">
-            <h2 className="text-sm font-semibold">이 보고서에서 추출한 항목</h2>
-            <p className="mt-1 text-xs text-ink-subtle">누르면 근거 청크로 이동합니다.</p>
+          <Card className="source-index px-5 py-4">
+            {selected && (
+              <div className="source-action">
+                <button type="button" onClick={copySource}><Copy size={14} aria-hidden />선택 청크 인용 복사</button>
+                <span role="status">{copyStatus}</span>
+              </div>
+            )}
+            <h2 className="text-sm font-semibold">원문 근거 색인</h2>
+            <p className="mt-1 text-xs text-ink-subtle">원인이나 권고를 고르면 근거 청크로 이동합니다. 본문의 청크를 눌러도 고를 수 있습니다.</p>
             <h3 className="mt-3 text-xs font-semibold text-ink-subtle">원인 {causes.length}</h3>
             <ul className="mt-1.5 space-y-1.5">
               {causes.map((cause) => (

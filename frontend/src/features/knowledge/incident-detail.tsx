@@ -14,7 +14,7 @@ function Body({ data }: { data: IncidentDetail }) {
   return (
     <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-10">
-        <header>
+        <header className="case-heading">
           <p className="flex flex-wrap items-center gap-2 text-xs text-ink-subtle">
             <Link href="/incidents" className="hover:underline">사고</Link>
             <span aria-hidden>/</span>
@@ -24,6 +24,11 @@ function Body({ data }: { data: IncidentDetail }) {
             {!incident.has_final && <Badge tone="warning">최종 보고서 전</Badge>}
           </p>
           <h1 className="mt-2 text-[1.625rem] font-bold tracking-[-0.035em] sm:text-[1.875rem]">{incident.title}</h1>
+          <p className="case-dateline">
+            {formatDate(incident.accident_date)} 발생
+            {[incident.line, incident.places.join(", ")].filter(Boolean).length > 0 && <><span aria-hidden>·</span>{[...new Set([incident.line, ...incident.places].filter(Boolean))].join(" ")}</>}
+            {incident.operator && <><span aria-hidden>·</span>{incident.operator}</>}
+          </p>
         </header>
 
         <DetailSection id="reports" title="보고서" count={reports.length} description="이 사고를 다룬 조사보고서입니다. 공개일 기준일 전에는 답에 쓰이지 않습니다.">
@@ -65,7 +70,7 @@ function Body({ data }: { data: IncidentDetail }) {
 
         <DetailSection id="similar" title="비슷한 사고" count={similar.length} description="장소·노선·사고 종류·차량 계열·원인 유형을 공유하는 사고입니다(Adamic-Adar 점수).">
           {similar.length === 0 ? (
-            <p className="text-sm text-ink-muted">공유하는 속성이 있는 사고가 없습니다.</p>
+            <p className="reading-empty">공유하는 속성이 있는 사고가 없습니다.</p>
           ) : (
             <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
               {similar.map((row) => (
@@ -85,7 +90,7 @@ function Body({ data }: { data: IncidentDetail }) {
       </div>
 
       <aside aria-label="사고 정보" className="xl:sticky xl:top-6">
-        <Card className="px-5 py-4">
+        <Card className="case-index px-5 py-4">
           <h2 className="text-sm font-semibold">사고 정보</h2>
           <dl className="mt-2 divide-y divide-line">
             <Fact label="발생일"><span className="tabular">{formatDate(incident.accident_date)}</span></Fact>
@@ -96,6 +101,13 @@ function Body({ data }: { data: IncidentDetail }) {
             <Fact label="보고서">{incident.report_count}건</Fact>
             <Fact label="안전권고">{incident.recommendation_count}건</Fact>
           </dl>
+          <nav aria-label="이 화면의 구역" className="mt-4 border-t border-line pt-3">
+            <ul className="case-sections">
+              {[["reports", "보고서"], ["causes", "원인"], ["recommendations", "안전권고"], ["similar", "비슷한 사고"]].map(([anchor, label]) => (
+                <li key={anchor}><a href={`#${anchor}`} className="text-ink-muted hover:text-ink">{label}</a></li>
+              ))}
+            </ul>
+          </nav>
           <div className="mt-3 border-t border-line pt-3"><GraphLink label="Incident" nodeKey={incident.incident_id}>이 사고 주변 그래프</GraphLink></div>
         </Card>
       </aside>

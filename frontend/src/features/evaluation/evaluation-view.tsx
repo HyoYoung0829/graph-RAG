@@ -114,12 +114,15 @@ export function EvaluationView() {
           className="min-w-[18rem]"
         />
         {current && (
-          <span className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
-            <span className="font-mono">{current.run_id}</span>
-            {current.prompt_version && <span>답 프롬프트 {current.prompt_version}</span>}
-            {current.route_version && <span>라우팅 {current.route_version}</span>}
-            {current.note && <span>{current.note}</span>}
-          </span>
+          <details className="ml-auto text-xs">
+            <summary className="cursor-pointer font-semibold text-action">비교 조건</summary>
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-ink-muted">
+              <span className="font-mono">{current.run_id}</span>
+              {current.prompt_version && <span>답 프롬프트 {current.prompt_version}</span>}
+              {current.route_version && <span>라우팅 {current.route_version}</span>}
+              {current.note && <span>{current.note}</span>}
+            </p>
+          </details>
         )}
       </section>
 
