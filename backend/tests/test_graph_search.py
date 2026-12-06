@@ -223,3 +223,53 @@ def test_verify_rules_and_parse():
     assert v["revised"] and "확인할 수 없다" in v["final"]["text"] and "[검토 의견]" in calls[1]
     v2 = verify_and_revise(call, "2025-01-01", "", [], "q", [], "sys", "user", {"action": "clarify", "text": "어느?"})
     assert not v2["revised"] and v2["problems"] == []
+
+
+def test_pin_ranks_only_inside_date_or_report_matches():
+    from app.graph_search.link import pin, pinned
+    same_station_other = {"incident": "I1", "score": 6, "date": "2020-01-01", "date_match": False, "reports": []}
+    asked = {"incident": "I2", "score": 5, "date": "2021-05-01", "date_match": True, "reports": []}
+    by_report = {"incident": "I3", "score": 3, "date": "2019-01-01", "date_match": False, "reports": ["300"]}
+    assert [r["incident"] for r in pin([same_station_other, asked])] == ["I2"]
+    assert [r["incident"] for r in pin([same_station_other, asked, by_report])] == ["I2", "I3"]
+    # 날짜·번호로 맞는 후보가 없으면 점수순 그대로
+    assert [r["incident"] for r in pin([{**asked, "date_match": False}, same_station_other])] == ["I1", "I2"]
+    assert pinned(asked) and pinned(by_report) and not pinned(same_station_other) and not pinned(None)
+
+
+def test_recs_paths_end_at_recommendation_with_orgs():
+    from app.graph_search.metapath import METAPATHS
+    from app.graph_search.result import from_paths
+    from app.route.manual import facts
+    assert METAPATHS["recs"][1][-1] == (">ISSUED", "Recommendation")
+    inc = {"label": "Incident", "key": "I1", "show": "사고"}
+    rep = {"label": "Report", "key": "100", "show": "보고서", "via": "<ABOUT"}
+    paths = [{"path": [inc, rep, {"label": "Recommendation", "key": "100:R1", "show": "권고 1", "via": ">ISSUED",
+                                  "orgs": ["한국철도공사", "국가철도공단"]}], "evidence": []},
+             {"path": [inc, rep, {"label": "Recommendation", "key": "100:R2", "show": "권고 2", "via": ">ISSUED",
+                                  "orgs": []}], "evidence": []}]
+    res = from_paths(paths)
+    assert [c.key for c in res.candidates] == ["100:R1", "100:R2"]   # 같은 기관이어도 권고마다 따로
+    text = facts(res)
+    assert "받은 기관: 한국철도공사, 국가철도공단" in text and "받은 기관: 기록 없음" in text
+
+
+def test_evidence_marks_chunks_of_other_incidents():
+    from app.answer import prompt as P
+    from app.graph_search.result import BranchResult, Candidate
+    from app.route.manual import Runner, evidence, start_incident
+    r = Runner.__new__(Runner)
+    r.internal = {}
+    r.report_incident = {"100": "I1", "200": "I2"}
+    r.ret = type("R", (), {"owner": {"a": "100", "b": "200", "c": "100"}})()
+    r.chunk_evidence = lambda ids, published: [P.Evidence(c, r.ret.owner[c], f"보고서 {c}", "2025-01-01", "", "", "") for c in ids]
+    published = {"100": "2025-01-01", "200": "2025-01-01"}
+    vec = BranchResult("vector", [Candidate("vector", "chunk", c, i + 1, evidence=[c]) for i, c in enumerate(("b", "a", "c"))])
+    ev = evidence(r, [vec], "2025-06-30", published, start="I1")
+    assert [e.chunk_id for e in ev] == ["a", "c", "b"]
+    assert ev[2].title.startswith("[질문의 사고와 다른 사고 I2]") and ev[0].title == "보고서 a"
+    assert [e.chunk_id for e in evidence(r, [vec], "2025-06-30", published)] == ["b", "a", "c"]   # 출발 사고 없으면 그대로
+    traces = [{"branch": "vector"}, {"branch": "recs_seed", "seeds": ["I1", "I9"], "missing": False}]
+    assert start_incident(traces) == "I1"
+    assert start_incident([{"branch": "metapath:causes", "seeds": ["I1"], "missing": True}]) is None
+    assert start_incident([{"branch": "similar", "seeds": ["I1"], "missing": False}]) is None

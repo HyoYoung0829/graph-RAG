@@ -23,7 +23,7 @@ from .temporal import rec_status, responsible
 
 # (질문 ID, 출발 사고, 메타패스, 끝에서 거꾸로 몇 번째 노드가 정답 종류인지, 거르기: 기관 이름 또는 원인 종류)
 REGRESSION = [
-    ("dev-01-original", ["I268424"], "recs", -2, "성신양회"),
+    ("dev-01-original", ["I268424"], "recs", -1, "성신양회"),
     ("dev-02-original", ["I258420", "I261010"], "causes", -1, None),
     ("time-01", ["I245743"], "causes", -1, "주원인"), ("time-02", ["I245743"], "causes", -1, "주원인"),
     ("time-03", ["I245181"], "causes", -1, "주원인"), ("time-04", ["I245181"], "causes", -1, "주원인"),
@@ -62,8 +62,8 @@ def main() -> None:
                 with drv.session() as s:
                     main = {r["k"] for r in s.run("MATCH (c:Cause {kind: '주원인'}) RETURN c.cause_id AS k")}
                 paths = [p for p in paths if p["path"][-1]["key"] in main]
-            elif org:
-                paths = [p for p in paths if p["path"][-1]["key"] == org]
+            elif org:   # 끝 노드가 그 기관이거나, 권고에서 끝난 길이면 받은 기관에 그 기관이 있다
+                paths = [p for p in paths if p["path"][-1]["key"] == org or org in p["path"][-1].get("orgs", [])]
             got = sorted({p["path"][pos]["key"] for p in paths})
             want = gold[qid]["expected_ids"]
             print(f"{'O' if got == want else 'X'} {qid:16} {mp:7} 기대 {len(want)} 결과 {len(got)}"

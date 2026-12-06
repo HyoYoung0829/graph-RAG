@@ -19,7 +19,9 @@ SHOW = {"Incident": "title", "Report": "title", "Cause": "text", "Recommendation
 METAPATHS: dict[str, tuple[str, list[tuple[str, str]]]] = {
     "causes": ("Incident", [("<ABOUT", "Report"), (">FOUND_CAUSE", "Cause")]),
     "cause_types": ("Incident", [("<ABOUT", "Report"), (">FOUND_CAUSE", "Cause"), (">OF_TYPE", "CauseType")]),
-    "recs": ("Incident", [("<ABOUT", "Report"), (">ISSUED", "Recommendation"), (">TO", "Organization")]),
+    # 권고에서 끝낸다. 받은 기관은 권고의 속성(orgs)으로 모은다. 기관에서 끝내면 같은 기관의 권고가 하나로 합쳐지고
+    # 받은 기관이 없는 권고(766건 중 4건)는 길이 끊겨 빠졌다(검사 12번).
+    "recs": ("Incident", [("<ABOUT", "Report"), (">ISSUED", "Recommendation")]),
     "rec_causes": ("Incident", [("<ABOUT", "Report"), (">ISSUED", "Recommendation"), (">ADDRESSES", "Cause")]),
     "vehicles": ("Incident", [("<ABOUT", "Report"), (">INVOLVED", "Vehicle"), (">OF_CLASS", "VehicleClass")]),
     "same_place": ("Place", [("<AT", "Incident")]),
@@ -65,6 +67,14 @@ def expand(drv, start_keys: list[str], metapath: str, as_of: str | None = None) 
                                                      "eid": r["eid"], "via": rel, "rel": r["rel"]})
             paths = [p + [n] for p in paths for n in nxt.get(p[-1]["eid"], [])
                      if n["eid"] not in {x["eid"] for x in p}][:MAX_PATHS]
+        recs = sorted({p[-1]["key"] for p in paths if p[-1]["label"] == "Recommendation"})
+        if recs:   # 권고에서 끝나는 길에는 받은 기관을 붙인다(없으면 빈 목록)
+            orgs = {r["k"]: r["orgs"] for r in s.run(
+                """MATCH (x:Recommendation) WHERE x.rec_id IN $keys OPTIONAL MATCH (x)-[:TO]->(o:Organization)
+                   RETURN x.rec_id AS k, collect(DISTINCT o.name) AS orgs""", keys=recs)}
+            for p in paths:
+                if p[-1]["label"] == "Recommendation":
+                    p[-1]["orgs"] = sorted(orgs.get(p[-1]["key"], []))
         ends = sorted({p[-1]["eid"] for p in paths})
         evidence: dict[str, list[dict]] = {}
         for r in s.run("""UNWIND $ids AS id MATCH (n) WHERE elementId(n) = id

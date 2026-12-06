@@ -154,8 +154,22 @@ def candidate_incidents(drv, linked: Linked, as_of: str | None = None, limit: in
         r["date_match"] = r["date"] in linked.dates
         r["score"] = (2 * len(r["places"]) + 3 * r["date_match"] + 3 * len(r["reports"]) + len(r["orgs"]) + len(r["lines"])
                       + type_hit + (linked.freight and bool(r["freight"])))
-    rows.sort(key=lambda r: (-r["score"], r["date"] or ""))
-    return rows[:limit]
+    return pin(rows)[:limit]
+
+
+def pin(rows: list[dict]) -> list[dict]:
+    """글이 날짜나 보고서 번호로 사고를 가리키고 그와 맞는 후보가 있으면, 그 후보들 안에서만 순위를 매긴다(link-v3).
+
+    점수만 더하면 같은 역의 다른 사고가 장소·기관·노선 점수를 더 받아 날짜가 맞는 사고를 앞지를 수 있다.
+    날짜·보고서 번호는 사고 하나를 가리키는 말이라 다른 속성보다 앞선다. 맞는 후보가 없으면 그대로 둔다(target_missing이 판단).
+    """
+    hit = [r for r in rows if r.get("date_match") or r.get("reports")]
+    return sorted(hit or rows, key=lambda r: (-r["score"], r["date"] or ""))
+
+
+def pinned(c: dict | None) -> bool:
+    """후보가 날짜나 보고서 번호로 짚힌 사고인가."""
+    return bool(c and (c.get("date_match") or c.get("reports")))
 
 
 def target_missing(linked: Linked, candidates: list[dict]) -> bool:
