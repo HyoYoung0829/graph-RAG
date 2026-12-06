@@ -21,6 +21,20 @@ from ..verify.check import VERIFY_VERSION, verify_and_revise
 from . import schemas as S
 
 
+LATER_ANSWER = "(이 답은 지금보다 늦은 기준일로 만든 것이라 뺐다)"
+
+
+def usable_history(turns: list[S.Turn], as_of: str) -> tuple[list[tuple[str, str]], list[str], dict | None]:
+    """앞 대화 → (질문과 답, 앞 질문들, 이어받을 집계 조건).
+
+    기준일을 앞으로 돌려 물으면, 더 늦은 기준일로 만든 앞 답과 조건은 미래 정보라 쓰지 않는다. 질문 글은 남긴다.
+    """
+    later = [bool(t.as_of and t.as_of > as_of) for t in turns]
+    history = [(t.question, LATER_ANSWER if late else t.answer) for t, late in zip(turns, later)]
+    carried = next((t.conditions for t, late in zip(reversed(turns), reversed(later)) if t.conditions and not late), None)
+    return history, [t.question for t in turns], carried
+
+
 class AskService:
     def __init__(self, drv) -> None:
         self.drv = drv
@@ -46,9 +60,7 @@ class AskService:
         with self.lock:
             self._ready()
             t0 = time.time()
-            history = [(t.question, t.answer) for t in req.history]
-            previous = [t.question for t in req.history]
-            carried = next((t.conditions for t in reversed(req.history) if t.conditions), None)
+            history, previous, carried = usable_history(req.history, req.as_of)
             item = {"question": req.question, "as_of": req.as_of, "context": req.context, "previous": previous,
                     "previous_conditions": carried}
             if req.method == "vector":
@@ -56,8 +68,9 @@ class AskService:
             else:
                 routed = self.router.route(item)
                 branches, reason = routed["branches"], routed["reason"]
-            row = {"as_of": req.as_of,
-                   "unavailable_board_ids": [b for b, d in self.published.items() if d and d > req.as_of]}
+            row = {"as_of": req.as_of,   # 공개일이 없거나 기준일 뒤인 보고서는 검색에서 뺀다
+                   "unavailable_board_ids": [b for b in self.runner.ret.by_board
+                                             if not self.published.get(b) or self.published[b] > req.as_of]}
             query = " ".join(x for x in [req.context, *previous, req.question] if x)
             k_each = K if len(branches) == 1 else K // 2
             ran = [self.runner.run_branch(b, row, query, item, k_each) for b in branches]

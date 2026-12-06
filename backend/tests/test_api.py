@@ -35,3 +35,47 @@ def test_graph_node_ids_and_names():
 def test_paginate():
     p = paginate(list(range(45)), 3, 20)
     assert p == {"items": list(range(40, 45)), "total": 45, "page": 3, "page_size": 20}
+
+
+def test_as_of_must_be_calendar_day():
+    import pydantic
+    ok = S.AskRequest(question="q", as_of="2024-02-29")
+    assert ok.as_of == "2024-02-29"
+    for bad in ("", "2026-02-30", "20261206", "2026-12-6", "어제"):
+        try:
+            S.AskRequest(question="q", as_of=bad)
+            assert False, bad
+        except pydantic.ValidationError:
+            pass
+
+
+def test_history_from_later_as_of_is_not_used():
+    from app.api.ask import LATER_ANSWER, usable_history
+    turns = [S.Turn(question="이번 분기 통계", answer="3건", conditions={"date_basis": "published"}, as_of="2026-12-04"),
+             S.Turn(question="그중 화물", answer="용산역", conditions={"freight": True}, as_of="2026-12-04")]
+    history, previous, carried = usable_history(turns, "2026-06-30")
+    assert [a for _, a in history] == [LATER_ANSWER, LATER_ANSWER] and carried is None
+    assert previous == ["이번 분기 통계", "그중 화물"]
+    history, _, carried = usable_history(turns, "2026-12-04")   # 같은 날은 쓴다
+    assert [a for _, a in history] == ["3건", "용산역"] and carried == {"freight": True}
+    old = [S.Turn(question="q", answer="a")]   # 기준일이 없는 옛 요청은 그대로 쓴다
+    assert usable_history(old, "2020-01-01")[0] == [("q", "a")]
+
+
+def test_visible_on_needs_a_date_when_as_of_given():
+    from app.api.repo import visible_on
+    assert visible_on("2026-09-11", "2026-09-11") and not visible_on("2026-09-12", "2026-09-11")
+    assert not visible_on(None, "2026-09-11") and not visible_on("", "2026-09-11")
+    assert visible_on(None, None)
+
+
+def test_evidence_guard_drops_undated_and_future_chunks():
+    from app.route.manual import Runner
+    r = Runner.__new__(Runner)
+    r.internal = {"d1": {"date": "2025-01-01"}, "d2": {"date": None}, "d3": {"date": "2026-01-01"}}
+    r.ret = type("R", (), {"owner": {"c1": "100", "c2": "200", "c3": "300"}})()
+    published = {"100": "2024-05-01", "200": "2025-07-01"}   # 300은 공개일 없음
+    seen = [c for c in ("d1", "d2", "d3", "c1", "c2", "c3", "x") if r.visible(c, "2025-06-30", published)]
+    assert seen == ["d1", "c1"]
+    assert r.visible("c2", "2025-07-01", published)   # 같은 날은 보인다
+    assert r.future_chunks("2025-06-30") == {"d2", "d3"}
