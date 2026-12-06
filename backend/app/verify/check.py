@@ -115,7 +115,7 @@ def verify_and_revise(call, as_of: str, situation: str, history: list[tuple[str,
     listing = "\n".join(f"- [{p['type']}] {p.get('claim', '')} → {p.get('why', '')} (고칠 점: {p.get('fix', '')})" for p in probs)
     rec2 = call(system, user + REVISE.format(draft=out["text"], problems=listing))
     res["seconds"] += rec2["seconds"]
-    out2 = P.parse(rec2["raw"])
+    out2 = P.parse(rec2["raw"], evidence)
     if out2["action"] in ("answer", "clarify"):
         res.update(final=out2, revised=True)
     else:

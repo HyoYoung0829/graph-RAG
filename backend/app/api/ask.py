@@ -1,4 +1,4 @@
-"""질문하기. 평가에 쓴 경로를 그대로 쓴다: 라우터(route-auto-v2) → 가지 → 근거 → 답(answer-v2) → (선택) 검증(verify-v2).
+"""질문하기. 평가에 쓴 경로를 그대로 쓴다: 라우터(route-auto-v2) → 가지 → 근거 → 답(answer-v3, 최종 평가는 answer-v2) → (선택) 검증(verify-v2).
 
 - 검색어는 평가의 'context' 설정과 같다: 사용자 상황 + 앞 질문 + 질문.
 - 기준일 뒤에 공개된 보고서와 기준일 뒤에 작성된 사내 문서는 보지 않는다.
@@ -16,7 +16,7 @@ from ..answer.generate import generator
 from ..graph.meta import published_dates
 from ..retrieval.evaluate import K
 from ..route.auto import ROUTER_VERSION, Router
-from ..route.manual import ROUTE_VERSION, Runner, evidence, last_conditions, start_incident
+from ..route.manual import ROUTE_VERSION, Runner, claim_marks, evidence, last_conditions, start_incident
 from ..verify.check import VERIFY_VERSION, verify_and_revise
 from . import schemas as S
 
@@ -83,14 +83,18 @@ class AskService:
             conditions = last_conditions([tr for _, tr in ran]) or None
             ev = evidence(self.runner, results, req.as_of, self.published, start_incident([tr for _, tr in ran]))
             system, user = P.build(req.as_of, req.context, history, req.question, ev)
-            out = P.parse(answer_call(self.gen, system, user)["raw"])
+            out = P.parse(answer_call(self.gen, system, user)["raw"], ev)
             checked = None
             if req.verify:
                 checked = verify_and_revise(lambda s_, u_: answer_call(self.gen, s_, u_), req.as_of, req.context, history,
                                             req.question, ev, system, user, out)
                 out = checked["final"]
+            claims = [S.Claim(text=c["text"], citations=c["citations"],
+                              **claim_marks(self.runner, c["citations"], ev, req.as_of, self.published))
+                      for c in out.get("claims") or []]
             return S.AskResponse(
                 action=out["action"], answer=str(out.get("answer") or ""), basis=str(out.get("basis") or ""),
+                claims=claims, pending=[S.Pending(**p) for p in out.get("pending") or []],
                 note=str(out.get("note") or ""), clarify_question=str(out.get("clarify_question") or ""), text=out["text"],
                 citations=[c for c in out["citations"] if 1 <= c <= len(ev)], evidence=self._evidence(ev),
                 branches=branches, route_reason=reason, branch_notes={r.branch: r.notes for r in results},

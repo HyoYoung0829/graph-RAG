@@ -55,7 +55,7 @@ def main() -> None:
             results_b = [runner.run_branch(b, row, query, item, k_each)[0] for b in branches]
             ev = evidence(runner, results_b, as_of, published)
             system, user = P.build(as_of, situation, [], question, ev)
-            out = P.parse(answer_call(gen, system, user)["raw"])
+            out = P.parse(answer_call(gen, system, user)["raw"], ev)
             v = verify_and_revise(lambda s_, u_: answer_call(gen, s_, u_), as_of, situation, [], question, ev,
                                   system, user, out)
             print(f"{it['id']} {'+'.join(branches)} 지적 {[p['type'] for p in v['problems']]} 고침 {v['revised']}", flush=True)

@@ -112,7 +112,7 @@ def main() -> None:
                     b = old_status(b)
                 ev = evidence(runner, [b], it["as_of"], published)
                 system, user = P.build(it["as_of"], it.get("context", ""), [], it["question"], ev)
-                o = P.parse(answer_call(gen, system, user)["raw"])
+                o = P.parse(answer_call(gen, system, user)["raw"], ev)
                 res[tag] = o["text"]
                 res[f"{tag}_statuses"] = sorted({c.data["status"] for c in b.candidates})
             return res

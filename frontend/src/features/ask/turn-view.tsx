@@ -9,6 +9,8 @@ import { cn } from "@/components/ui/cn";
 import { branchName, formatDate, formatSeconds } from "@/domain/labels";
 import { SourceLink, chunkHref } from "@/features/knowledge/shared";
 
+import { ClaimList, PendingList } from "./claims";
+
 export type Turn = {
   id: number;
   request: AskRequest;
@@ -141,9 +143,16 @@ function Answer({ turn, response }: { turn: Turn; response: AskResponse }) {
           </div>
         ) : (
           <>
-            <p className="whitespace-pre-wrap text-[1.0625rem] font-medium leading-8 tracking-[-0.01em]">
-              <WithCitations text={response.answer || response.text} onCite={cite} />
-            </p>
+            {(response.claims ?? []).length > 0 ? (
+              <ClaimList claims={response.claims ?? []} onCite={cite} />
+            ) : (response.pending ?? []).length > 0 ? (
+              <p className="text-[1.0625rem] font-medium leading-8">받은 근거로는 이 질문에 답할 수 없습니다.</p>
+            ) : (
+              <p className="whitespace-pre-wrap text-[1.0625rem] font-medium leading-8 tracking-[-0.01em]">
+                <WithCitations text={response.answer || response.text} onCite={cite} />
+              </p>
+            )}
+            {(response.pending ?? []).length > 0 && <PendingList items={response.pending ?? []} />}
             {response.basis && <Field label="근거"><WithCitations text={response.basis} onCite={cite} /></Field>}
             {response.note && <Field label="참고"><WithCitations text={response.note} onCite={cite} /></Field>}
             {response.citations.length > 0 && (
