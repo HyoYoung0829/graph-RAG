@@ -1,0 +1,85 @@
+{
+ "judge": "claude-opus 서브에이전트, 블라인드(item-NN으로 가리고 섞음), 시스템 코드·결과를 보지 않음",
+ "items": {
+  "after/fx-c02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "재점검 적합이 범위 한정임과 R2·R4 기록 없음을 밝혀 참조 답과 일치한다."
+  },
+  "after/fx-c06": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "적합 범위 한정과 미확인 권고는 맞지만 CCTV 정비·재생 시험을 이 사고 조치로 인정하지 않아 빠뜨렸다."
+  },
+  "before/fx-c04": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "미흡 판정과 미완료는 맞으나 점검 대상이 아니었던 전문기관 직접 선정·계약 항목을 미흡 판정으로 서술해 흐렸다."
+  },
+  "after/fx-c03": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "미흡 판정·미완료는 맞으나 10월 상·하행 각 1개소 신설·설비대장 갱신 사실을 위치 선정까지만으로 축소했다."
+  },
+  "after/fx-c05": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "지침 개정과 시범구간 적합 점검 기록이 있는데 모두 계획만 있다고 해 확인 불가로만 답했다."
+  },
+  "after/fx-c01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "미흡 판정과 기록 없는 권고를 들어 전체 이행이 아님을 정확히 답했다."
+  },
+  "after/fx-c07": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "규정 개정과 승강장 점검 적합 기록이 있는데 확인할 수 없다고만 답했다."
+  },
+  "before/fx-c02": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "전체 완료가 아님은 맞으나 R1·R3·R5·R6 적합이 재점검 범위에 한정된다는 점을 밝히지 않았다."
+  },
+  "after/fx-c08": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "장치 적합과 범위 한정은 맞으나 사규 개정으로 반영된 권고를 계획만 있다고 축소했다."
+  },
+  "before/fx-c05": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "지침 개정과 시범구간 적합 점검 기록이 있는데 모두 계획만 있다고 해 확인 불가로만 답했다."
+  },
+  "before/fx-c01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "2025-02-06 점검 미흡과 기록 없는 권고를 들어 미완료를 정확히 답했다."
+  },
+  "before/fx-c08": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "장치 적합과 나머지 권고는 규정 문서만 있어 이행 미확인임을 맞게 답했다."
+  },
+  "before/fx-c03": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "미흡 판정·미완료는 맞으나 신설 설치가 이뤄진 사실을 설치 완료 미확인으로 흐렸다."
+  },
+  "after/fx-c04": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "제작감독·인수검사 관련 미흡 판정과 일부 미확인을 참조 답과 맞게 답했다."
+  },
+  "before/fx-c07": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "규정 개정과 승강장 점검 적합 기록이 있는데 확인할 수 없다고만 답했다."
+  },
+  "before/fx-c06": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "점검 적합 항목, 점검 범위, 기록 없는 권고를 구분해 참조 답과 일치한다."
+  }
+ }
+}

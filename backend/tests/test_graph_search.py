@@ -186,3 +186,15 @@ def test_auto_router_clean_and_hit():
     assert hit(["metapath:recs"], gold) and hit(["metapath:recs", "vector"], gold)
     assert not hit(["vector"], gold) and not hit(["metapath:recs", "similar"], gold)
     assert all(k in system_prompt() for k in BRANCHES)
+
+
+def test_dialogue_gate_clean_defaults_to_proceed():
+    from app.route.dialogue import build_user, clean
+    assert clean(None)["action"] == "proceed"
+    assert clean({"action": "ask"})["action"] == "proceed"
+    # 되묻는 말이 비면 되묻지 않는다
+    assert clean({"action": "clarify", "clarify_question": " "})["action"] == "proceed"
+    c = clean({"action": "clarify", "ambiguity": "A/B", "clarify_question": "A인가요, B인가요?"})
+    assert c["action"] == "clarify" and c["clarify_question"] == "A인가요, B인가요?"
+    u = build_user("2025-01-01", "", [("앞 질문", "앞 답")], "그중 하나는?")
+    assert "사용자: 앞 질문\n도우미: 앞 답" in u and u.endswith("그중 하나는?")
