@@ -31,7 +31,7 @@ WHERE d0.source IN $sources AND ($as_of IS NULL OR d0.date <= $as_of)
 OPTIONAL MATCH (d0)<-[:FOLLOWS*0..6]-(d:InternalDoc)
 WHERE d.source IN $sources AND ($as_of IS NULL OR d.date <= $as_of)
 WITH rep, x, collect(DISTINCT d) AS ds
-RETURN rep.report_id AS report, rep.report_no AS report_no, x.rec_id AS rec, x.number AS number, x.text AS text,
+RETURN rep.report_id AS report, rep.report_no AS report_no, rep.title AS report_title, x.rec_id AS rec, x.number AS number, x.text AS text,
        [d IN ds | {doc_id: d.doc_id, doc_no: d.doc_no, date: d.date, kind: d.kind, verdict: d.verdict, scope: d.scope, title: d.title,
                    chunks: [(d)-[:HAS_CHUNK]->(c) | {id: c.chunk_id, order: c.order, text: c.text}]}] AS docs
 ORDER BY rec
@@ -81,7 +81,7 @@ def rec_status(drv, recs: list[str] | None = None, reports: list[str] | None = N
                  + [{"label": "InternalDoc", "key": d["doc_no"], "show": f"{d['date']} {d['kind']}", "via": "<ADDRESSES_REC|<FOLLOWS"}
                     for d in tl],
             evidence=ev,
-            data={"status": st, "number": r["number"], "text": r["text"],
+            data={"status": st, "number": r["number"], "text": r["text"], "report_title": r["report_title"],
                   "timeline": [{k: d[k] for k in ("date", "kind", "doc_no", "verdict", "scope", "title")} for d in tl]}))
     notes = []
     if as_of:

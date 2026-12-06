@@ -41,6 +41,7 @@ from ..retrieval.vector import VectorSearch
 from ..text2cypher.gold import ids_in
 from ..text2cypher.run import build_user as t2c_user, execute
 from ..text2cypher.schema import GLOSSARY, value_lists
+from ..verify.check import VERIFY_VERSION, verify_and_revise
 from .dialogue import DIALOGUE_VERSION, Gate
 from ..text2cypher.slots import CHECK_VERSION as T2C_VERSION, SYSTEM as T2C_SYSTEM, build_cypher, catalog, check_and_retry
 
@@ -139,6 +140,9 @@ class Runner:
             trace.update(t2c_status=t["status"], conditions=cond, rows=len(t["rows"]))
             target = cond.get("target", "reports")
             notes = [f"집합 조건(Text2Cypher): {cond.get('interpretation', '')}"] if cond else ["집합 조건을 정하지 못함"]
+            if cond.get("date_from") or cond.get("date_to"):   # 건수의 기준을 답 쓰기·검증이 알 수 있게 적는다(verify-v2에서 더함)
+                basis = {"accident": "사고 발생일", "published": "보고서 공개일"}.get(cond.get("date_basis"), "기준 미정")
+                notes.append(f"건수·기간 기준: {basis} {cond.get('date_from') or '처음'} ~ {cond.get('date_to') or '기준일'}")
             if name == "aggregate":
                 reports = sorted(ids_in(t["rows"], "reports"))
                 trace["reports"] = reports
@@ -183,7 +187,8 @@ def facts(res: BranchResult) -> str:
             tl = " → ".join(f"{t['date']} {t['kind']}{'(' + t['verdict'] + ')' if t['verdict'] else ''} {t['doc_no']}"
                             + (f" [점검 대상: {t['scope'][:60]}]" if t.get("scope") else "")
                             for t in d["timeline"]) or "사내 문서 없음"
-            lines.append(f"- 권고 {c.key} ({d['number'] or '번호 없음'}) 상태: {d['status']} | {tl} | 권고 내용: {d['text'][:120]}")
+            lines.append(f"- 권고 {c.key} ({d['number'] or '번호 없음'}, 보고서 {c.start} {d.get('report_title') or ''}) "
+                         f"상태: {d['status']} | {tl} | 권고 내용: {d['text'][:120]}")
         elif c.branch == "temporal" and c.kind == "Person":
             contact = ", ".join(x for x in (d.get("office"), d.get("mobile"), d.get("email")) if x)
             lines.append(f"- {c.start} 관할 {d['org']} {d['hq']} {d['unit']} {d['title']} {d['name']} "
@@ -203,7 +208,7 @@ def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, publishe
 
 
 def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue: dict, runner: Runner, gen,
-               published: dict, gate=None) -> list[dict]:
+               published: dict, gate=None, verify: bool = False) -> list[dict]:
     by_id = {r["id"]: r for r in rows}
     final_text: dict[str, str] = {}
     results = []
@@ -241,13 +246,18 @@ def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue
             system, user = P.build(r["as_of"], situation, history, question, ev)
             rec = answer_call(gen, system, user)
             out = P.parse(rec["raw"])
+            checked = None
+            if verify:  # 8단계 검증(verify/check.py): 근거와 대조해 문제가 있으면 한 번 고쳐 쓴다
+                checked = verify_and_revise(lambda s_, u_: answer_call(gen, s_, u_), r["as_of"], situation, history,
+                                            question, ev, system, user, out)
+                out = checked["final"]
             cited = [ids[i - 1] for i in out["citations"] if 1 <= i <= len(ids)]
             if gate and not turns:
                 traces.append({"gate": gd})
             turns.append({"question": question, "query": query, "branches": branches, "trace": traces,
                           "branch_notes": {x.branch: x.notes for x in results_b}, "candidates": ids,
                           "action": out["action"], "text": out["text"], "cited": cited, "seconds": rec["seconds"],
-                          "usage": rec["usage"]})
+                          "usage": rec["usage"], "verify": checked})
             if out["action"] != "clarify" or "user_reply" not in rule or len(turns) == 2:
                 break
             history = history + [(question, out["text"])]
@@ -268,6 +278,7 @@ def main() -> None:
     ap.add_argument("--only")
     ap.add_argument("--out")
     ap.add_argument("--dialogue", action="store_true", help="검색 전 대화 맥락 판정(dialogue.py)을 붙인다")
+    ap.add_argument("--verify", action="store_true", help="답을 내기 전 검증(verify/check.py)을 붙인다")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     methods = args.methods.split(",")
@@ -290,7 +301,8 @@ def main() -> None:
         runner = Runner(drv, Retriever(drv))
         with ThreadPoolExecutor(len(methods)) as pool:
             gate = Gate() if args.dialogue else None
-            parts = list(pool.map(lambda m: run_method(m, rows, queries, ctx, dialogue, runner, gen, published, gate),
+            parts = list(pool.map(lambda m: run_method(m, rows, queries, ctx, dialogue, runner, gen, published, gate,
+                                                       args.verify),
                                   methods))
     finally:
         drv.close()
@@ -299,9 +311,11 @@ def main() -> None:
               "query": "context", "k": K, "sources": list(ALL_SOURCES), "methods": methods, "routes": ROUTES}
     if "graph_auto" in methods:
         config.update(auto_router="route-auto-v2", auto_routes=auto_routes())
+    if args.verify:
+        config["verify_version"] = VERIFY_VERSION
     if args.dialogue:
         config["dialogue_version"] = DIALOGUE_VERSION
-    tag = ("route-auto" if "graph_auto" in methods else "route-manual") + ("-dialogue" if args.dialogue else "")
+    tag = ("route-auto" if "graph_auto" in methods else "route-manual") + ("-dialogue" if args.dialogue else "") + ("-verify" if args.verify else "")
     out = args.out or OUT / f"answers_final_{P.PROMPT_VERSION}_{tag}_{config['date']}.jsonl"
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps({"config": config}, ensure_ascii=False) + "\n")
