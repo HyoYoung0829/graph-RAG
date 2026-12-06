@@ -35,3 +35,116 @@ def test_graph_node_ids_and_names():
 def test_paginate():
     p = paginate(list(range(45)), 3, 20)
     assert p == {"items": list(range(40, 45)), "total": 45, "page": 3, "page_size": 20}
+
+
+def test_as_of_must_be_calendar_day():
+    import pydantic
+    ok = S.AskRequest(question="q", as_of="2024-02-29")
+    assert ok.as_of == "2024-02-29"
+    for bad in ("", "2026-02-30", "20261206", "2026-12-6", "어제"):
+        try:
+            S.AskRequest(question="q", as_of=bad)
+            assert False, bad
+        except pydantic.ValidationError:
+            pass
+
+
+def test_history_from_later_as_of_is_not_used():
+    from app.api.ask import LATER_ANSWER, usable_history
+    turns = [S.Turn(question="이번 분기 통계", answer="3건", conditions={"date_basis": "published"}, as_of="2026-12-04"),
+             S.Turn(question="그중 화물", answer="용산역", conditions={"freight": True}, as_of="2026-12-04")]
+    history, previous, carried = usable_history(turns, "2026-06-30")
+    assert [a for _, a in history] == [LATER_ANSWER, LATER_ANSWER] and carried is None
+    assert previous == ["이번 분기 통계", "그중 화물"]
+    history, _, carried = usable_history(turns, "2026-12-04")   # 같은 날은 쓴다
+    assert [a for _, a in history] == ["3건", "용산역"] and carried == {"freight": True}
+    old = [S.Turn(question="q", answer="a")]   # 기준일이 없는 옛 요청은 그대로 쓴다
+    assert usable_history(old, "2020-01-01")[0] == [("q", "a")]
+
+
+def test_visible_on_needs_a_date_when_as_of_given():
+    from app.api.repo import visible_on
+    assert visible_on("2026-09-11", "2026-09-11") and not visible_on("2026-09-12", "2026-09-11")
+    assert not visible_on(None, "2026-09-11") and not visible_on("", "2026-09-11")
+    assert visible_on(None, None)
+
+
+def test_evidence_guard_drops_undated_and_future_chunks():
+    from app.route.manual import Runner
+    r = Runner.__new__(Runner)
+    r.internal = {"d1": {"date": "2025-01-01"}, "d2": {"date": None}, "d3": {"date": "2026-01-01"}}
+    r.ret = type("R", (), {"owner": {"c1": "100", "c2": "200", "c3": "300"}})()
+    published = {"100": "2024-05-01", "200": "2025-07-01"}   # 300은 공개일 없음
+    seen = [c for c in ("d1", "d2", "d3", "c1", "c2", "c3", "x") if r.visible(c, "2025-06-30", published)]
+    assert seen == ["d1", "c1"]
+    assert r.visible("c2", "2025-07-01", published)   # 같은 날은 보인다
+    assert r.future_chunks("2025-06-30") == {"d2", "d3"}
+
+
+def _aggregate_runner(t2c_result):
+    from app.route.manual import Runner
+    r = Runner.__new__(Runner)
+    r.t2c = lambda item: t2c_result
+    return r
+
+
+def test_aggregate_branch_does_not_count_everything_for_unknown_names():
+    cond = {"target": "incidents", "interpretation": "없는역 사고 수"}
+    r = _aggregate_runner({"status": "unmatched", "rows": [], "conditions": cond, "error": "그 이름으로 찾은 결과 없음: 장소 '없는역'",
+                           "notes": ["places에서 그래프에 없는 값 버림: ['없는역']"]})
+    res, _ = r.run_branch("aggregate", {"as_of": "2026-12-06"}, "q", {"question": "q"}, 5)
+    assert res.candidates == [] and any("그 이름으로 찾은 결과 없음" in n for n in res.notes)
+    assert any(n.startswith("places에서") for n in res.notes)
+
+
+def test_branch_tells_query_failure_apart_from_empty():
+    r = _aggregate_runner({"status": "error", "rows": [], "conditions": {"target": "recs"}, "error": "timeout", "notes": []})
+    res, _ = r.run_branch("recs_t2c", {"as_of": "2026-12-06"}, "q", {"question": "q"}, 5)
+    assert res.branch == "temporal" and any(n.startswith("조회 실패(error)") for n in res.notes)
+    assert not any("조건에 맞는 권고 없음" in n for n in res.notes)
+
+
+def test_aggregate_branch_passes_cause_kind(monkeypatch):
+    import app.route.manual as M
+    seen = []
+    monkeypatch.setattr(M, "aggregate", lambda drv, **kw: seen.append(kw["cause_kind"]) or
+                        {"incidents": [], "reports": [], "by": {}})
+    rows = [{"report_id": "269581"}]
+    for kind, want in (("all", None), ("주원인", "주원인"), (None, "주원인")):
+        r = _aggregate_runner({"status": "ok", "rows": rows, "notes": [], "truncated": False,
+                               "conditions": {"target": "causes", "cause_kind": kind}})
+        r.drv = None
+        r.run_branch("aggregate", {"as_of": "2026-12-06"}, "q", {"question": "q"}, 5)
+    r = _aggregate_runner({"status": "ok", "rows": rows, "notes": [], "truncated": True,
+                           "conditions": {"target": "incidents", "cause_kind": "all"}})
+    r.drv = None
+    res, _ = r.run_branch("aggregate", {"as_of": "2026-12-06"}, "q", {"question": "q"}, 5)
+    assert seen == [None, "주원인", "주원인", None]
+    assert any(n.startswith("결과 일부만") for n in res.notes)
+
+
+def test_ready_failure_leaves_service_retryable(monkeypatch):
+    import app.api.ask as A
+    svc = A.AskService(None)
+    calls = []
+
+    def broken_router():
+        calls.append(1)
+        raise RuntimeError("임베딩 서버 없음")
+    monkeypatch.setattr(A, "Runner", lambda drv, ret: object())
+    monkeypatch.setattr(A, "Retriever", lambda drv: None)
+    monkeypatch.setattr(A, "Router", broken_router)
+    for _ in range(2):
+        try:
+            svc._ready()
+        except RuntimeError:
+            pass
+    assert svc.runner is None and len(calls) == 2   # 반쯤 준비된 채 굳지 않고 다시 시도한다
+
+
+def test_cache_write_is_atomic(tmp_path):
+    from app.ingest.cache import write_text_atomic
+    p = tmp_path / "a" / "x.json"
+    write_text_atomic(p, '{"a": 1}')
+    write_text_atomic(p, '{"a": 2}')
+    assert p.read_text(encoding="utf-8") == '{"a": 2}' and [f.name for f in p.parent.iterdir()] == ["x.json"]

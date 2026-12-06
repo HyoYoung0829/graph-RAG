@@ -59,7 +59,9 @@ export function AskWorkspace() {
   const send = (input: AskDraft, base: Turn[]) => {
     // 같은 대화의 앞 질문과 답(화면에 보인 답 글), 그 답이 정한 집계 조건을 history로 보낸다.
     const history = base.flatMap((turn) =>
-      turn.status === "done" ? [{ question: turn.request.question, answer: turn.response.text, conditions: turn.response.conditions ?? null }] : [],
+      turn.status === "done"
+        ? [{ question: turn.request.question, answer: turn.response.text, conditions: turn.response.conditions ?? null, as_of: turn.request.as_of }]
+        : [],
     );
     const request: AskRequest = { question: input.question.trim(), as_of: input.as_of, context: input.context.trim(), history, method: input.method, verify: input.verify };
     const id = nextId.current++;
@@ -114,6 +116,10 @@ export function AskWorkspace() {
     );
   }
 
+  // 대화 중에 기준일을 바꾸면 앞 답이 다른 시점의 정보라 새 대화로 시작한다.
+  const conversationAsOf = turns.at(-1)?.request.as_of;
+  const asOfChanged = Boolean(conversationAsOf && draft.as_of !== conversationAsOf);
+
   return (
     <div className="space-y-10">
       <div className="flex items-center justify-between gap-3">
@@ -136,7 +142,12 @@ export function AskWorkspace() {
         </div>
       ))}
       <div className="sticky bottom-4 z-10">
-        <AskForm draft={draft} onChange={setDraft} onSubmit={() => send(draft, turns)} pending={pending} inConversation compact />
+        {asOfChanged && (
+          <p role="status" className="mb-2 rounded-lg bg-unresolved-soft px-3 py-2 text-xs leading-5 text-ink shadow-[var(--shadow-card)] ring-1 ring-line">
+            기준일을 {formatDate(conversationAsOf)}에서 {formatDate(draft.as_of)}(으)로 바꿨습니다. 앞 대화는 다른 시점의 정보라 이어받지 않고 새 대화로 시작합니다.
+          </p>
+        )}
+        <AskForm draft={draft} onChange={setDraft} onSubmit={() => send(draft, asOfChanged ? [] : turns)} pending={pending} inConversation compact />
       </div>
     </div>
   );

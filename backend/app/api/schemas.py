@@ -7,11 +7,25 @@
 """
 from __future__ import annotations
 
-from typing import Generic, Literal, TypeVar
+import re
+from datetime import date
+from typing import Annotated, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 T = TypeVar("T")
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _calendar_day(v: str) -> str:
+    """기준일은 실제 달력 날짜 'YYYY-MM-DD'만 받는다. 빈 값을 받으면 공개일 조건이 빠져 미래 자료가 섞인다."""
+    if not _DAY.match(v):
+        raise ValueError("날짜는 YYYY-MM-DD 형식이어야 한다")
+    date.fromisoformat(v)   # 2026-02-30 같은 없는 날은 ValueError
+    return v
+
+
+AsOf = Annotated[str, AfterValidator(_calendar_day), Field(examples=["2026-12-06"])]
 
 
 class Page(BaseModel, Generic[T]):
@@ -234,11 +248,12 @@ class Turn(BaseModel):
     question: str
     answer: str = Field(description="그 질문에 시스템이 낸 답 글")
     conditions: dict | None = Field(None, description="그 질문의 응답에 온 conditions를 그대로 돌려준다. 이어지는 집계 질문이 기간·기준을 이어받는다")
+    as_of: AsOf | None = Field(None, description="그 질문을 물은 기준일. 이번 기준일보다 늦으면 그 답과 조건은 쓰지 않는다(미래 정보 차단)")
 
 
 class AskRequest(BaseModel):
     question: str
-    as_of: str = Field(description="기준일. 이날까지 공개된 보고서와 작성된 사내 문서만 쓴다")
+    as_of: AsOf = Field(description="기준일 YYYY-MM-DD. 이날까지 공개된 보고서와 작성된 사내 문서만 쓴다")
     context: str = Field("", description="사용자 상황")
     history: list[Turn] = Field(default_factory=list, description="같은 대화의 앞 질문과 답")
     method: Method = "graph_auto"
@@ -257,9 +272,31 @@ class Evidence(BaseModel):
     text: str
 
 
+class ClaimTag(BaseModel):
+    kind: Literal["updated", "interim", "followup"] = Field(
+        description="updated 최종보고서 근거(중간보고서가 먼저 있음), interim 중간보고서 근거(최종 미공개), followup 사내 후속 기록 근거")
+    label: str = Field(description="화면 표시 글(갱신, 중간보고서 기준, 새로 확인)")
+    detail: str = Field(description="마우스를 올리면 보여 줄 뜻 설명")
+
+
+class Claim(BaseModel):
+    text: str = Field(description="답의 문장 하나")
+    citations: list[int] = Field(description="이 문장의 근거 번호(Evidence.index)")
+    incident_ids: list[str] = Field(description="인용한 보고서의 사고 ID")
+    tags: list[ClaimTag]
+
+
+class Pending(BaseModel):
+    item: str = Field(description="근거로 단정할 수 없는 내용")
+    reason: str = Field(description="왜 단정할 수 없는지")
+    needed: str = Field(description="확인하려면 필요한 자료")
+
+
 class AskResponse(BaseModel):
     action: Literal["answer", "clarify", "invalid"]
-    answer: str
+    answer: str = Field(description="답 문장을 이은 글. claims가 있으면 claims의 text를 이은 것이다")
+    claims: list[Claim] = Field(default_factory=list, description="답을 문장 단위로 나눈 것(answer-v3)")
+    pending: list[Pending] = Field(default_factory=list, description="단정할 수 없어 따로 뗀 내용(answer-v3)")
     basis: str
     note: str
     clarify_question: str

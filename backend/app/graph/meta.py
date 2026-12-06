@@ -21,6 +21,16 @@ META = ROOT / "docs/research/report_metadata.csv"
 BOARD = ROOT / "docs/research/board_registered.csv"
 BULK_REGISTERED = "2011-01-07"
 
+
+def published_dates() -> dict[str, str]:
+    """게시물 번호 → 공개일(게시판 등록일). 그래프의 Report.published_date와 같은 출처다. 158건 모두 날짜가 있다.
+
+    report_metadata.csv의 published_date는 58건이 비어 있고 43건이 게시판과 달라 기준일 판단에 쓰지 않는다.
+    """
+    with open(BOARD, encoding="utf-8") as f:
+        return {r["board_id"]: r["board_registered_date"]
+                for r in csv.DictReader(l for l in f if not l.startswith("#"))}
+
 WEEKDAY_TIME = re.compile(
     r"(\d{4})\s*[년.]\s*(\d{1,2})\s*[월.]\s*(\d{1,2})\s*일?\s*\.?\s*[(（]\s*[월화수목금토일]\s*(?:요일)?\s*[)）]\s*,?\s*"
     r"(?:\d{1,2}\s*[시:]|오전|오후|새벽)")
@@ -97,6 +107,33 @@ class Incident:
     first_published: str        # 처음 보고서가 공개된 날
 
 
+def group_reports(reports: list[ReportMeta]) -> list[list[ReportMeta]]:
+    """같은 사고 묶기: 발생일이 같고 장소가 겹치면 하나로. 최종보고서는 사고마다 하나라서, 최종보고서가 이미 든 묶음에는
+    다른 최종보고서를 넣지 않는다(같은 날 같은 역의 별개 사고 대비. 2026-12-06 자료에는 없음).
+
+    장소를 못 뽑은 보고서는 어느 묶음에도 들지 않고 따로 남는다(자료에 없음. 생기면 같은 사고가 두 번 세어진다).
+    """
+    groups: list[list[ReportMeta]] = []
+    for r in sorted(reports, key=lambda r: r.board_id):
+        home = next((g for g in groups if r.accident_date and g[0].accident_date == r.accident_date
+                     and any(set(r.places) & set(x.places) for x in g)
+                     and not (r.report_kind == "최종" and any(x.report_kind == "최종" for x in g))), None)
+        (home.append(r) if home else groups.append([r]))
+    return groups
+
+
+def mismatches(groups: list[list[ReportMeta]]) -> list[str]:
+    """한 사고로 묶인 보고서끼리 사고 종류·화물 여부·노선이 다르면 알린다. 사고 노드는 최종보고서 값을 쓰므로, 다르면
+    중간보고서만 공개된 기준일에 최종보고서의 속성이 보인다(검사 1번). 2026-12-06 자료 16쌍에는 없다."""
+    out = []
+    for g in groups:
+        for attr in ("accident_type", "freight", "line"):
+            vals = {getattr(r, attr) for r in g}
+            if len(vals) > 1:
+                out.append(f"{'·'.join(r.board_id for r in g)}의 {attr}가 다르다: {sorted(map(str, vals))}")
+    return out
+
+
 def build(front_text: dict[str, str], titles: dict[str, str]) -> tuple[list[ReportMeta], list[Incident]]:
     """front_text: 게시물별 앞부분 본문(첫 청크 몇 개). titles: 그래프의 보고서 제목."""
     meta = {r["board_id"]: r for r in csv.DictReader(open(META, encoding="utf-8-sig"))}
@@ -119,12 +156,9 @@ def build(front_text: dict[str, str], titles: dict[str, str]) -> tuple[list[Repo
             freight=m["freight"] == "True", line=line.group(1) if line else None,
             places=sorted(places(title) | places(titles.get(b, "")))))
 
-    # 같은 사고 묶기: 발생일이 같고 장소가 겹치면 하나로
-    groups: list[list[ReportMeta]] = []
-    for r in sorted(reports, key=lambda r: r.board_id):
-        home = next((g for g in groups if r.accident_date and g[0].accident_date == r.accident_date
-                     and any(set(r.places) & set(x.places) for x in g)), None)
-        (home.append(r) if home else groups.append([r]))
+    groups = group_reports(reports)
+    for w in mismatches(groups):
+        print(f"경고(사고 묶기): {w}")
     incidents = []
     for g in groups:
         iid = f"I{g[0].board_id}"

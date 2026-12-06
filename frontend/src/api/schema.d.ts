@@ -286,7 +286,8 @@ export interface components {
             question: string;
             /**
              * As Of
-             * @description 기준일. 이날까지 공개된 보고서와 작성된 사내 문서만 쓴다
+             * @description 기준일 YYYY-MM-DD. 이날까지 공개된 보고서와 작성된 사내 문서만 쓴다
+             * @example 2026-12-06
              */
             as_of: string;
             /**
@@ -320,8 +321,21 @@ export interface components {
              * @enum {string}
              */
             action: "answer" | "clarify" | "invalid";
-            /** Answer */
+            /**
+             * Answer
+             * @description 답 문장을 이은 글. claims가 있으면 claims의 text를 이은 것이다
+             */
             answer: string;
+            /**
+             * Claims
+             * @description 답을 문장 단위로 나눈 것(answer-v3)
+             */
+            claims?: components["schemas"]["Claim"][];
+            /**
+             * Pending
+             * @description 단정할 수 없어 따로 뗀 내용(answer-v3)
+             */
+            pending?: components["schemas"]["Pending"][];
             /** Basis */
             basis: string;
             /** Note */
@@ -421,6 +435,45 @@ export interface components {
             kind: string | null;
             /** Text */
             text: string;
+        };
+        /** Claim */
+        Claim: {
+            /**
+             * Text
+             * @description 답의 문장 하나
+             */
+            text: string;
+            /**
+             * Citations
+             * @description 이 문장의 근거 번호(Evidence.index)
+             */
+            citations: number[];
+            /**
+             * Incident Ids
+             * @description 인용한 보고서의 사고 ID
+             */
+            incident_ids: string[];
+            /** Tags */
+            tags: components["schemas"]["ClaimTag"][];
+        };
+        /** ClaimTag */
+        ClaimTag: {
+            /**
+             * Kind
+             * @description updated 최종보고서 근거(중간보고서가 먼저 있음), interim 중간보고서 근거(최종 미공개), followup 사내 후속 기록 근거
+             * @enum {string}
+             */
+            kind: "updated" | "interim" | "followup";
+            /**
+             * Label
+             * @description 화면 표시 글(갱신, 중간보고서 기준, 새로 확인)
+             */
+            label: string;
+            /**
+             * Detail
+             * @description 마우스를 올리면 보여 줄 뜻 설명
+             */
+            detail: string;
         };
         /** EvaluationCase */
         EvaluationCase: {
@@ -728,6 +781,24 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** Pending */
+        Pending: {
+            /**
+             * Item
+             * @description 근거로 단정할 수 없는 내용
+             */
+            item: string;
+            /**
+             * Reason
+             * @description 왜 단정할 수 없는지
+             */
+            reason: string;
+            /**
+             * Needed
+             * @description 확인하려면 필요한 자료
+             */
+            needed: string;
+        };
         /** Recipient */
         Recipient: {
             /**
@@ -946,6 +1017,11 @@ export interface components {
             conditions?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * As Of
+             * @description 그 질문을 물은 기준일. 이번 기준일보다 늦으면 그 답과 조건은 쓰지 않는다(미래 정보 차단)
+             */
+            as_of?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1201,7 +1277,7 @@ export interface operations {
                 year?: string | null;
                 incident_id?: string | null;
                 report_id?: string | null;
-                /** @description 주면 이날 기준 이행 상태를 붙인다 */
+                /** @description 주면 이날까지 공개된 권고만, 이날 기준 이행 상태를 붙여 낸다 */
                 as_of?: string | null;
                 /** @description as_of와 함께 쓴다 */
                 status?: ("기록 없음" | "계획만 있음" | "작업 기록, 점검 전" | "미흡 판정" | "재조치 중" | "점검 적합(점검 범위만 확인)") | null;
@@ -1239,6 +1315,7 @@ export interface operations {
     get_recommendation_api_recommendations__rec_id__get: {
         parameters: {
             query?: {
+                /** @description 주면 이날 기준 이행 상태. 이날 공개 전 권고는 404 */
                 as_of?: string | null;
             };
             header?: never;

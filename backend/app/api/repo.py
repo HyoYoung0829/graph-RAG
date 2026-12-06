@@ -208,9 +208,15 @@ def report_detail(drv, report_id: str) -> S.ReportDetail | None:
                           vehicles=vehicles(drv, [report_id]))
 
 
+def visible_on(published_date: str | None, as_of: str | None) -> bool:
+    """기준일이 있으면 그날까지 공개된 것만(같은 날 포함). 공개일이 없는 자료는 기준일이 있을 때 보이지 않는다."""
+    return as_of is None or (bool(published_date) and published_date <= as_of)
+
+
 def recommendation_detail(drv, rec_id: str, as_of: str | None) -> S.RecommendationDetail | None:
+    """기준일에 아직 공개되지 않은 권고는 없는 것으로 본다(None → 404)."""
     rows = recommendation_rows(drv, as_of, [rec_id], with_status=True)
-    if not rows:
+    if not rows or not visible_on(rows[0].published_date, as_of):
         return None
     raw = rec_raw(drv, recs=[rec_id])[0]
     cs = [c for c in causes(drv, [rows[0].report_id]) if c.cause_id in raw["causes"]]

@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from neo4j import unit_of_work
 
 from ..answer.generate import CodexGenerator
+from ..ingest.cache import write_text_atomic
 from ..ingest.config import ROOT
 from ..ingest.stages.load import driver
 from .gold import GOLD
@@ -85,31 +86,34 @@ def _call(gen, system: str, user: str) -> dict:
     r = gen(system, user)
     rec = {"raw": r.text, "seconds": round(r.seconds, 1)}
     CACHE.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+    write_text_atomic(path, json.dumps(rec, ensure_ascii=False))
     return rec
 
 
-def execute(drv, cypher: str) -> dict:
-    """읽기 전용 실행. {status: ok|blocked|error, rows, error}"""
+def execute(drv, cypher: str, params: dict | None = None, max_rows: int = MAX_ROWS) -> dict:
+    """읽기 전용 실행. {status: ok|blocked|error, rows, error, truncated}
+
+    max_rows에서 끊었으면 truncated=True다. 끊긴 결과를 전체처럼 쓰지 않도록 부르는 쪽이 알린다.
+    """
     if WRITE.search(re.sub(r"'[^']*'|\"[^\"]*\"", "''", cypher)):  # 문자열 안의 단어는 보지 않는다
-        return {"status": "blocked", "rows": [], "error": "쓰기 절이 있어 실행하지 않음"}
+        return {"status": "blocked", "rows": [], "error": "쓰기 절이 있어 실행하지 않음", "truncated": False}
 
     @unit_of_work(timeout=TIMEOUT_S)
     def work(tx):
-        res = tx.run(cypher)
+        res = tx.run(cypher, params or {})
         rows = []
         for rec in res:
+            if len(rows) >= max_rows:   # 한 행 더 있으면 잘린 것
+                return rows, True
             rows.append(rec.data())
-            if len(rows) >= MAX_ROWS:
-                break
-        return rows
+        return rows, False
 
     try:
         with drv.session() as s:
-            rows = s.execute_read(work)
-        return {"status": "ok", "rows": rows, "error": ""}
+            rows, truncated = s.execute_read(work)
+        return {"status": "ok", "rows": rows, "error": "", "truncated": truncated}
     except Exception as e:  # 문법 오류, 시간 초과 등
-        return {"status": "error", "rows": [], "error": f"{type(e).__name__}: {str(e)[:300]}"}
+        return {"status": "error", "rows": [], "error": f"{type(e).__name__}: {str(e)[:300]}", "truncated": False}
 
 
 def main() -> None:

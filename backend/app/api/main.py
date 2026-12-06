@@ -126,7 +126,7 @@ def get_report(report_id: str):
 @app.get("/api/recommendations", response_model=S.Page[S.RecommendationRow])
 def list_recommendations(q: str | None = None, organization: str | None = None, urgent: bool | None = None,
                          year: str | None = None, incident_id: str | None = None, report_id: str | None = None,
-                         as_of: str | None = Query(None, description="주면 이날 기준 이행 상태를 붙인다"),
+                         as_of: S.AsOf | None = Query(None, description="주면 이날까지 공개된 권고만, 이날 기준 이행 상태를 붙여 낸다"),
                          status: S.RecStatus | None = Query(None, description="as_of와 함께 쓴다"),
                          sort: Literal["published_date", "rec_id"] = "published_date",
                          order: Order = "desc", page: int = PageQ, page_size: int = SizeQ):
@@ -135,7 +135,7 @@ def list_recommendations(q: str | None = None, organization: str | None = None, 
             and (not organization or any(x.name == organization for x in r.recipients))
             and (urgent is None or r.urgent == urgent) and (not year or (r.published_date or "").startswith(year))
             and (not incident_id or r.incident_id == incident_id) and (not report_id or r.report_id == report_id)
-            and (not as_of or (r.published_date or "") <= as_of)]
+            and repo.visible_on(r.published_date, as_of)]
     rows = _sort(rows, sort, order)
     if status:   # 상태로 거르려면 전체의 상태가 필요하다
         st = repo.statuses(drv(), [r.rec_id for r in rows], as_of)
@@ -150,9 +150,11 @@ def list_recommendations(q: str | None = None, organization: str | None = None, 
 
 
 @app.get("/api/recommendations/{rec_id}", response_model=S.RecommendationDetail)
-def get_recommendation(rec_id: str, as_of: str | None = None):
+def get_recommendation(rec_id: str, as_of: S.AsOf | None = Query(None, description="주면 이날 기준 이행 상태. 이날 공개 전 권고는 404")):
     d = repo.recommendation_detail(drv(), rec_id, as_of)
     if not d:
+        if as_of and repo.recommendation_detail(drv(), rec_id, None):
+            raise HTTPException(404, f"기준일 {as_of}에는 아직 공개되지 않은 권고입니다")
         raise HTTPException(404, "권고가 없습니다")
     return d
 

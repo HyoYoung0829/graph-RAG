@@ -1,4 +1,4 @@
-"""질문하기. 평가에 쓴 경로를 그대로 쓴다: 라우터(route-auto-v2) → 가지 → 근거 → 답(answer-v2) → (선택) 검증(verify-v2).
+"""질문하기. 평가에 쓴 경로를 그대로 쓴다: 라우터(route-auto-v2) → 가지 → 근거 → 답(answer-v3, 최종 평가는 answer-v2) → (선택) 검증(verify-v2).
 
 - 검색어는 평가의 'context' 설정과 같다: 사용자 상황 + 앞 질문 + 질문.
 - 기준일 뒤에 공개된 보고서와 기준일 뒤에 작성된 사내 문서는 보지 않는다.
@@ -7,18 +7,32 @@
 """
 from __future__ import annotations
 
-import csv
 import threading
 import time
 
 from ..answer import prompt as P
-from ..answer.evaluate import META, Retriever, _call as answer_call
+from ..answer.evaluate import Retriever, _call as answer_call
 from ..answer.generate import generator
+from ..graph.meta import published_dates
 from ..retrieval.evaluate import K
 from ..route.auto import ROUTER_VERSION, Router
-from ..route.manual import ROUTE_VERSION, Runner, evidence, last_conditions
+from ..route.manual import ROUTE_VERSION, Runner, claim_marks, evidence, last_conditions, start_incident
 from ..verify.check import VERIFY_VERSION, verify_and_revise
 from . import schemas as S
+
+
+LATER_ANSWER = "(이 답은 지금보다 늦은 기준일로 만든 것이라 뺐다)"
+
+
+def usable_history(turns: list[S.Turn], as_of: str) -> tuple[list[tuple[str, str]], list[str], dict | None]:
+    """앞 대화 → (질문과 답, 앞 질문들, 이어받을 집계 조건).
+
+    기준일을 앞으로 돌려 물으면, 더 늦은 기준일로 만든 앞 답과 조건은 미래 정보라 쓰지 않는다. 질문 글은 남긴다.
+    """
+    later = [bool(t.as_of and t.as_of > as_of) for t in turns]
+    history = [(t.question, LATER_ANSWER if late else t.answer) for t, late in zip(turns, later)]
+    carried = next((t.conditions for t, late in zip(reversed(turns), reversed(later)) if t.conditions and not late), None)
+    return history, [t.question for t in turns], carried
 
 
 class AskService:
@@ -28,11 +42,16 @@ class AskService:
         self.runner: Runner | None = None
 
     def _ready(self) -> None:
-        if self.runner is None:
-            self.runner = Runner(self.drv, Retriever(self.drv))
-            self.router = Router()
-            self.gen = generator("codex")
-            self.published = {r["board_id"]: r["published_date"] for r in csv.DictReader(open(META, encoding="utf-8-sig"))}
+        """첫 질문 때 한 번 준비한다. 모두 지역 변수로 만든 뒤 runner를 마지막에 넣는다. 중간에 실패하면(임베딩 서버가
+        안 뜸 등) runner가 None으로 남아 다음 질문에서 처음부터 다시 준비한다(반쯤 준비된 상태로 굳지 않는다)."""
+        if self.runner is not None:
+            return
+        runner = Runner(self.drv, Retriever(self.drv))
+        router = Router()
+        gen = generator("codex")
+        published = published_dates()
+        self.router, self.gen, self.published = router, gen, published
+        self.runner = runner
 
     def _evidence(self, ev: list[P.Evidence]) -> list[S.Evidence]:
         out = []
@@ -46,9 +65,7 @@ class AskService:
         with self.lock:
             self._ready()
             t0 = time.time()
-            history = [(t.question, t.answer) for t in req.history]
-            previous = [t.question for t in req.history]
-            carried = next((t.conditions for t in reversed(req.history) if t.conditions), None)
+            history, previous, carried = usable_history(req.history, req.as_of)
             item = {"question": req.question, "as_of": req.as_of, "context": req.context, "previous": previous,
                     "previous_conditions": carried}
             if req.method == "vector":
@@ -56,23 +73,28 @@ class AskService:
             else:
                 routed = self.router.route(item)
                 branches, reason = routed["branches"], routed["reason"]
-            row = {"as_of": req.as_of,
-                   "unavailable_board_ids": [b for b, d in self.published.items() if d and d > req.as_of]}
+            row = {"as_of": req.as_of,   # 공개일이 없거나 기준일 뒤인 보고서는 검색에서 뺀다
+                   "unavailable_board_ids": [b for b in self.runner.ret.by_board
+                                             if not self.published.get(b) or self.published[b] > req.as_of]}
             query = " ".join(x for x in [req.context, *previous, req.question] if x)
             k_each = K if len(branches) == 1 else K // 2
             ran = [self.runner.run_branch(b, row, query, item, k_each) for b in branches]
             results = [res for res, _ in ran]
             conditions = last_conditions([tr for _, tr in ran]) or None
-            ev = evidence(self.runner, results, req.as_of, self.published)
+            ev = evidence(self.runner, results, req.as_of, self.published, start_incident([tr for _, tr in ran]))
             system, user = P.build(req.as_of, req.context, history, req.question, ev)
-            out = P.parse(answer_call(self.gen, system, user)["raw"])
+            out = P.parse(answer_call(self.gen, system, user)["raw"], ev)
             checked = None
             if req.verify:
                 checked = verify_and_revise(lambda s_, u_: answer_call(self.gen, s_, u_), req.as_of, req.context, history,
                                             req.question, ev, system, user, out)
                 out = checked["final"]
+            claims = [S.Claim(text=c["text"], citations=c["citations"],
+                              **claim_marks(self.runner, c["citations"], ev, req.as_of, self.published))
+                      for c in out.get("claims") or []]
             return S.AskResponse(
                 action=out["action"], answer=str(out.get("answer") or ""), basis=str(out.get("basis") or ""),
+                claims=claims, pending=[S.Pending(**p) for p in out.get("pending") or []],
                 note=str(out.get("note") or ""), clarify_question=str(out.get("clarify_question") or ""), text=out["text"],
                 citations=[c for c in out["citations"] if 1 <= c <= len(ev)], evidence=self._evidence(ev),
                 branches=branches, route_reason=reason, branch_notes={r.branch: r.notes for r in results},

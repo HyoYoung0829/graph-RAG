@@ -63,6 +63,8 @@ def from_paths(paths: list[dict], branch: str = "metapath") -> BranchResult:
             seen[k] = Candidate(branch, end["label"], str(end["key"]), len(seen) + 1, start=str(p["path"][0]["key"]),
                                 path=[{x: n.get(x) for x in ("label", "key", "show", "via")} for n in p["path"]],
                                 evidence=[e["chunk"] for e in p["evidence"]])
+            if "orgs" in end:   # 권고에서 끝난 길: 받은 기관
+                seen[k].data["orgs"] = end["orgs"]
         else:
             c = seen[k]
             c.evidence += [e["chunk"] for e in p["evidence"] if e["chunk"] not in c.evidence]

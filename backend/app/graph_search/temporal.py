@@ -25,7 +25,8 @@ SOURCES = ("synthetic-v0", "synthetic-v1")
 
 REC_DOCS = """
 MATCH (rep:Report)-[:ISSUED]->(x:Recommendation)
-WHERE ($recs IS NOT NULL AND x.rec_id IN $recs) OR ($reports IS NOT NULL AND rep.report_id IN $reports)
+WHERE (($recs IS NOT NULL AND x.rec_id IN $recs) OR ($reports IS NOT NULL AND rep.report_id IN $reports))
+  AND ($as_of IS NULL OR rep.published_date <= $as_of)
 OPTIONAL MATCH (x)<-[:ADDRESSES_REC]-(d0:InternalDoc)
 WHERE d0.source IN $sources AND ($as_of IS NULL OR d0.date <= $as_of)
 OPTIONAL MATCH (d0)<-[:FOLLOWS*0..6]-(d:InternalDoc)

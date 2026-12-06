@@ -20,20 +20,21 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import datetime as dt
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 from ..answer import prompt as P
-from ..answer.evaluate import CONTEXT, DIALOGUE, FINAL, META, OUT, Retriever, _call as answer_call, _evidence
+from ..graph.meta import published_dates
+from ..answer.evaluate import CONTEXT, DIALOGUE, FINAL, OUT, Retriever, _call as answer_call, _evidence
 from ..answer.generate import generator
 from ..graph_search import link as lk
 from ..graph_search.aggregate import aggregate
 from ..graph_search.metapath import expand
 from ..graph_search.result import BranchResult, from_aggregate, from_hits, from_paths, from_similar, merge
-from ..graph_search.similar import similar_to_features
+from ..graph_search.similar import similar_to_features, similar_to_incident
 from ..graph_search.temporal import rec_status, responsible
 from ..ingest.stages.load import driver
 from ..retrieval.evaluate import K, _queries
@@ -43,11 +44,13 @@ from ..text2cypher.run import build_user as t2c_user, execute
 from ..text2cypher.schema import GLOSSARY, value_lists
 from ..verify.check import VERIFY_VERSION, verify_and_revise
 from .dialogue import DIALOGUE_VERSION, Gate
-from ..text2cypher.slots import CARRY_VERSION as T2C_VERSION, SYSTEM as T2C_SYSTEM, build_cypher, carry_view, catalog, \
-    check_and_retry, inherit_basis
+from ..text2cypher.slots import CARRY_VERSION as T2C_VERSION, SLOT_ROWS, SYSTEM as T2C_SYSTEM, build_cypher, carry_view, \
+    catalog, check_and_retry, inherit_basis, unmatched, unmatched_note
 
 ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
-ROUTE_VERSION = "route-manual-v3"   # v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
+# v5: 날짜·보고서 번호로 출발 사고 고정(link-v3), 짚은 사고 기준 비슷한 사고, 권고 경로를 권고에서 끝냄, 다른 사고 조각 표시(검사 C).
+# v4: 모르는 이름이면 조회 안 함, 조회 실패·잘림 표시, 원인 종류 전달(검사 B).
+ROUTE_VERSION = "route-manual-v5"   # v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
 
 # 질문 → 가지. 가지 이름: vector, metapath:<종류>, similar, aggregate, recs_t2c(가지 3, Text2Cypher 집합의 권고 상태),
 # recs_seed(가지 3, 출발 사고 보고서의 권고 상태), responsible(가지 3, 장소의 그날 담당자)
@@ -65,6 +68,7 @@ ROUTES: dict[str, list[str]] = {
     "s3-4": ["recs_t2c"], "s3-5": ["recs_t2c"],
 }
 MAX_FACTS_CHARS = 6000
+DROP_NOTES = ("places에서", "lines에서", "rec_orgs에서", "report_nos에서", "사고 종류")   # clean()이 값을 버린 메모. 근거 메모에 싣는다
 AUTO_ROUTES = OUT / "route_auto-v2_final.jsonl"   # auto.py --set final의 결과. 라우터를 다시 부르지 않고 고정한 선택을 쓴다
 
 
@@ -85,6 +89,10 @@ class Runner:
                 """MATCH (d:InternalDoc)-[:HAS_CHUNK]->(c:Chunk)
                    RETURN c.chunk_id AS id, c.text AS text, d.doc_no AS doc_no, d.date AS date, d.title AS title,
                           d.kind AS kind, d.source AS source""").data()}
+            self.reports = {r["rep"]: r for r in s.run(
+                "MATCH (r:Report)-[:ABOUT]->(i:Incident) RETURN r.report_id AS rep, i.incident_id AS inc, "
+                "r.report_kind AS kind").data()}
+            self.report_incident = {k: r["inc"] for k, r in self.reports.items()}
 
     # --- 가지 입력 ---
     def seed(self, text: str, as_of: str) -> tuple[lk.Linked, list[dict], bool]:
@@ -95,18 +103,32 @@ class Runner:
         return linked, cands, missing
 
     def t2c(self, item: dict) -> dict:
+        """Text2Cypher 조건 → 집합. status: ok | unmatched(이름이 값 목록에 없어 조회 안 함) | error | blocked | 형식 깨짐."""
         r = check_and_retry(self.t2c_gen, self.t2c_system, t2c_user(item), self.t2c_cat)
         if not r["cond"]:
-            return {"status": "형식 깨짐", "rows": [], "conditions": None}
+            return {"status": "형식 깨짐", "rows": [], "conditions": None, "notes": [], "error": "조건 응답 형식이 깨짐"}
         r["cond"], carried = inherit_basis(item.get("previous_conditions"), r["cond"], item["question"])
         if carried:
             r["notes"] = r["notes"] + [carried]
-        ex = execute(self.drv, build_cypher(r["cond"], item.get("as_of")))
-        return {**ex, "conditions": r["cond"], "notes": r["notes"], "t2c_retried": r["retried"],
-                "t2c_mismatch": r["mismatch"]}
+        base = {"conditions": r["cond"], "notes": r["notes"], "t2c_retried": r["retried"], "t2c_mismatch": r["mismatch"]}
+        miss = unmatched(r["raw"], r["cond"])
+        if miss:
+            return {"status": "unmatched", "rows": [], "error": unmatched_note(miss), "truncated": False, **base}
+        return {**execute(self.drv, *build_cypher(r["cond"], item.get("as_of")), max_rows=SLOT_ROWS), **base}
 
     def future_chunks(self, as_of: str) -> set[str]:
-        return {cid for cid, r in self.internal.items() if r["date"] and r["date"] > as_of}
+        """기준일에 볼 수 없는 사내 문서 조각. 날짜가 없는 문서도 볼 수 없다고 본다."""
+        return {cid for cid, r in self.internal.items() if not r["date"] or r["date"] > as_of}
+
+    def visible(self, chunk_id: str, as_of: str, published: dict) -> bool:
+        """근거로 넘기기 전 마지막 검사: 날짜가 있고 기준일 이하인 자료의 조각만(같은 날 포함). 모든 가지에 같이 건다."""
+        if chunk_id in self.internal:
+            d = self.internal[chunk_id]["date"]
+        elif chunk_id in self.ret.owner:
+            d = published.get(self.ret.owner[chunk_id])
+        else:
+            return False
+        return bool(d) and d <= as_of
 
     # --- 가지 실행 ---
     def run_branch(self, name: str, row: dict, query: str, item: dict, k: int) -> tuple[BranchResult, dict]:
@@ -121,6 +143,15 @@ class Runner:
             trace.update(linked={k2: v for k2, v in linked.__dict__.items() if v}, missing=missing,
                          seeds=[c["incident"] for c in cands[:3]])
             if name == "similar":
+                if not missing and lk.pinned(cands[0] if cands else None):
+                    # 글이 날짜·보고서 번호로 그래프에 있는 사고를 짚었다: 그 사고의 속성(차량·원인 유형 포함)으로 찾고 그 사고는 뺀다.
+                    # 장소만 맞은 후보는 쓰지 않는다. "용산역에서 탈선이 났다"는 새 사고일 수 있고, 옛 사고를 출발점으로 삼으면
+                    # 가장 비슷한 그 옛 사고가 결과에서 빠진다.
+                    start = cands[0]["incident"]
+                    res = from_similar(similar_to_incident(self.drv, start, as_of=as_of, k=5), start=start)
+                    res.notes.append(f"출발 사고 {start}({cands[0]['date']} {cands[0]['title']})와 속성을 함께 가진 "
+                                     "다른 사고를 찾았다(출발 사고 제외)")
+                    return res, trace
                 types = linked.accident_types
                 res = from_similar(similar_to_features(self.drv, linked.places, types, linked.freight,
                                                        lines=linked.lines, as_of=as_of, k=5))
@@ -143,8 +174,16 @@ class Runner:
             cond = t.get("conditions") or {}
             trace.update(t2c_status=t["status"], conditions=cond, rows=len(t["rows"]))
             target = cond.get("target", "reports")
+            out_name = "aggregate" if name == "aggregate" else "temporal"
             notes = [f"집합 조건(Text2Cypher): {cond.get('interpretation', '')}"] if cond else ["집합 조건을 정하지 못함"]
-            notes += [n for n in t.get("notes", []) if n.startswith("앞 질문과 같은 기간")]
+            notes += [n for n in t.get("notes", []) if n.startswith(("앞 질문과 같은 기간", *DROP_NOTES))]
+            if t["status"] == "unmatched":   # 조건을 빼고 전체를 세지 않는다
+                return BranchResult(out_name, [], notes + [t["error"]]), trace
+            if t["status"] != "ok":   # "조건에 맞는 것 없음"과 다르다. 답 쓰기가 "없다"고 단정하지 않게 적는다
+                return BranchResult(out_name, [], notes + [f"조회 실패({t['status']}): {t.get('error', '')}. "
+                                                          "이 가지로는 건수·목록을 알 수 없다"]), trace
+            if t.get("truncated"):
+                notes.append(f"결과 일부만: 조회 결과가 {SLOT_ROWS}행에서 끊겨 집합이 전체가 아닐 수 있다")
             if cond.get("date_from") or cond.get("date_to"):   # 건수의 기준을 답 쓰기·검증이 알 수 있게 적는다(verify-v2에서 더함)
                 basis = {"accident": "사고 발생일", "published": "보고서 공개일"}.get(cond.get("date_basis"), "기준 미정")
                 notes.append(f"건수·기간 기준: {basis} {cond.get('date_from') or '처음'} ~ {cond.get('date_to') or '기준일'}")
@@ -153,8 +192,9 @@ class Runner:
                 trace["reports"] = reports
                 if not reports:
                     return BranchResult("aggregate", [], notes + ["조건에 맞는 보고서 없음"]), trace
-                res = from_aggregate(aggregate(self.drv, reports=reports, as_of=as_of,
-                                               cause_kind="주원인" if target == "causes" else None))
+                # 원인 집계는 조건 칸의 원인 종류를 따른다(all이면 모든 종류, 그 밖에는 주원인. build_cypher와 같은 규칙)
+                kind = (None if cond.get("cause_kind") == "all" else "주원인") if target == "causes" else None
+                res = from_aggregate(aggregate(self.drv, reports=reports, as_of=as_of, cause_kind=kind))
                 res.notes = notes + [f"집계 기준: 보고서 {', '.join(reports)}"] + res.notes
                 return res, trace
             recs = sorted(ids_in(t["rows"], "recs"))
@@ -199,17 +239,88 @@ def facts(res: BranchResult) -> str:
             lines.append(f"- {c.start} 관할 {d['org']} {d['hq']} {d['unit']} {d['title']} {d['name']} "
                          f"({'책임자' if d['role'] == 'head' else '담당자'}, 배치 기록 {d['since']}) {contact}")
         elif c.path:
-            lines.append("- " + " → ".join(f"{n['label']} {str(n.get('show') or n['key'])[:80]}" for n in c.path))
+            lines.append("- " + " → ".join(f"{n['label']} {str(n.get('show') or n['key'])[:80]}" for n in c.path)
+                         + (f" (받은 기관: {', '.join(d['orgs']) or '기록 없음'})" if "orgs" in d else ""))
     return "\n".join(lines)[:MAX_FACTS_CHARS]
 
 
-def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, published: dict) -> list[P.Evidence]:
-    """가지 결과 → 답 쓰기 근거. 그래프 사실(관계·건수·상태)을 가지마다 한 조각으로, 그 뒤에 원문 조각(합쳐서 K개)."""
-    chunk_ids = list(merge(results_b)["chunks"])[:K]
+OTHER_INCIDENT = "[질문의 사고와 다른 사고 {}] "
+
+
+def start_incident(traces: list[dict]) -> str | None:
+    """한 사고에서 출발하는 가지(관계 경로, 출발 사고의 권고)가 고른 출발 사고. 대상 사고가 없으면 None."""
+    for tr in traces:
+        b = tr.get("branch", "")
+        if (b.startswith("metapath") or b == "recs_seed") and tr.get("seeds") and not tr.get("missing"):
+            return tr["seeds"][0]
+    return None
+
+
+def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, published: dict,
+             start: str | None = None) -> list[P.Evidence]:
+    """가지 결과 → 답 쓰기 근거. 그래프 사실(관계·건수·상태)을 가지마다 한 조각으로, 그 뒤에 원문 조각(합쳐서 K개).
+
+    출발 사고(start)가 있으면 그 사고의 조각을 앞에 두고, 다른 사고의 보고서 조각은 제목 앞에 표시한다. 같은 역 다른 사고의
+    조각이 섞여도 답 쓰기·검증이 구분할 수 있게 한다(검사 C, s1-8과 같은 문제). 사내 문서 조각은 사고에 바로 붙지 않아 두지 않는다.
+    """
+    chunk_ids = [c for c in merge(results_b)["chunks"] if runner.visible(c, as_of, published)]
+    other = {}
+    if start:
+        other = {c: inc for c in chunk_ids
+                 if (inc := runner.report_incident.get(runner.ret.owner.get(c, ""))) and inc != start}
+        chunk_ids.sort(key=lambda c: c in other)   # 안정 정렬: 같은 사고 조각이 앞, 나머지 순서는 그대로
+    chunk_ids = chunk_ids[:K]
     ev = [P.Evidence(f"graph:{g.branch}:{i}", "그래프", f"그래프 조회 결과({g.branch})", as_of, "", "가지 결과",
                      facts(g) or "(결과 없음)")
           for i, g in enumerate(x for x in results_b if x.branch != "vector")]
-    return ev + runner.chunk_evidence(chunk_ids, published)
+    chunks = [replace(e, title=OTHER_INCIDENT.format(other[e.chunk_id]) + e.title) if e.chunk_id in other else e
+              for e in runner.chunk_evidence(chunk_ids, published)]
+    return ev + chunks
+
+
+def _day(d: str | None) -> str:
+    return d.replace("-", ".") if d else "날짜 미상"
+
+
+def claim_marks(runner: Runner, cites: list[int], ev: list[P.Evidence], as_of: str, published: dict) -> dict:
+    """문장이 인용한 근거로 그 문장의 사고와 표시를 정한다(answer-v3). 두 기준일을 비교하지 않고 그 문장의 근거만 본다.
+
+    - updated(갱신): 최종보고서 근거이고, 같은 사고의 중간보고서가 먼저 공개돼 있다. 중간 발표와 내용이 다를 수 있다.
+    - interim(중간보고서 기준): 중간보고서 근거이고, 기준일까지 그 사고의 최종보고서가 공개되지 않았다. 바뀔 수 있다.
+    - followup(새로 확인): 조사보고서 뒤에 작성된 사내 후속 기록(합성 자료)을 근거로 한다.
+    """
+    incidents, tags = [], {}
+    for n in cites:
+        if not 1 <= n <= len(ev):
+            continue
+        e = ev[n - 1]
+        if e.chunk_id in runner.internal:
+            d = runner.internal[e.chunk_id]
+            tags.setdefault("followup", {
+                "kind": "followup", "label": "새로 확인",
+                "detail": f"조사보고서가 아니라 그 뒤 사내에서 작성한 후속 기록({d['kind']} {d['doc_no'] or ''}, "
+                          f"{_day(d['date'])} 작성)으로 확인한 내용입니다. 조사보고서에는 없는 내용입니다."})
+            continue
+        rep = runner.reports.get(e.board_id)
+        if not rep:
+            continue
+        if rep["inc"] not in incidents:
+            incidents.append(rep["inc"])
+        sib = [(k, r["kind"], published.get(k)) for k, r in runner.reports.items()
+               if r["inc"] == rep["inc"] and published.get(k) and published[k] <= as_of]
+        interim = [s for s in sib if s[1] == "중간"]
+        if rep["kind"] == "최종" and interim:
+            first = min(s[2] for s in interim)
+            tags.setdefault("updated", {
+                "kind": "updated", "label": "갱신",
+                "detail": f"이 사고는 중간보고서({_day(first)} 공개)가 먼저 나왔고, 이 문장은 그 뒤 나온 "
+                          f"최종보고서({_day(published.get(e.board_id))} 공개)를 근거로 합니다. 중간보고서와 내용이 다를 수 있습니다."})
+        elif rep["kind"] == "중간" and not any(s[1] == "최종" for s in sib):
+            tags.setdefault("interim", {
+                "kind": "interim", "label": "중간보고서 기준",
+                "detail": f"기준일({_day(as_of)})까지 이 사고의 최종보고서가 공개되지 않아 중간보고서"
+                          f"({_day(published.get(e.board_id))} 공개)를 근거로 합니다. 최종보고서에서 바뀔 수 있습니다."})
+    return {"incident_ids": incidents, "tags": list(tags.values())}
 
 
 def last_conditions(traces: list[dict]) -> dict:
@@ -266,11 +377,11 @@ def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue
                 res, tr = runner.run_branch(b, r, query, {**item, "question": question}, k_each)
                 results_b.append(res)
                 traces.append(tr)
-            ev = evidence(runner, results_b, r["as_of"], published)
+            ev = evidence(runner, results_b, r["as_of"], published, start_incident(traces))
             ids = [e.chunk_id for e in ev]
             system, user = P.build(r["as_of"], situation, history, question, ev)
             rec = answer_call(gen, system, user)
-            out = P.parse(rec["raw"])
+            out = P.parse(rec["raw"], ev)
             checked = None
             if verify:  # 8단계 검증(verify/check.py): 근거와 대조해 문제가 있으면 한 번 고쳐 쓴다
                 checked = verify_and_revise(lambda s_, u_: answer_call(gen, s_, u_), r["as_of"], situation, history,
@@ -322,7 +433,7 @@ def main() -> None:
         rows = [r for r in rows if r["id"] in keep]
     ctx = json.loads(CONTEXT.read_text(encoding="utf-8"))
     dialogue = json.loads(DIALOGUE.read_text(encoding="utf-8"))
-    published = {r["board_id"]: r["published_date"] for r in csv.DictReader(open(META, encoding="utf-8-sig"))}
+    published = published_dates()
     gen = generator("codex")
     drv = driver()
     try:
