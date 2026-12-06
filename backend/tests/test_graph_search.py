@@ -198,3 +198,28 @@ def test_dialogue_gate_clean_defaults_to_proceed():
     assert c["action"] == "clarify" and c["clarify_question"] == "A인가요, B인가요?"
     u = build_user("2025-01-01", "", [("앞 질문", "앞 답")], "그중 하나는?")
     assert "사용자: 앞 질문\n도우미: 앞 답" in u and u.endswith("그중 하나는?")
+
+
+def test_verify_rules_and_parse():
+    from app.verify.check import parse, rule_problems, verify_and_revise
+    assert rule_problems("작년 탈선 몇 건이야?", "답: 3건입니다.")[0]["type"] == "count_basis"
+    assert rule_problems("작년 탈선 몇 건이야?", "답: 발생 기준 3건입니다.") == []
+    assert rule_problems("원인이 뭐야?", "답: 3건의 원인") == []
+    assert rule_problems("그 사고 권고 몇 건이야?", "답: 7건입니다.") == []
+    assert parse('{"problems": [{"type": "unsupported"}, {"type": "기타"}]}') == [{"type": "unsupported"}]
+    assert parse("깨짐") is None
+    # 지적이 없으면 다시 쓰지 않고, 지적이 있으면 한 번 다시 쓴다
+    calls = []
+
+    def call(system, user):
+        calls.append(user)
+        if len(calls) == 1:
+            return {"raw": '{"problems": [{"type": "implementation", "claim": "다 끝났다", "why": "[2]는 계획서", "fix": "미확인"}]}',
+                    "seconds": 1.0}
+        return {"raw": '{"action": "answer", "answer": "이행은 확인할 수 없다", "basis": "[2]", "citations": [2]}',
+                "seconds": 1.0}
+    out = {"action": "answer", "text": "답: 다 끝났다\n근거: [2]", "citations": [2]}
+    v = verify_and_revise(call, "2025-01-01", "", [], "다 됐어?", [], "sys", "user", out)
+    assert v["revised"] and "확인할 수 없다" in v["final"]["text"] and "[검토 의견]" in calls[1]
+    v2 = verify_and_revise(call, "2025-01-01", "", [], "q", [], "sys", "user", {"action": "clarify", "text": "어느?"})
+    assert not v2["revised"] and v2["problems"] == []
