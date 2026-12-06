@@ -16,7 +16,7 @@ from ..answer.evaluate import META, Retriever, _call as answer_call
 from ..answer.generate import generator
 from ..retrieval.evaluate import K
 from ..route.auto import ROUTER_VERSION, Router
-from ..route.manual import ROUTE_VERSION, Runner, evidence
+from ..route.manual import ROUTE_VERSION, Runner, evidence, last_conditions
 from ..verify.check import VERIFY_VERSION, verify_and_revise
 from . import schemas as S
 
@@ -48,7 +48,9 @@ class AskService:
             t0 = time.time()
             history = [(t.question, t.answer) for t in req.history]
             previous = [t.question for t in req.history]
-            item = {"question": req.question, "as_of": req.as_of, "context": req.context, "previous": previous}
+            carried = next((t.conditions for t in reversed(req.history) if t.conditions), None)
+            item = {"question": req.question, "as_of": req.as_of, "context": req.context, "previous": previous,
+                    "previous_conditions": carried}
             if req.method == "vector":
                 branches, reason = ["vector"], "문서 검색만 쓰는 비교 방식"
             else:
@@ -58,7 +60,9 @@ class AskService:
                    "unavailable_board_ids": [b for b, d in self.published.items() if d and d > req.as_of]}
             query = " ".join(x for x in [req.context, *previous, req.question] if x)
             k_each = K if len(branches) == 1 else K // 2
-            results = [self.runner.run_branch(b, row, query, item, k_each)[0] for b in branches]
+            ran = [self.runner.run_branch(b, row, query, item, k_each) for b in branches]
+            results = [res for res, _ in ran]
+            conditions = last_conditions([tr for _, tr in ran]) or None
             ev = evidence(self.runner, results, req.as_of, self.published)
             system, user = P.build(req.as_of, req.context, history, req.question, ev)
             out = P.parse(answer_call(self.gen, system, user)["raw"])
@@ -72,6 +76,7 @@ class AskService:
                 note=str(out.get("note") or ""), clarify_question=str(out.get("clarify_question") or ""), text=out["text"],
                 citations=[c for c in out["citations"] if 1 <= c <= len(ev)], evidence=self._evidence(ev),
                 branches=branches, route_reason=reason, branch_notes={r.branch: r.notes for r in results},
+                conditions=conditions,
                 verify_problems=checked["problems"] if checked else [], revised=bool(checked and checked["revised"]),
                 seconds=round(time.time() - t0, 1),
                 versions={"prompt": P.PROMPT_VERSION, "router": ROUTER_VERSION, "route": ROUTE_VERSION,

@@ -43,10 +43,11 @@ from ..text2cypher.run import build_user as t2c_user, execute
 from ..text2cypher.schema import GLOSSARY, value_lists
 from ..verify.check import VERIFY_VERSION, verify_and_revise
 from .dialogue import DIALOGUE_VERSION, Gate
-from ..text2cypher.slots import CHECK_VERSION as T2C_VERSION, SYSTEM as T2C_SYSTEM, build_cypher, catalog, check_and_retry
+from ..text2cypher.slots import CARRY_VERSION as T2C_VERSION, SYSTEM as T2C_SYSTEM, build_cypher, carry_view, catalog, \
+    check_and_retry, inherit_basis
 
 ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
-ROUTE_VERSION = "route-manual-v2"   # v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
+ROUTE_VERSION = "route-manual-v3"   # v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
 
 # 질문 → 가지. 가지 이름: vector, metapath:<종류>, similar, aggregate, recs_t2c(가지 3, Text2Cypher 집합의 권고 상태),
 # recs_seed(가지 3, 출발 사고 보고서의 권고 상태), responsible(가지 3, 장소의 그날 담당자)
@@ -97,6 +98,9 @@ class Runner:
         r = check_and_retry(self.t2c_gen, self.t2c_system, t2c_user(item), self.t2c_cat)
         if not r["cond"]:
             return {"status": "형식 깨짐", "rows": [], "conditions": None}
+        r["cond"], carried = inherit_basis(item.get("previous_conditions"), r["cond"], item["question"])
+        if carried:
+            r["notes"] = r["notes"] + [carried]
         ex = execute(self.drv, build_cypher(r["cond"], item.get("as_of")))
         return {**ex, "conditions": r["cond"], "notes": r["notes"], "t2c_retried": r["retried"],
                 "t2c_mismatch": r["mismatch"]}
@@ -140,6 +144,7 @@ class Runner:
             trace.update(t2c_status=t["status"], conditions=cond, rows=len(t["rows"]))
             target = cond.get("target", "reports")
             notes = [f"집합 조건(Text2Cypher): {cond.get('interpretation', '')}"] if cond else ["집합 조건을 정하지 못함"]
+            notes += [n for n in t.get("notes", []) if n.startswith("앞 질문과 같은 기간")]
             if cond.get("date_from") or cond.get("date_to"):   # 건수의 기준을 답 쓰기·검증이 알 수 있게 적는다(verify-v2에서 더함)
                 basis = {"accident": "사고 발생일", "published": "보고서 공개일"}.get(cond.get("date_basis"), "기준 미정")
                 notes.append(f"건수·기간 기준: {basis} {cond.get('date_from') or '처음'} ~ {cond.get('date_to') or '기준일'}")
@@ -207,10 +212,29 @@ def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, publishe
     return ev + runner.chunk_evidence(chunk_ids, published)
 
 
+def last_conditions(traces: list[dict]) -> dict:
+    """가지 기록에서 마지막으로 정한 T2C 조건(넘길 칸만)."""
+    for tr in reversed(traces):
+        if tr.get("conditions"):
+            return carry_view(tr["conditions"])
+    return {}
+
+
+def previous_conditions(r: dict, by_id: dict, final_cond: dict) -> dict:
+    """이어진 질문이면 가장 가까운 앞 질문의 T2C 조건."""
+    prev = r.get("follows")
+    while prev:
+        if final_cond.get(prev):
+            return final_cond[prev]
+        prev = by_id[prev].get("follows")
+    return {}
+
+
 def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue: dict, runner: Runner, gen,
                published: dict, gate=None, verify: bool = False) -> list[dict]:
     by_id = {r["id"]: r for r in rows}
     final_text: dict[str, str] = {}
+    final_cond: dict[str, dict] = {}   # 질문별 마지막 T2C 조건. 이어진 질문에 넘긴다(slots-v4)
     results = []
     for r in rows:
         history, prev, previous = [], r.get("follows"), []
@@ -220,7 +244,8 @@ def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue
             prev = by_id[prev].get("follows")
         situation = ctx["contexts"][ctx["questions"][r["id"]]]
         rule = dialogue["questions"][r["id"]]
-        item = {"question": r["question"], "as_of": r["as_of"], "context": situation, "previous": previous}
+        item = {"question": r["question"], "as_of": r["as_of"], "context": situation, "previous": previous,
+                "previous_conditions": previous_conditions(r, by_id, final_cond)}
         branches = {"vector_all": lambda: ["vector"], "graph_manual": lambda: ROUTES[r["id"]],
                     "graph_auto": lambda: auto_routes()[r["id"]]}[method]()
         turns, question, query = [], r["question"], queries[r["id"]]
@@ -264,6 +289,9 @@ def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue
             question = rule["user_reply"]
             query = f"{query} {rule['user_reply']}"
         final_text[r["id"]] = turns[-1]["text"]
+        cond = last_conditions([tr for t in turns for tr in t.get("trace") or []])
+        if cond:
+            final_cond[r["id"]] = cond
         results.append({"method": method, "id": r["id"], "expected_dialogue": rule["behavior"],
                         "first_action": turns[0]["action"], "final_action": turns[-1]["action"], "turns": turns})
         print(f"{method} {r['id']}: {'+'.join(branches)} {turns[0]['action']}"

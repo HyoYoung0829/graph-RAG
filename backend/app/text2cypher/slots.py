@@ -126,6 +126,37 @@ def clean(c: dict, cat: dict) -> tuple[dict, list[str]]:
     return out, notes
 
 
+CARRY_VERSION = "slots-v4"
+CARRY_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "freight", "places", "lines",
+              "rec_orgs", "cause_kind")
+# 기간 기준을 바꾸라는 말. 이 말이 없으면 같은 기간을 묻는 이어진 질문은 앞 질문의 기준을 따른다.
+_BASIS_WORDS = re.compile(r"발생|일어나|일어난|일어났|공개|발표|발간|기준")
+_BASIS_NAME = {"published": "보고서 공개일", "accident": "사고 발생일"}
+
+
+def carry_view(c: dict | None) -> dict:
+    """다음 질문으로 넘길 조건. 빈 칸은 뺀다."""
+    if not c:
+        return {}
+    return {k: c[k] for k in CARRY_KEYS if c.get(k) not in (None, "", [], False)}
+
+
+def inherit_basis(prev: dict | None, cond: dict, question: str) -> tuple[dict, str | None]:
+    """slots-v4: 이어진 질문이 앞 질문과 같은 기간인데 기간 기준만 바뀌었고, 질문에 기준을 바꾸라는 말이 없으면 앞 기준으로 되돌린다.
+
+    2026-12-06 화면 확인: "이번 분기 사고 통계"(공개일 기준 3건) 다음 "그중 화물열차 사고는 어디였어?"에서
+    LLM이 '어디서 일어났나'로 읽어 발생일 기준으로 바꿨고 0건이 나왔다. 업무 용어집은 "그중"이면 앞 조건을 잇는다고 한다.
+    """
+    if not prev or not prev.get("date_basis") or not cond.get("date_basis"):
+        return cond, None
+    same_period = (cond.get("date_from"), cond.get("date_to")) == (prev.get("date_from"), prev.get("date_to"))
+    if not same_period or cond["date_basis"] == prev["date_basis"] or _BASIS_WORDS.search(question or ""):
+        return cond, None
+    note = (f"앞 질문과 같은 기간인데 기간 기준이 {_BASIS_NAME[cond['date_basis']]}로 바뀌어, "
+            f"기준을 바꾸라는 말이 없으므로 앞 질문의 {_BASIS_NAME[prev['date_basis']]} 기준을 이어받음")
+    return {**cond, "date_basis": prev["date_basis"]}, note
+
+
 CHECK_VERSION = "slots-v3"
 _QUARTER = re.compile(r"(?:(\d{4})\s*년\s*)?([1-4])\s*분기")
 _HALF = re.compile(r"(?:(\d{4})\s*년\s*)?(상|하)\s*반기")

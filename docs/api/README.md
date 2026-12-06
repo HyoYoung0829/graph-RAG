@@ -27,7 +27,7 @@ cd frontend; npm run api:types                                              # �
 - 날짜는 'YYYY-MM-DD'. 사고는 발생일(`accident_date`), 보고서는 공개일(`published_date`)을 따로 둔다.
 - 원문 위치는 청크(`chunk_id`)와 쪽 범위(`page_start`~`page_end`), 절 경로(`section_path`)다.
 - 권고 이행 상태는 기준일(`as_of`)마다 다르다. 상태 6가지는 `RecStatus`, 근거는 사내 문서(합성 자료) 타임라인이다. "점검 적합(점검 범위만 확인)"은 권고 전체의 이행 완료가 아니다.
-- 질문하기(`POST /api/ask`)는 평가에 쓴 경로 그대로다: 라우터(route-auto-v2) → 가지 → 근거 → 답(answer-v2). 답은 되묻기(`action: "clarify"`)일 수 있고, 대화를 이으려면 앞 질문과 답을 `history`로 보낸다. 답 생성은 Codex CLI라 10~30초, 서버를 띄운 뒤 첫 질문은 색인 준비로 1분쯤 걸린다.
+- 질문하기(`POST /api/ask`)는 평가에 쓴 경로 그대로다: 라우터(route-auto-v2) → 가지 → 근거 → 답(answer-v2). 답은 되묻기(`action: "clarify"`)일 수 있고, 대화를 이으려면 앞 질문과 답, 그 응답의 `conditions`(집계 조건)를 `history`로 보낸다. 이어진 집계 질문이 기간 기준·기간·필터를 이어받는다. 답 생성은 Codex CLI라 10~30초, 서버를 띄운 뒤 첫 질문은 색인 준비로 1분쯤 걸린다.
 
 ## 엔드포인트
 

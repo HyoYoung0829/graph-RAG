@@ -62,6 +62,9 @@ def build_user(item: dict) -> str:
         parts.append(f"[사용자 상황]\n{item['context']}")
     if item.get("previous"):
         parts.append("[같은 대화의 앞 질문]\n" + "\n".join(f"- {q}" for q in item["previous"]))
+    if item.get("previous_conditions"):   # slots-v4: 앞 질문에서 실제로 정한 조건(대화 이어받기)
+        parts.append("[앞 질문에서 정한 조건]\n" + json.dumps(item["previous_conditions"], ensure_ascii=False)
+                     + "\n앞 질문을 잇는 질문이면 이 값을 그대로 이어받고, 이번 질문이 분명히 바꾸라는 칸만 바꾼다.")
     parts.append(f"[질문]\n{item['question']}")
     return "\n\n".join(parts)
 
