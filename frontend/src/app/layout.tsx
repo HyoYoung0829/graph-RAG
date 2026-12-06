@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 
-import { SiteSidebar, SiteTopBar } from "@/components/site-header";
+import { WorkspaceBar, SiteTopBar } from "@/components/site-header";
 
 import "./globals.css";
 
@@ -26,15 +26,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ko" className={pretendard.variable}>
       <body className="min-h-dvh">
-          <div className="flex min-h-dvh">
-            <SiteSidebar />
-            <div className="min-w-0 flex-1">
-              <SiteTopBar />
-              <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[84rem] px-4 pb-20 pt-6 outline-none sm:px-6 lg:px-10 lg:pt-10">
-                {children}
-              </main>
-            </div>
+        <div className="min-h-dvh">
+          <WorkspaceBar />
+          <div className="min-w-0 flex-1">
+            <SiteTopBar />
+            <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[84rem] px-4 pb-20 pt-6 outline-none sm:px-6 lg:px-10 lg:pt-10">
+              {children}
+            </main>
           </div>
+        </div>
       </body>
     </html>
   );

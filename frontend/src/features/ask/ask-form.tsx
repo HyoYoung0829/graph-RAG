@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Loader2 } from "lucide-react";
+import { ArrowUp, CalendarDays, CornerDownLeft, Loader2 } from "lucide-react";
 import { useId, useState } from "react";
 
 import type { Method } from "@/api/client";
@@ -44,7 +44,10 @@ export function AskForm({
         event.preventDefault();
         if (canSubmit) onSubmit();
       }}
-      className="rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line focus-within:ring-line-strong"
+      className={cn(
+        "overflow-hidden rounded-2xl border border-[#aeb8c9] bg-surface transition-shadow focus-within:border-action focus-within:ring-2 focus-within:ring-action/25",
+        compact ? "shadow-[var(--shadow-card)]" : "shadow-[var(--shadow-lift)]",
+      )}
     >
       <label htmlFor={`${id}-q`} className="sr-only">질문</label>
       <textarea
@@ -57,30 +60,36 @@ export function AskForm({
             if (canSubmit) onSubmit();
           }
         }}
-        rows={compact ? 2 : 3}
+        rows={compact ? 1 : 3}
         placeholder={inConversation ? "이어서 묻거나, 되물은 내용에 답하세요" : "예: 2024년에 우리 회사가 받은 안전권고 중 아직 점검 전인 것은?"}
-        className="block w-full resize-none rounded-t-2xl bg-transparent px-4 pt-3.5 text-[0.9375rem] leading-7 outline-none placeholder:text-ink-subtle"
+        className={cn(
+          "block w-full resize-none rounded-t-2xl bg-transparent px-4 text-ink outline-none placeholder:text-ink-subtle",
+          compact ? "min-h-11 pt-3 text-[0.9375rem] leading-6" : "min-h-[6.5rem] pt-4 text-base leading-7",
+        )}
       />
-      <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
-        <label className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-[0.8125rem] ring-1 ring-line" title="이날까지 공개된 보고서와 작성된 사내 문서만 씁니다">
-          <span className="text-ink-subtle">기준일</span>
-          <input type="date" required value={draft.as_of} onChange={(event) => set("as_of", event.target.value)} className="bg-transparent tabular outline-none" />
+      <div className="flex flex-wrap items-center gap-3 px-4 pb-3 pt-2">
+        <label className="date-choice" title="이날까지 공개된 보고서와 작성된 사내 문서만 씁니다">
+          <CalendarDays size={15} aria-hidden />
+          <span>기준일</span>
+          <input type="date" required value={draft.as_of} onChange={(event) => set("as_of", event.target.value)} className="bg-transparent tabular text-ink outline-none" />
         </label>
         <button
           type="button"
           onClick={() => setShowOptions((value) => !value)}
           aria-expanded={showOptions}
-          className={cn("h-8 rounded-lg px-2.5 text-[0.8125rem] font-medium ring-1 ring-line hover:bg-sunken", (draft.context || draft.method !== "graph_auto" || draft.verify) && "text-action")}
+          className={cn("h-8 rounded-lg px-2.5 text-[0.8125rem] font-medium text-ink-muted hover:bg-sunken hover:text-ink", (draft.context || draft.method !== "graph_auto" || draft.verify) && "text-action")}
         >
           상황·방식{draft.context || draft.method !== "graph_auto" || draft.verify ? " (설정됨)" : ""}
         </button>
-        <span className="ml-auto text-xs text-ink-subtle">{pending ? "답을 만드는 중" : "Enter로 보내기 · Shift+Enter 줄바꿈"}</span>
+        <span className="ml-auto hidden items-center gap-1 text-xs text-ink-subtle sm:flex">
+          {pending ? "답을 만드는 중" : <><CornerDownLeft className="size-3.5" aria-hidden />Enter로 질문 · Shift+Enter 줄바꿈</>}
+        </span>
         <button
           type="submit"
           disabled={!canSubmit}
-          aria-label="질문 보내기"
-          className="inline-flex size-9 items-center justify-center rounded-full bg-primary text-white transition-opacity disabled:opacity-35"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:opacity-40"
         >
+          {inConversation ? "이어서 묻기" : "질문하기"}
           {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowUp className="size-4" aria-hidden />}
         </button>
       </div>

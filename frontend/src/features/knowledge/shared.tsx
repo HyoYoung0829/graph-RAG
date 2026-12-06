@@ -88,17 +88,17 @@ export function SourceLink({ href, children = "원문" }: { href: string; childr
 
 /** 보고서가 밝힌 원인 목록. */
 export function CauseList({ causes, showReport = false }: { causes: Cause[]; showReport?: boolean }) {
-  if (causes.length === 0) return <p className="text-sm text-ink-muted">추출한 원인이 없습니다.</p>;
+  if (causes.length === 0) return <p className="reading-empty">추출한 원인이 없습니다.</p>;
   return (
-    <ul className="space-y-2">
+    <ul className="reading-block space-y-6">
       {causes.map((cause) => (
-        <li key={cause.cause_id} className="rounded-xl bg-surface px-4 py-3 ring-1 ring-line">
+        <li key={cause.cause_id}>
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone={cause.kind === "주원인" ? "accent" : "outline"}>{cause.kind ?? "종류 없음"}</Badge>
             {cause.types.map((type) => <Badge key={type} tone="neutral">{type}</Badge>)}
             {showReport && <span className="text-xs text-ink-subtle">보고서 {cause.report_id}</span>}
           </div>
-          <p className="mt-1.5 text-sm leading-6">{cause.text}</p>
+          <p className="my-1.5 text-base leading-7">{cause.text}</p>
           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-subtle">
             <span>{cause.equipment.length > 0 ? `관련 설비: ${cause.equipment.join(", ")}` : ""}</span>
             <span className="flex items-center gap-3">
@@ -114,18 +114,18 @@ export function CauseList({ causes, showReport = false }: { causes: Cause[]; sho
 
 /** 보고서의 안전권고 목록. 권고 상세에서 기준일 이행 상태를 본다. */
 export function RecommendationCards({ recommendations, causes }: { recommendations: Recommendation[]; causes?: Cause[] }) {
-  if (recommendations.length === 0) return <p className="text-sm text-ink-muted">안전권고가 없습니다.</p>;
+  if (recommendations.length === 0) return <p className="reading-empty">안전권고가 없습니다.</p>;
   const causeText = new Map((causes ?? []).map((cause) => [cause.cause_id, cause.text]));
   return (
-    <ul className="space-y-2">
+    <ul className="reading-block space-y-6">
       {recommendations.map((rec) => (
-        <li key={rec.rec_id} className="rounded-xl bg-surface px-4 py-3 ring-1 ring-line">
+        <li key={rec.rec_id}>
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             {rec.number && <span className="font-mono font-semibold text-ink-muted">{rec.number}</span>}
             {rec.urgent && <Badge tone="danger">긴급</Badge>}
-            <span className="text-ink-subtle">받은 기관 · {rec.recipients.map((r) => r.name).join(", ") || "없음"}</span>
+            <span className="font-semibold text-ink">{rec.recipients.map((r) => r.name).join(", ") || "받은 기관 없음"}</span>
           </div>
-          <p className="mt-1.5 text-sm leading-6">{rec.text}</p>
+          <p className="my-1.5 text-base leading-7">{rec.text}</p>
           {rec.addresses_cause_ids.length > 0 && causeText.size > 0 && (
             <p className="mt-1.5 text-xs leading-5 text-ink-muted">
               겨냥한 원인 · {rec.addresses_cause_ids.map((id) => causeText.get(id) ?? id).join(" / ")}

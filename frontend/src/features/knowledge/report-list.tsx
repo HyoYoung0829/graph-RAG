@@ -21,20 +21,6 @@ const FILTERS: Filter[] = ["report_kind", "year"];
 
 const COLUMNS: ColumnDef<ReportRow, unknown>[] = [
   {
-    id: "published_date",
-    header: "공개일",
-    meta: { sortField: "published_date", className: "whitespace-nowrap tabular" } satisfies SortableMeta<Sort>,
-    cell: ({ row }) => (
-      <span title={row.original.published_basis ?? undefined}>{formatDate(row.original.published_date)}</span>
-    ),
-  },
-  {
-    id: "report_no",
-    header: "보고서 번호",
-    meta: { sortField: "report_no", className: "whitespace-nowrap font-mono text-xs" } satisfies SortableMeta<Sort>,
-    cell: ({ row }) => row.original.report_no ?? row.original.report_id,
-  },
-  {
     id: "title",
     header: "제목",
     cell: ({ row }) => (
@@ -50,6 +36,20 @@ const COLUMNS: ColumnDef<ReportRow, unknown>[] = [
         )}
       </div>
     ),
+  },
+  {
+    id: "published_date",
+    header: "공개일",
+    meta: { sortField: "published_date", className: "whitespace-nowrap tabular" } satisfies SortableMeta<Sort>,
+    cell: ({ row }) => (
+      <span title={row.original.published_basis ?? undefined}>{formatDate(row.original.published_date)}</span>
+    ),
+  },
+  {
+    id: "report_no",
+    header: "보고서 번호",
+    meta: { sortField: "report_no", className: "whitespace-nowrap font-mono text-xs" } satisfies SortableMeta<Sort>,
+    cell: ({ row }) => row.original.report_no ?? row.original.report_id,
   },
   { id: "report_kind", header: "종류", cell: ({ row }) => <ReportKindBadge kind={row.original.report_kind} /> },
   { id: "page_count", header: "쪽", meta: { align: "right" }, cell: ({ row }) => row.original.page_count ?? "-" },
@@ -77,7 +77,7 @@ export function ReportList() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="list-toolbar flex flex-wrap items-end gap-3">
         <SearchInput label="보고서 검색" value={list.query.q} onChange={list.setSearch} placeholder="제목, 보고서 번호, 게시판 번호" className="w-full sm:w-72" />
         <FilterSelect label="종류" value={filters.report_kind} options={(f?.report_kinds ?? []).map((value) => ({ value, label: value }))} onChange={(v) => list.setFilter("report_kind", v)} />
         <FilterSelect label="공개 연도" value={filters.year} options={(f?.report_years ?? []).map((value) => ({ value, label: `${value}년` }))} onChange={(v) => list.setFilter("year", v)} />

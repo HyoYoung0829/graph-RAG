@@ -124,22 +124,26 @@ function Summary({ graph }: { graph: Graph }) {
   for (const node of graph.nodes) counts.set(node.label, (counts.get(node.label) ?? 0) + 1);
   const relations = new Map<string, number>();
   for (const edge of graph.edges) relations.set(edge.type, (relations.get(edge.type) ?? 0) + 1);
+  const maxCount = Math.max(1, ...counts.values());
   return (
-    <div className="space-y-4 px-4 py-3">
-      <p className="text-sm text-ink-muted">노드를 누르면 속성과 연결이 여기에 보입니다.</p>
+    <div className="graph-directory space-y-5 px-5 py-5">
       <div>
         <h3 className="text-xs font-semibold text-ink-subtle">노드 {graph.nodes.length.toLocaleString("ko-KR")}개</h3>
         <ul className="mt-1.5 space-y-1 text-sm">
           {NODE_LABEL_ORDER.filter((label) => counts.has(label)).map((label) => (
-            <li key={label} className="flex items-center justify-between gap-2" title={NODE_LABEL_DESCRIPTION[label]}>
+            <li key={label} className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-1" title={NODE_LABEL_DESCRIPTION[label]}>
               <span className="flex items-center gap-2"><Dot label={label} />{NODE_LABEL_NAME[label]}</span>
               <span className="tabular text-ink-muted">{counts.get(label)}</span>
+              <span className="degree-track" aria-hidden><i style={{ width: `${(100 * (counts.get(label) ?? 0)) / maxCount}%` }} /></span>
             </li>
           ))}
         </ul>
       </div>
-      <div>
-        <h3 className="text-xs font-semibold text-ink-subtle">관계 {graph.edges.length.toLocaleString("ko-KR")}개</h3>
+      <div className="flex items-start gap-3 rounded-xl bg-paper px-3.5 py-3 text-[0.8125rem] leading-5 text-ink-muted ring-1 ring-inset ring-line">
+        <p>그래프의 점을 고르면 이곳에 속성과 연결 목록, 원문 근거가 표시됩니다.</p>
+      </div>
+      <details>
+        <summary className="text-xs font-semibold text-ink-subtle">관계 {graph.edges.length.toLocaleString("ko-KR")}개 보기</summary>
         <ul className="mt-1.5 space-y-1 text-sm">
           {[...relations.entries()].sort((a, b) => b[1] - a[1]).map(([type, count]) => (
             <li key={type} className="flex items-center justify-between gap-2">
@@ -148,7 +152,7 @@ function Summary({ graph }: { graph: Graph }) {
             </li>
           ))}
         </ul>
-      </div>
+      </details>
     </div>
   );
 }
@@ -208,15 +212,16 @@ export function GraphExplorer() {
   }, [graph, search]);
 
   return (
-    <div className="grid gap-4 xl:h-[calc(100dvh-13rem)] xl:min-h-[36rem] xl:grid-cols-[15rem_minmax(0,1fr)_20rem]">
-      <aside aria-label="그래프 조건" className="order-2 space-y-5 overflow-y-auto rounded-2xl bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-line xl:order-none">
+    <div className="graph-workspace">
+      <aside aria-label="그래프 조건" className="graph-tools">
         <div>
           <SearchInput label="노드 찾기" value={search} onChange={setSearch} placeholder="이름이나 ID" delay={120} />
-          {matches.length > 0 && (
+          {search && (
             <ul className="mt-2 space-y-0.5" aria-label="찾은 노드">
+              {matches.length === 0 && <li className="px-2 py-1.5 text-xs text-ink-subtle">지금 그림에 없는 노드입니다.</li>}
               {matches.map((node) => (
                 <li key={node.id}>
-                  <button type="button" onClick={() => setSelectedId(node.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[0.8125rem] hover:bg-sunken">
+                  <button type="button" onClick={() => { setSelectedId(node.id); setSearch(""); }} className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[0.8125rem] hover:bg-sunken">
                     <Dot label={node.label} />
                     <span className="truncate">{node.name}</span>
                   </button>
@@ -224,53 +229,58 @@ export function GraphExplorer() {
               ))}
             </ul>
           )}
-          {search && matches.length === 0 && <p className="mt-2 text-xs text-ink-subtle">지금 그림에 없는 노드입니다.</p>}
         </div>
 
         {focus ? (
-          <div className="space-y-3">
-            <p className="text-xs font-semibold text-ink-subtle">주변 보기</p>
-            <button type="button" onClick={() => setSelectedId(focus)} className="block break-all text-left font-mono text-xs hover:underline">{focus}</button>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-xs font-semibold text-ink-subtle">주변 보기</span>
+            <button type="button" onClick={() => setSelectedId(focus)} className="max-w-[14rem] truncate font-mono text-xs hover:underline" title={focus}>{focus}</button>
             <SegmentedControl legend="단계" size="sm" value={String(depth)} onChange={(value) => setParams({ depth: value === "1" ? "1" : null })} options={[{ value: "1", label: "1단계" }, { value: "2", label: "2단계" }]} />
             <button type="button" onClick={() => setParams({ node: null, depth: null })} className="text-xs font-semibold text-action hover:underline">전체 그래프로</button>
           </div>
         ) : (
-          <fieldset>
-            <legend className="text-xs font-semibold text-ink-subtle">보여 줄 노드</legend>
-            <p className="mt-0.5 text-[0.6875rem] leading-4 text-ink-subtle">고른 라벨 사이의 관계만 그립니다.</p>
-            <ul className="mt-2 space-y-1">
-              {NODE_LABEL_ORDER.map((label) => (
-                <li key={label}>
-                  <label className="flex cursor-pointer items-center gap-2 text-sm" title={NODE_LABEL_DESCRIPTION[label]}>
-                    <input type="checkbox" checked={labels.includes(label)} onChange={() => toggleLabel(label)} className="accent-current" />
-                    <Dot label={label} />
-                    {NODE_LABEL_NAME[label]}
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </fieldset>
+          <details className="graph-types">
+            <summary>노드 유형 <strong>{labels.length}</strong></summary>
+            <fieldset>
+              <legend>보여 줄 노드</legend>
+              <p className="text-[0.6875rem] leading-4 text-ink-subtle">고른 유형 사이의 관계만 그립니다.</p>
+              <ul className="mt-2 space-y-1">
+                {NODE_LABEL_ORDER.map((label) => (
+                  <li key={label}>
+                    <label className="flex cursor-pointer items-center gap-2 text-sm" title={NODE_LABEL_DESCRIPTION[label]}>
+                      <input type="checkbox" checked={labels.includes(label)} onChange={() => toggleLabel(label)} className="accent-current" />
+                      <Dot label={label} />
+                      {NODE_LABEL_NAME[label]}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
+          </details>
         )}
+
+        <p className="text-xs tabular text-ink-muted" aria-live="polite">
+          {graph ? (
+            <>
+              노드 <strong className="text-ink">{graph.nodes.length.toLocaleString("ko-KR")}</strong> · 관계 <strong className="text-ink">{graph.edges.length.toLocaleString("ko-KR")}</strong> 표시 중
+              {graph.truncated && <span className="ml-1 font-semibold text-unresolved">· 개수 제한으로 일부만</span>}
+              {resource.status === "loading" && " · 불러오는 중"}
+            </>
+          ) : "불러오는 중…"}
+        </p>
       </aside>
 
-      <section aria-label="지식 그래프 그림" className="relative order-1 h-[32rem] overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line xl:order-none xl:h-auto">
+      <section aria-label="지식 그래프 그림" className={cn("relative overflow-hidden rounded-2xl shadow-[var(--shadow-card)] ring-1 ring-line", resource.status === "loading" && "opacity-80")}>
         {resource.status === "error" ? (
           <div className="p-4"><StateMessage tone="error" title="그래프를 불러오지 못했습니다" onRetry={retry}>{resource.message}</StateMessage></div>
         ) : graph ? (
-          <>
-            <GraphCanvas subgraph={graph} selectedId={selectedId} onSelect={setSelectedId} />
-            <p className={cn("pointer-events-none absolute left-3 top-3 rounded-lg bg-surface/90 px-2.5 py-1.5 text-xs ring-1 ring-line", resource.status === "loading" && "opacity-60")}>
-              노드 {graph.nodes.length.toLocaleString("ko-KR")} · 관계 {graph.edges.length.toLocaleString("ko-KR")}
-              {graph.truncated && <span className="ml-1 font-semibold text-unresolved">· 개수 제한으로 일부만</span>}
-              {resource.status === "loading" && " · 불러오는 중"}
-            </p>
-          </>
+          <GraphCanvas subgraph={graph} selectedId={selectedId} onSelect={setSelectedId} />
         ) : (
           <div className="skeleton h-full w-full" aria-hidden />
         )}
       </section>
 
-      <aside aria-label="선택한 노드" className="order-3 max-h-[36rem] overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line xl:order-none xl:max-h-none">
+      <aside aria-label="선택한 노드" className="graph-inspector rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line">
         {graph && selected ? (
           <NodePanel node={selected} graph={graph} onSelect={setSelectedId} onExpand={expand} onClose={() => setSelectedId(null)} />
         ) : graph ? (

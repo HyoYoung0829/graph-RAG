@@ -25,17 +25,14 @@ const FILTERS: Filter[] = ["organization", "urgent", "year", "as_of", "status"];
 function OrganizationSummary({ selected, onSelect }: { selected: string | undefined; onSelect: (name: string | null) => void }) {
   const [all, setAll] = useState(false);
   const { resource, retry } = useResource("organizations", (signal) => unwrap(api.GET("/api/organizations", { signal })));
-  if (resource.status === "loading") return <div className="skeleton mb-6 h-28 w-full" aria-hidden />;
+  if (resource.status === "loading") return <div className="skeleton mb-5 h-12 w-full" aria-hidden />;
   if (resource.status === "error") return <StateMessage tone="error" title="기관별 권고 수를 불러오지 못했습니다" onRetry={retry} className="mb-6">{resource.message}</StateMessage>;
   const rows = [...resource.data].sort((a, b) => b.recommendation_count - a.recommendation_count);
   const shown = all ? rows : rows.slice(0, 12);
   const max = Math.max(1, ...rows.map((row) => row.recommendation_count));
   return (
-    <section aria-labelledby="org-heading" className="mb-6 rounded-2xl bg-surface px-5 py-4 shadow-[var(--shadow-card)] ring-1 ring-line">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="org-heading" className="text-sm font-semibold">기관별 안전권고 수</h2>
-        <p className="text-xs text-ink-subtle">기관 {rows.length}곳 · 누르면 그 기관이 받은 권고만 봅니다</p>
-      </div>
+    <details className="agency-breakdown">
+      <summary>기관별 권고 분포 <span>{rows.length}개 기관 · 누르면 그 기관이 받은 권고만 봅니다</span></summary>
       <ul className="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((row) => {
           const active = selected === row.name;
@@ -48,7 +45,7 @@ function OrganizationSummary({ selected, onSelect }: { selected: string | undefi
                 className={cn("grid w-full grid-cols-[minmax(0,1fr)_5rem_2.5rem] items-center gap-2 rounded-lg px-2 py-1 text-left text-sm", active ? "bg-sunken font-semibold" : "hover:bg-paper")}
               >
                 <span className="truncate" title={`${row.name} · 관련 사고 ${row.incident_count}건`}>{row.name}</span>
-                <span className="h-1.5 rounded-full bg-sunken" aria-hidden><span className="block h-full rounded-full bg-[#eb6834]" style={{ width: `${(row.recommendation_count / max) * 100}%` }} /></span>
+                <span className="h-1.5 rounded-full bg-sunken" aria-hidden><span className="block h-full rounded-full bg-action" style={{ width: `${(row.recommendation_count / max) * 100}%` }} /></span>
                 <span className="tabular text-right text-ink-muted">{row.recommendation_count}</span>
               </button>
             </li>
@@ -60,7 +57,7 @@ function OrganizationSummary({ selected, onSelect }: { selected: string | undefi
           {all ? "접기" : `나머지 ${rows.length - 12}곳 보기`}
         </button>
       )}
-    </section>
+    </details>
   );
 }
 
@@ -76,17 +73,17 @@ function columns(asOf: string | undefined): ColumnDef<RecommendationRow, unknown
       id: "text",
       header: "권고",
       cell: ({ row }) => (
-        <div className="min-w-0 max-w-[36rem]">
-          <p className="flex flex-wrap items-center gap-1.5 text-xs text-ink-subtle">
-            {row.original.number && <span className="font-mono font-semibold text-ink-muted">{row.original.number}</span>}
+        <div className="record-title">
+          <span className="line-clamp-2 font-medium">{row.original.text}</span>
+          <small className="flex flex-wrap items-center gap-1.5">
+            {row.original.number && <span>{row.original.number}</span>}
             {row.original.urgent && <Badge tone="danger">긴급</Badge>}
             {row.original.incident_id && (
               <Link href={`/incidents/${row.original.incident_id}`} className="hover:underline" onClick={(event) => event.stopPropagation()}>
                 {row.original.incident_title ?? row.original.incident_id}
               </Link>
             )}
-          </p>
-          <p className="mt-0.5 line-clamp-2 text-sm">{row.original.text}</p>
+          </small>
         </div>
       ),
     },
@@ -138,7 +135,7 @@ export function RecommendationList() {
     <div>
       <OrganizationSummary selected={filters.organization} onSelect={(name) => list.setFilter("organization", name)} />
       <div className="space-y-4">
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="list-toolbar flex flex-wrap items-end gap-3">
           <SearchInput label="권고 검색" value={list.query.q} onChange={list.setSearch} placeholder="권고 내용, 번호, 사고, 기관" className="w-full sm:w-72" />
           <FilterSelect label="받은 기관" value={filters.organization} options={(f?.organizations ?? []).map((value) => ({ value, label: value }))} onChange={(v) => list.setFilter("organization", v)} />
           <FilterSelect label="긴급" value={filters.urgent} options={[{ value: "true", label: "긴급 권고" }, { value: "false", label: "긴급 아님" }]} onChange={(v) => list.setFilter("urgent", v)} />

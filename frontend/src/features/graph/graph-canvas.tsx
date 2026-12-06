@@ -2,6 +2,7 @@
 
 import { ControlsContainer, FullScreenControl, SigmaContainer, ZoomControl, useCamera, useLoadGraph, useRegisterEvents, useSetSettings, useSigma } from "@react-sigma/core";
 import "@react-sigma/core/lib/style.css";
+import { Plus, Minus, Scan, Maximize2, Minimize2 } from "lucide-react";
 import Graph from "graphology";
 import { random } from "graphology-layout";
 import forceAtlas2 from "graphology-layout-forceatlas2";
@@ -144,8 +145,8 @@ export default function GraphCanvas(props: { subgraph: ApiGraph; selectedId: str
     >
       <GraphController {...props} />
       <ControlsContainer position="bottom-right">
-        <ZoomControl labels={{ zoomIn: "확대", zoomOut: "축소", reset: "전체 보기" }} />
-        <FullScreenControl labels={{ enter: "전체 화면", exit: "전체 화면 끝내기" }} />
+        <ZoomControl labels={{ zoomIn: "확대", zoomOut: "축소", reset: "전체 보기" }}><Plus /><Minus /><Scan /></ZoomControl>
+        <FullScreenControl labels={{ enter: "전체 화면", exit: "전체 화면 끝내기" }}><Maximize2 /><Minimize2 /></FullScreenControl>
       </ControlsContainer>
     </SigmaContainer>
   );

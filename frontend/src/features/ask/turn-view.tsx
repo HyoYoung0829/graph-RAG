@@ -1,13 +1,14 @@
 "use client";
 
 import { AlertTriangle, MessageCircleQuestion, RotateCw } from "lucide-react";
+import Link from "next/link";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 
 import type { AskRequest, AskResponse, Evidence } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/components/ui/cn";
 import { branchName, formatDate, formatSeconds } from "@/domain/labels";
-import { SourceLink, chunkHref } from "@/features/knowledge/shared";
+import { SourceLink, chunkHref, graphHref } from "@/features/knowledge/shared";
 
 import { ClaimList, PendingList } from "./claims";
 
@@ -62,15 +63,15 @@ function EvidenceList({ response, selected, onSelect, turnId }: { response: AskR
   const cited = new Set(response.citations);
   const items = onlyCited ? response.evidence.filter((item) => cited.has(item.index)) : response.evidence;
   return (
-    <div>
+    <div className="rounded-2xl bg-surface px-4 py-4 shadow-[var(--shadow-card)] ring-1 ring-line">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">근거 <span className="tabular text-ink-subtle">{cited.size} 인용 / {response.evidence.length}</span></h3>
+        <h3 className="text-base font-bold">근거 <span className="tabular text-ink-subtle">{cited.size} 인용 / {response.evidence.length}</span></h3>
         <label className="flex items-center gap-1.5 text-xs text-ink-muted">
           <input type="checkbox" checked={onlyCited} onChange={(event) => setOnlyCited(event.target.checked)} />
           인용한 근거만
         </label>
       </div>
-      <p className="mt-0.5 text-xs text-ink-subtle">답을 만들 때 모델에게 준 근거입니다. 번호는 답의 인용 번호와 같습니다.</p>
+      <p className="mt-0.5 text-xs text-ink-subtle">답변 문장의 번호를 누르면 해당 근거로 이동합니다. 답을 만들 때 모델에게 준 근거 전체입니다.</p>
       <ol className="mt-3 space-y-2">
         {items.length === 0 && <li className="text-sm text-ink-muted">{onlyCited ? "인용한 근거가 없습니다." : "근거가 없습니다."}</li>}
         {items.map((item) => {
@@ -80,7 +81,7 @@ function EvidenceList({ response, selected, onSelect, turnId }: { response: AskR
               key={item.index}
               id={`ev-${turnId}-${item.index}`}
               tabIndex={-1}
-              className={cn("scroll-mt-24 rounded-xl px-3.5 py-2.5 outline-none ring-1", active ? "bg-new-soft/60 ring-new/40" : "bg-surface ring-line")}
+              className={cn("scroll-mt-24 rounded-xl px-3.5 py-2.5 outline-none ring-1", active ? "bg-action-soft ring-action/40" : "bg-paper/50 ring-line")}
             >
               <button type="button" onClick={() => onSelect(item.index)} className="w-full text-left">
                 <p className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -103,6 +104,25 @@ function EvidenceList({ response, selected, onSelect, turnId }: { response: AskR
           );
         })}
       </ol>
+    </div>
+  );
+}
+
+/** 답 문장이 인용한 보고서의 사고로 가는 그래프 링크. 이름은 그 사고를 인용한 보고서 제목을 쓴다. */
+function IncidentLinks({ response }: { response: AskResponse }) {
+  const titles = new Map<string, string>();
+  for (const claim of response.claims ?? []) {
+    const reports = claim.citations.map((n) => response.evidence.find((item) => item.index === n)).filter((item) => item?.kind === "report");
+    for (const id of claim.incident_ids) {
+      if (!titles.has(id)) titles.set(id, claim.incident_ids.length === 1 && reports[0] ? reports[0].title : `사고 ${id}`);
+    }
+  }
+  if (titles.size === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-2">
+      {[...titles].map(([id, title]) => (
+        <Link key={id} href={graphHref("Incident", id)} className="graph-jump">{title} · 연결 보기 ↗</Link>
+      ))}
     </div>
   );
 }
@@ -143,15 +163,19 @@ function Answer({ turn, response }: { turn: Turn; response: AskResponse }) {
           </div>
         ) : (
           <>
-            {(response.claims ?? []).length > 0 ? (
-              <ClaimList claims={response.claims ?? []} onCite={cite} />
-            ) : (response.pending ?? []).length > 0 ? (
-              <p className="text-[1.0625rem] font-medium leading-8">받은 근거로는 이 질문에 답할 수 없습니다.</p>
-            ) : (
-              <p className="whitespace-pre-wrap text-[1.0625rem] font-medium leading-8 tracking-[-0.01em]">
-                <WithCitations text={response.answer || response.text} onCite={cite} />
-              </p>
-            )}
+            <div className="summary-panel">
+              <h2>답변</h2>
+              {(response.claims ?? []).length > 0 ? (
+                <ClaimList claims={response.claims ?? []} onCite={cite} />
+              ) : (response.pending ?? []).length > 0 ? (
+                <p className="text-[1.0625rem] font-medium leading-8">받은 근거로는 이 질문에 답할 수 없습니다.</p>
+              ) : (
+                <p className="whitespace-pre-wrap text-[1.0625rem] font-medium leading-8 tracking-[-0.01em]">
+                  <WithCitations text={response.answer || response.text} onCite={cite} />
+                </p>
+              )}
+            </div>
+            <IncidentLinks response={response} />
             {(response.pending ?? []).length > 0 && <PendingList items={response.pending ?? []} />}
             {response.basis && <Field label="근거"><WithCitations text={response.basis} onCite={cite} /></Field>}
             {response.note && <Field label="참고"><WithCitations text={response.note} onCite={cite} /></Field>}
@@ -199,7 +223,7 @@ function Answer({ turn, response }: { turn: Turn; response: AskResponse }) {
   );
 }
 
-export function TurnView({ turn, onRetry }: { turn: Turn; onRetry: () => void }) {
+export function TurnView({ turn, first = false, onRetry }: { turn: Turn; first?: boolean; onRetry: () => void }) {
   const req = turn.request;
   return (
     <article aria-label={req.question} className="space-y-4">
@@ -211,7 +235,11 @@ export function TurnView({ turn, onRetry }: { turn: Turn; onRetry: () => void })
           {(req.history?.length ?? 0) > 0 && <span>앞 대화 {req.history!.length}개를 함께 보냄</span>}
           {req.context && <span className="truncate" title={req.context}>상황: {req.context}</span>}
         </p>
-        <h2 className="mt-1 text-balance text-xl font-bold tracking-[-0.03em]">{req.question}</h2>
+        {first ? (
+          <h1 id="result-question" className="mt-2 text-balance font-bold">{req.question}</h1>
+        ) : (
+          <h2 className="mt-1 text-balance text-xl font-bold tracking-[-0.03em]">{req.question}</h2>
+        )}
       </header>
       {turn.status === "pending" && (
         <div role="status" className="space-y-3">
