@@ -233,6 +233,7 @@ Method = Literal["graph_auto", "vector"]
 class Turn(BaseModel):
     question: str
     answer: str = Field(description="그 질문에 시스템이 낸 답 글")
+    conditions: dict | None = Field(None, description="그 질문의 응답에 온 conditions를 그대로 돌려준다. 이어지는 집계 질문이 기간·기준을 이어받는다")
 
 
 class AskRequest(BaseModel):
@@ -268,6 +269,7 @@ class AskResponse(BaseModel):
     branches: list[str] = Field(description="라우터가 고른 검색 가지")
     route_reason: str
     branch_notes: dict[str, list[str]]
+    conditions: dict | None = Field(None, description="집계 가지(Text2Cypher)가 정한 조건(대상·기간 기준·기간·필터). 다음 질문의 history에 그대로 넣는다")
     verify_problems: list[dict] = Field(default_factory=list)
     revised: bool = False
     seconds: float

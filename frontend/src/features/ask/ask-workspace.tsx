@@ -57,8 +57,10 @@ export function AskWorkspace() {
   };
 
   const send = (input: AskDraft, base: Turn[]) => {
-    // 같은 대화의 앞 질문과 답(화면에 보인 답 글)을 history로 보낸다.
-    const history = base.flatMap((turn) => (turn.status === "done" ? [{ question: turn.request.question, answer: turn.response.text }] : []));
+    // 같은 대화의 앞 질문과 답(화면에 보인 답 글), 그 답이 정한 집계 조건을 history로 보낸다.
+    const history = base.flatMap((turn) =>
+      turn.status === "done" ? [{ question: turn.request.question, answer: turn.response.text, conditions: turn.response.conditions ?? null }] : [],
+    );
     const request: AskRequest = { question: input.question.trim(), as_of: input.as_of, context: input.context.trim(), history, method: input.method, verify: input.verify };
     const id = nextId.current++;
     setTurns([...base, { id, request, startedAt: Date.now(), status: "pending" }]);

@@ -67,3 +67,28 @@ def test_slots_clean_and_build():
     c2, _ = clean({"target": "x", "date_from": "2020-01-01"}, cat)
     assert c2["target"] == "reports" and c2["date_basis"] == "accident"
     assert "O\\'Neil" in build_cypher({"target": "recs", "rec_orgs": ["O'Neil"]}, None)
+
+
+def test_carry_basis_over_follow_up():
+    from app.text2cypher.slots import carry_view, inherit_basis
+    prev = {"target": "incidents", "date_basis": "published", "date_from": "2026-10-01", "date_to": "2026-12-31",
+            "freight": None, "places": [], "interpretation": "이번 분기 통계"}
+    assert carry_view(prev) == {"target": "incidents", "date_basis": "published",
+                                "date_from": "2026-10-01", "date_to": "2026-12-31"}
+    follow = {**carry_view(prev), "date_basis": "accident", "freight": True}
+    c, note = inherit_basis(prev, follow, "그중 화물열차 사고는 어디였어?")
+    assert c["date_basis"] == "published" and c["freight"] is True and note
+    # 기준을 바꾸라는 말이 있으면 바꾼 대로 둔다
+    assert inherit_basis(prev, follow, "그중 그 기간에 발생한 화물열차 사고는?") == (follow, None)
+    # 기간이 바뀌면 손대지 않는다
+    moved = {**follow, "date_from": "2026-01-01"}
+    assert inherit_basis(prev, moved, "올해 전체로 보면?") == (moved, None)
+    # 앞 조건이 없으면 그대로
+    assert inherit_basis(None, follow, "그중 화물") == (follow, None)
+
+
+def test_build_user_shows_previous_conditions():
+    u = build_user({"question": "그중 화물?", "previous": ["이번 분기 통계"],
+                    "previous_conditions": {"date_basis": "published"}})
+    assert "[앞 질문에서 정한 조건]" in u and '"published"' in u
+    assert "[앞 질문에서 정한 조건]" not in build_user({"question": "q"})
