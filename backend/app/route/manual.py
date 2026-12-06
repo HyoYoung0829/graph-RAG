@@ -41,6 +41,7 @@ from ..retrieval.vector import VectorSearch
 from ..text2cypher.gold import ids_in
 from ..text2cypher.run import build_user as t2c_user, execute
 from ..text2cypher.schema import GLOSSARY, value_lists
+from .dialogue import DIALOGUE_VERSION, Gate
 from ..text2cypher.slots import CHECK_VERSION as T2C_VERSION, SYSTEM as T2C_SYSTEM, build_cypher, catalog, check_and_retry
 
 ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
@@ -192,8 +193,17 @@ def facts(res: BranchResult) -> str:
     return "\n".join(lines)[:MAX_FACTS_CHARS]
 
 
+def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, published: dict) -> list[P.Evidence]:
+    """가지 결과 → 답 쓰기 근거. 그래프 사실(관계·건수·상태)을 가지마다 한 조각으로, 그 뒤에 원문 조각(합쳐서 K개)."""
+    chunk_ids = list(merge(results_b)["chunks"])[:K]
+    ev = [P.Evidence(f"graph:{g.branch}:{i}", "그래프", f"그래프 조회 결과({g.branch})", as_of, "", "가지 결과",
+                     facts(g) or "(결과 없음)")
+          for i, g in enumerate(x for x in results_b if x.branch != "vector")]
+    return ev + runner.chunk_evidence(chunk_ids, published)
+
+
 def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue: dict, runner: Runner, gen,
-               published: dict) -> list[dict]:
+               published: dict, gate=None) -> list[dict]:
     by_id = {r["id"]: r for r in rows}
     final_text: dict[str, str] = {}
     results = []
@@ -209,26 +219,31 @@ def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue
         branches = {"vector_all": lambda: ["vector"], "graph_manual": lambda: ROUTES[r["id"]],
                     "graph_auto": lambda: auto_routes()[r["id"]]}[method]()
         turns, question, query = [], r["question"], queries[r["id"]]
-        for _ in range(2):
+        if gate:  # 대화 맥락(dialogue.py): 검색 전에 대상이 정해지는지 판정
+            gd = gate(r["as_of"], situation, history, question)
+            if gd["action"] == "clarify":
+                turns.append({"question": question, "query": query, "branches": [], "gate": gd, "candidates": [],
+                              "action": "clarify", "text": gd["clarify_question"], "cited": [],
+                              "seconds": gd["seconds"], "usage": None})
+                if "user_reply" in rule:
+                    history = history + [(question, gd["clarify_question"])]
+                    question = rule["user_reply"]
+                    query = f"{query} {rule['user_reply']}"
+        while len(turns) < 2 and not (turns and "user_reply" not in rule):
             k_each = K if len(branches) == 1 else K // 2
             results_b, traces = [], []
             for b in branches:
                 res, tr = runner.run_branch(b, r, query, {**item, "question": question}, k_each)
                 results_b.append(res)
                 traces.append(tr)
-            m = merge(results_b)
-            chunk_ids = list(m["chunks"])[:K]
-            ev = []
-            graph = [x for x in results_b if x.branch != "vector"]
-            for i, g in enumerate(graph):
-                ev.append(P.Evidence(f"graph:{g.branch}:{i}", "그래프", f"그래프 조회 결과({g.branch})", r["as_of"], "",
-                                     "가지 결과", facts(g) or "(결과 없음)"))
-            ev += runner.chunk_evidence(chunk_ids, published)
+            ev = evidence(runner, results_b, r["as_of"], published)
             ids = [e.chunk_id for e in ev]
             system, user = P.build(r["as_of"], situation, history, question, ev)
             rec = answer_call(gen, system, user)
             out = P.parse(rec["raw"])
             cited = [ids[i - 1] for i in out["citations"] if 1 <= i <= len(ids)]
+            if gate and not turns:
+                traces.append({"gate": gd})
             turns.append({"question": question, "query": query, "branches": branches, "trace": traces,
                           "branch_notes": {x.branch: x.notes for x in results_b}, "candidates": ids,
                           "action": out["action"], "text": out["text"], "cited": cited, "seconds": rec["seconds"],
@@ -252,6 +267,7 @@ def main() -> None:
     ap.add_argument("--methods", default="vector_all,graph_manual")
     ap.add_argument("--only")
     ap.add_argument("--out")
+    ap.add_argument("--dialogue", action="store_true", help="검색 전 대화 맥락 판정(dialogue.py)을 붙인다")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     methods = args.methods.split(",")
@@ -273,7 +289,9 @@ def main() -> None:
     try:
         runner = Runner(drv, Retriever(drv))
         with ThreadPoolExecutor(len(methods)) as pool:
-            parts = list(pool.map(lambda m: run_method(m, rows, queries, ctx, dialogue, runner, gen, published), methods))
+            gate = Gate() if args.dialogue else None
+            parts = list(pool.map(lambda m: run_method(m, rows, queries, ctx, dialogue, runner, gen, published, gate),
+                                  methods))
     finally:
         drv.close()
     config = {"date": dt.date.today().isoformat(), "generator": gen.name, "model": gen.model, "effort": gen.effort,
@@ -281,7 +299,9 @@ def main() -> None:
               "query": "context", "k": K, "sources": list(ALL_SOURCES), "methods": methods, "routes": ROUTES}
     if "graph_auto" in methods:
         config.update(auto_router="route-auto-v2", auto_routes=auto_routes())
-    tag = "route-auto" if "graph_auto" in methods else "route-manual"
+    if args.dialogue:
+        config["dialogue_version"] = DIALOGUE_VERSION
+    tag = ("route-auto" if "graph_auto" in methods else "route-manual") + ("-dialogue" if args.dialogue else "")
     out = args.out or OUT / f"answers_final_{P.PROMPT_VERSION}_{tag}_{config['date']}.jsonl"
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps({"config": config}, ensure_ascii=False) + "\n")
