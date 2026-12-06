@@ -136,7 +136,8 @@ def candidate_incidents(drv, linked: Linked, as_of: str | None = None, limit: in
             WHERE $as_of IS NULL OR i.first_published <= $as_of
             OPTIONAL MATCH (i)-[:AT]->(p:Place) WHERE p.name IN $places
             WITH i, collect(DISTINCT p.name) AS places
-            OPTIONAL MATCH (r:Report)-[:ABOUT]->(i) WHERE r.report_id IN $reports
+            OPTIONAL MATCH (r:Report)-[:ABOUT]->(i)
+            WHERE r.report_id IN $reports AND ($as_of IS NULL OR r.published_date <= $as_of)
             WITH i, places, collect(DISTINCT r.report_id) AS reports
             OPTIONAL MATCH (i)<-[:ABOUT]-(r2:Report)-[:ISSUED]->(:Recommendation)-[:TO]->(o:Organization)
             WHERE o.name IN $orgs AND ($as_of IS NULL OR r2.published_date <= $as_of)

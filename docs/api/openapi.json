@@ -605,16 +605,19 @@
       "schema": {
        "anyOf": [
         {
-         "type": "string"
+         "type": "string",
+         "examples": [
+          "2026-12-06"
+         ]
         },
         {
          "type": "null"
         }
        ],
-       "description": "주면 이날 기준 이행 상태를 붙인다",
+       "description": "주면 이날까지 공개된 권고만, 이날 기준 이행 상태를 붙여 낸다",
        "title": "As Of"
       },
-      "description": "주면 이날 기준 이행 상태를 붙인다"
+      "description": "주면 이날까지 공개된 권고만, 이날 기준 이행 상태를 붙여 낸다"
      },
      {
       "name": "status",
@@ -739,14 +742,19 @@
       "schema": {
        "anyOf": [
         {
-         "type": "string"
+         "type": "string",
+         "examples": [
+          "2026-12-06"
+         ]
         },
         {
          "type": "null"
         }
        ],
+       "description": "주면 이날 기준 이행 상태. 이날 공개 전 권고는 404",
        "title": "As Of"
-      }
+      },
+      "description": "주면 이날 기준 이행 상태. 이날 공개 전 권고는 404"
      }
     ],
     "responses": {
@@ -1103,7 +1111,10 @@
      "as_of": {
       "type": "string",
       "title": "As Of",
-      "description": "기준일. 이날까지 공개된 보고서와 작성된 사내 문서만 쓴다"
+      "description": "기준일 YYYY-MM-DD. 이날까지 공개된 보고서와 작성된 사내 문서만 쓴다",
+      "examples": [
+       "2026-12-06"
+      ]
      },
      "context": {
       "type": "string",
@@ -2989,6 +3000,21 @@
       ],
       "title": "Conditions",
       "description": "그 질문의 응답에 온 conditions를 그대로 돌려준다. 이어지는 집계 질문이 기간·기준을 이어받는다"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "type": "string",
+        "examples": [
+         "2026-12-06"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of",
+      "description": "그 질문을 물은 기준일. 이번 기준일보다 늦으면 그 답과 조건은 쓰지 않는다(미래 정보 차단)"
      }
     },
     "type": "object",

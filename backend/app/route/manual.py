@@ -106,7 +106,18 @@ class Runner:
                 "t2c_mismatch": r["mismatch"]}
 
     def future_chunks(self, as_of: str) -> set[str]:
-        return {cid for cid, r in self.internal.items() if r["date"] and r["date"] > as_of}
+        """기준일에 볼 수 없는 사내 문서 조각. 날짜가 없는 문서도 볼 수 없다고 본다."""
+        return {cid for cid, r in self.internal.items() if not r["date"] or r["date"] > as_of}
+
+    def visible(self, chunk_id: str, as_of: str, published: dict) -> bool:
+        """근거로 넘기기 전 마지막 검사: 날짜가 있고 기준일 이하인 자료의 조각만(같은 날 포함). 모든 가지에 같이 건다."""
+        if chunk_id in self.internal:
+            d = self.internal[chunk_id]["date"]
+        elif chunk_id in self.ret.owner:
+            d = published.get(self.ret.owner[chunk_id])
+        else:
+            return False
+        return bool(d) and d <= as_of
 
     # --- 가지 실행 ---
     def run_branch(self, name: str, row: dict, query: str, item: dict, k: int) -> tuple[BranchResult, dict]:
@@ -205,7 +216,7 @@ def facts(res: BranchResult) -> str:
 
 def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, published: dict) -> list[P.Evidence]:
     """가지 결과 → 답 쓰기 근거. 그래프 사실(관계·건수·상태)을 가지마다 한 조각으로, 그 뒤에 원문 조각(합쳐서 K개)."""
-    chunk_ids = list(merge(results_b)["chunks"])[:K]
+    chunk_ids = [c for c in merge(results_b)["chunks"] if runner.visible(c, as_of, published)][:K]
     ev = [P.Evidence(f"graph:{g.branch}:{i}", "그래프", f"그래프 조회 결과({g.branch})", as_of, "", "가지 결과",
                      facts(g) or "(결과 없음)")
           for i, g in enumerate(x for x in results_b if x.branch != "vector")]

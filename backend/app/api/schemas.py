@@ -7,11 +7,25 @@
 """
 from __future__ import annotations
 
-from typing import Generic, Literal, TypeVar
+import re
+from datetime import date
+from typing import Annotated, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 T = TypeVar("T")
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _calendar_day(v: str) -> str:
+    """기준일은 실제 달력 날짜 'YYYY-MM-DD'만 받는다. 빈 값을 받으면 공개일 조건이 빠져 미래 자료가 섞인다."""
+    if not _DAY.match(v):
+        raise ValueError("날짜는 YYYY-MM-DD 형식이어야 한다")
+    date.fromisoformat(v)   # 2026-02-30 같은 없는 날은 ValueError
+    return v
+
+
+AsOf = Annotated[str, AfterValidator(_calendar_day), Field(examples=["2026-12-06"])]
 
 
 class Page(BaseModel, Generic[T]):
@@ -234,11 +248,12 @@ class Turn(BaseModel):
     question: str
     answer: str = Field(description="그 질문에 시스템이 낸 답 글")
     conditions: dict | None = Field(None, description="그 질문의 응답에 온 conditions를 그대로 돌려준다. 이어지는 집계 질문이 기간·기준을 이어받는다")
+    as_of: AsOf | None = Field(None, description="그 질문을 물은 기준일. 이번 기준일보다 늦으면 그 답과 조건은 쓰지 않는다(미래 정보 차단)")
 
 
 class AskRequest(BaseModel):
     question: str
-    as_of: str = Field(description="기준일. 이날까지 공개된 보고서와 작성된 사내 문서만 쓴다")
+    as_of: AsOf = Field(description="기준일 YYYY-MM-DD. 이날까지 공개된 보고서와 작성된 사내 문서만 쓴다")
     context: str = Field("", description="사용자 상황")
     history: list[Turn] = Field(default_factory=list, description="같은 대화의 앞 질문과 답")
     method: Method = "graph_auto"

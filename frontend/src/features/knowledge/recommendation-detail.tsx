@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { api, unwrap, type RecommendationDetail } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
+import { StateMessage } from "@/components/ui/state-message";
 import { useResource } from "@/components/use-resource";
 import { REC_STATUS_DESCRIPTION, TIMELINE_KIND_NAME, formatDate, today } from "@/domain/labels";
 
@@ -105,6 +106,17 @@ export function RecommendationDetailView({ id }: { id: string }) {
     unwrap(api.GET("/api/recommendations/{rec_id}", { params: { path: { rec_id: id }, query: { as_of: asOf } }, signal })),
   );
   const data = resource.status === "loading" && resource.stale ? { status: "ready" as const, data: resource.stale } : resource;
+  if (resource.status === "error" && resource.status_code === 404 && asOf !== today()) {
+    // 기준일에 아직 공개되지 않은 권고: 날짜 입력이 있는 본문이 안 보이므로 오늘 기준으로 돌아갈 길을 준다
+    return (
+      <StateMessage tone="empty" title="이 기준일에는 볼 수 없는 권고입니다">
+        {resource.message}{" "}
+        <button type="button" onClick={() => router.replace(`${pathname}?as_of=${today()}`, { scroll: false })} className="font-semibold text-action hover:underline">
+          오늘 기준으로 보기
+        </button>
+      </StateMessage>
+    );
+  }
   return (
     <DetailState resource={data} retry={retry} what="안전권고">
       {(detail) => <Body data={detail} asOf={asOf} onAsOf={(value) => router.replace(`${pathname}?as_of=${value}`, { scroll: false })} />}
