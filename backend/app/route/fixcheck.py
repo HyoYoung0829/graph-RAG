@@ -19,14 +19,14 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import datetime as dt
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
 from ..answer import prompt as P
-from ..answer.evaluate import META, OUT, Retriever, _call as answer_call
+from ..graph.meta import published_dates
+from ..answer.evaluate import OUT, Retriever, _call as answer_call
 from ..answer.generate import generator
 from ..graph_search import link as lk
 from ..graph_search import temporal as T
@@ -59,7 +59,7 @@ def main() -> None:
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     items = [json.loads(l) for l in DATA.read_text(encoding="utf-8").splitlines() if l.strip()]
-    published = {r["board_id"]: r["published_date"] for r in csv.DictReader(open(META, encoding="utf-8-sig"))}
+    published = published_dates()
     gen = generator("codex")
     drv = driver()
     out = []

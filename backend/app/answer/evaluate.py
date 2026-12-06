@@ -18,7 +18,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import datetime as dt
 import hashlib
 import json
@@ -26,6 +25,7 @@ import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
+from ..graph.meta import published_dates
 from ..ingest.cache import write_text_atomic
 from ..ingest.config import ROOT
 from ..ingest.stages.chunk import Chunk
@@ -39,7 +39,6 @@ from . import prompt as P
 from .generate import generator
 
 DIALOGUE = ROOT / "evaluation/datasets/rail_scenario_final_dialogue.json"
-META = ROOT / "docs/research/report_metadata.csv"
 CACHE = ROOT / "data/processed/answer_cache"
 OUT = ROOT / "evaluation/results"
 METHODS = ("bm25", "vector", "rrf", "gold")
@@ -155,7 +154,7 @@ def main() -> None:
         rows = [r for r in rows if r["id"] in keep]
     ctx = json.loads(CONTEXT.read_text(encoding="utf-8"))
     dialogue = json.loads(DIALOGUE.read_text(encoding="utf-8"))
-    published = {r["board_id"]: r["published_date"] for r in csv.DictReader(open(META, encoding="utf-8-sig"))}
+    published = published_dates()
     gen = generator(args.generator)
 
     drv = driver()

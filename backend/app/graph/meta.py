@@ -21,6 +21,16 @@ META = ROOT / "docs/research/report_metadata.csv"
 BOARD = ROOT / "docs/research/board_registered.csv"
 BULK_REGISTERED = "2011-01-07"
 
+
+def published_dates() -> dict[str, str]:
+    """게시물 번호 → 공개일(게시판 등록일). 그래프의 Report.published_date와 같은 출처다. 158건 모두 날짜가 있다.
+
+    report_metadata.csv의 published_date는 58건이 비어 있고 43건이 게시판과 달라 기준일 판단에 쓰지 않는다.
+    """
+    with open(BOARD, encoding="utf-8") as f:
+        return {r["board_id"]: r["board_registered_date"]
+                for r in csv.DictReader(l for l in f if not l.startswith("#"))}
+
 WEEKDAY_TIME = re.compile(
     r"(\d{4})\s*[년.]\s*(\d{1,2})\s*[월.]\s*(\d{1,2})\s*일?\s*\.?\s*[(（]\s*[월화수목금토일]\s*(?:요일)?\s*[)）]\s*,?\s*"
     r"(?:\d{1,2}\s*[시:]|오전|오후|새벽)")
