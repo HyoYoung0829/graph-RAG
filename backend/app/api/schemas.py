@@ -1,0 +1,329 @@
+"""API 응답 스키마. 프론트와의 계약은 이 파일이다(OpenAPI → frontend/src/api/schema.d.ts로 생성).
+
+이름과 값은 그래프(Neo4j)와 파이프라인이 쓰는 것을 그대로 쓴다. 화면을 위해 지어낸 값(요약, 기관 분류, 문단 ID)은 없다.
+- 날짜는 모두 'YYYY-MM-DD' 문자열. 사고는 발생일(accident_date), 보고서는 공개일(published_date)을 따로 둔다.
+- 원문 위치는 청크(chunk_id)와 쪽 범위(page_start~page_end)다. 문단 단위 ID는 없다.
+- 권고 이행 상태는 기준일(as_of)마다 다르다. 사내 문서(합성 자료)의 타임라인으로 정한다.
+"""
+from __future__ import annotations
+
+from typing import Generic, Literal, TypeVar
+
+from pydantic import BaseModel, Field
+
+T = TypeVar("T")
+
+
+class Page(BaseModel, Generic[T]):
+    items: list[T]
+    total: int
+    page: int
+    page_size: int
+
+
+# --- 사고·보고서·원인·권고 ---
+
+class IncidentRow(BaseModel):
+    incident_id: str = Field(description="사고 ID (I + 대표 보고서 번호)")
+    title: str
+    accident_date: str | None = Field(description="사고 발생일")
+    accident_type: str | None = Field(description="탈선, 충돌, 화재, 사상 등")
+    freight: bool | None
+    line: str | None
+    places: list[str]
+    operator: str | None
+    has_final: bool = Field(description="최종보고서가 있는지")
+    first_published: str | None = Field(description="이 사고의 보고서가 처음 공개된 날")
+    report_count: int
+    recommendation_count: int
+
+
+class ReportRow(BaseModel):
+    report_id: str = Field(description="게시판 번호")
+    report_no: str | None = Field(description="ARAIB/R YYYY-N")
+    title: str
+    report_kind: str | None = Field(description="최종, 중간")
+    published_date: str | None
+    published_basis: str | None = Field(description="공개일의 근거(게시판 등록일, 일괄 등록일 등)")
+    accident_date: str | None
+    incident_id: str | None
+    page_count: int | None
+    chunk_count: int
+
+
+class Cause(BaseModel):
+    cause_id: str
+    report_id: str
+    kind: str | None = Field(description="주원인, 기여요인")
+    text: str
+    page: int | None
+    types: list[str] = Field(description="원인 유형(정해진 9개 중)")
+    equipment: list[str] = Field(description="원인에 관련된 설비·부품")
+    evidence_chunk_ids: list[str]
+
+
+class Recipient(BaseModel):
+    name: str = Field(description="지금 기관 이름")
+    raw_name: str | None = Field(description="보고서에 적힌 이름")
+
+
+class Recommendation(BaseModel):
+    rec_id: str
+    report_id: str
+    number: str | None
+    text: str
+    page: int | None
+    urgent: bool
+    recipients: list[Recipient]
+    addresses_cause_ids: list[str] = Field(description="이 권고가 겨냥한 원인")
+    evidence_chunk_ids: list[str]
+
+
+class Vehicle(BaseModel):
+    vehicle_id: str
+    report_id: str
+    role: str | None
+    train_type: str | None
+    train_no: str | None
+    formation: str | None
+    model: str | None
+    vehicle_class: str | None
+
+
+class SimilarIncident(BaseModel):
+    incident_id: str
+    title: str
+    accident_date: str | None
+    score: float = Field(description="Adamic-Adar 점수")
+    shared: list[str] = Field(description="공유하는 속성(장소, 노선, 종류, 차량 계열, 원인 유형)")
+
+
+class IncidentDetail(BaseModel):
+    incident: IncidentRow
+    reports: list[ReportRow]
+    causes: list[Cause]
+    recommendations: list[Recommendation]
+    vehicles: list[Vehicle]
+    similar: list[SimilarIncident]
+
+
+class Chunk(BaseModel):
+    chunk_id: str
+    order: int
+    page_start: int | None
+    page_end: int | None
+    section_path: str | None
+    kind: str | None = Field(description="text, table")
+    text: str
+
+
+class ReportDetail(BaseModel):
+    report: ReportRow
+    incident: IncidentRow | None
+    chunks: list[Chunk] = Field(description="본문 청크(순서대로)")
+    causes: list[Cause]
+    recommendations: list[Recommendation]
+    vehicles: list[Vehicle]
+
+
+RecStatus = Literal["기록 없음", "계획만 있음", "작업 기록, 점검 전", "미흡 판정", "재조치 중", "점검 적합(점검 범위만 확인)"]
+
+
+class TimelineDoc(BaseModel):
+    date: str | None
+    kind: str | None = Field(description="plan, regulation, maintenance, inspection")
+    doc_no: str | None
+    verdict: str | None = Field(description="점검표 종합 판정: 적합, 미흡")
+    scope: str | None = Field(description="점검표의 점검 대상(범위)")
+    title: str | None
+
+
+class RecommendationStatus(BaseModel):
+    as_of: str | None
+    status: RecStatus
+    timeline: list[TimelineDoc]
+    notes: list[str]
+
+
+class RecommendationRow(BaseModel):
+    rec_id: str
+    number: str | None
+    text: str
+    urgent: bool
+    recipients: list[Recipient]
+    report_id: str
+    report_no: str | None
+    published_date: str | None
+    incident_id: str | None
+    incident_title: str | None
+    accident_type: str | None
+    status: RecommendationStatus | None = Field(description="as_of를 주었을 때만")
+
+
+class RecommendationDetail(BaseModel):
+    recommendation: RecommendationRow
+    causes: list[Cause] = Field(description="이 권고가 겨냥한 원인")
+    evidence_chunks: list[Chunk]
+
+
+class OrganizationCount(BaseModel):
+    name: str
+    recommendation_count: int
+    incident_count: int
+
+
+# --- 목록 보조 ---
+
+class Stats(BaseModel):
+    incidents: int
+    reports: int
+    causes: int
+    recommendations: int
+    organizations: int
+    internal_docs: int
+    report_chunks: int
+    latest_published: str | None
+
+
+class Facets(BaseModel):
+    accident_types: list[str]
+    lines: list[str]
+    operators: list[str]
+    organizations: list[str]
+    places: list[str]
+    incident_years: list[str]
+    report_years: list[str]
+    report_kinds: list[str]
+    cause_types: list[str]
+    rec_statuses: list[str]
+
+
+# --- 그래프 ---
+
+NodeLabel = Literal["Incident", "Report", "Cause", "Recommendation", "Organization", "Place", "Line", "Vehicle",
+                    "VehicleClass", "CauseType", "InternalDoc", "Person", "Unit"]
+
+
+class GraphNode(BaseModel):
+    id: str = Field(description="'라벨:키' (예: Incident:I268424)")
+    label: NodeLabel
+    name: str = Field(description="화면에 쓸 이름")
+    props: dict[str, str | int | float | bool | None]
+
+
+class GraphEdge(BaseModel):
+    id: str
+    source: str
+    target: str
+    type: str = Field(description="관계 이름 (ABOUT, ISSUED, TO, FOUND_CAUSE, ADDRESSES 등)")
+    props: dict[str, str | int | float | bool | None]
+
+
+class Graph(BaseModel):
+    nodes: list[GraphNode]
+    edges: list[GraphEdge]
+    truncated: bool = Field(description="limit에 걸려 일부만 돌려줬는지")
+
+
+# --- 질문하기 ---
+
+Method = Literal["graph_auto", "vector"]
+
+
+class Turn(BaseModel):
+    question: str
+    answer: str = Field(description="그 질문에 시스템이 낸 답 글")
+
+
+class AskRequest(BaseModel):
+    question: str
+    as_of: str = Field(description="기준일. 이날까지 공개된 보고서와 작성된 사내 문서만 쓴다")
+    context: str = Field("", description="사용자 상황")
+    history: list[Turn] = Field(default_factory=list, description="같은 대화의 앞 질문과 답")
+    method: Method = "graph_auto"
+    verify: bool = Field(False, description="8단계 검증기를 붙일지(기본 끔, 효과 없음이 확인됨)")
+
+
+class Evidence(BaseModel):
+    index: int = Field(description="답의 citations가 가리키는 번호(1부터)")
+    chunk_id: str
+    kind: Literal["report", "internal", "graph"]
+    source_id: str = Field(description="보고서 번호(게시판), 사내 문서번호, 또는 '그래프'")
+    title: str
+    date: str | None = Field(description="보고서 공개일 또는 사내 문서 작성일")
+    pages: str
+    section: str
+    text: str
+
+
+class AskResponse(BaseModel):
+    action: Literal["answer", "clarify", "invalid"]
+    answer: str
+    basis: str
+    note: str
+    clarify_question: str
+    text: str = Field(description="화면에 그대로 보여 줄 답 글(답·근거·참고)")
+    citations: list[int] = Field(description="인용한 근거 번호(Evidence.index)")
+    evidence: list[Evidence]
+    branches: list[str] = Field(description="라우터가 고른 검색 가지")
+    route_reason: str
+    branch_notes: dict[str, list[str]]
+    verify_problems: list[dict] = Field(default_factory=list)
+    revised: bool = False
+    seconds: float
+    versions: dict[str, str]
+
+
+# --- 평가 ---
+
+class EvaluationRun(BaseModel):
+    run_id: str = Field(description="결과 파일 이름(확장자 없음)")
+    date: str | None
+    methods: list[str]
+    prompt_version: str | None
+    route_version: str | None
+    judged: bool
+    note: str | None
+
+
+class Judgement(BaseModel):
+    correct: Literal["correct", "partial", "wrong"]
+    fatal: list[str]
+    note: str
+    score: float
+
+
+class EvaluationCase(BaseModel):
+    method: str
+    question_id: str
+    question: str
+    as_of: str
+    answerability: str = Field(description="A 답, B 일부 답, C 보류, D 단정 금지")
+    expected_dialogue: str | None
+    branches: list[str]
+    first_action: str | None
+    final_text: str
+    judgement: Judgement | None
+
+
+class MethodSummary(BaseModel):
+    method: str
+    score: float
+    judged: int
+    fatal: int
+
+
+class EvaluationRunDetail(BaseModel):
+    run: EvaluationRun
+    summary: list[MethodSummary]
+    cases: list[EvaluationCase]
+
+
+class EvaluationQuestion(BaseModel):
+    question_id: str
+    question: str
+    as_of: str
+    scenario: str
+    context: str
+    follows: str | None
+    answerability: str
