@@ -25,6 +25,7 @@ import datetime as dt
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 from ..answer import prompt as P
 from ..answer.evaluate import CONTEXT, DIALOGUE, FINAL, META, OUT, Retriever, _call as answer_call, _evidence
@@ -33,7 +34,7 @@ from ..graph_search import link as lk
 from ..graph_search.aggregate import aggregate
 from ..graph_search.metapath import expand
 from ..graph_search.result import BranchResult, from_aggregate, from_hits, from_paths, from_similar, merge
-from ..graph_search.similar import similar_to_features
+from ..graph_search.similar import similar_to_features, similar_to_incident
 from ..graph_search.temporal import rec_status, responsible
 from ..ingest.stages.load import driver
 from ..retrieval.evaluate import K, _queries
@@ -47,7 +48,9 @@ from ..text2cypher.slots import CARRY_VERSION as T2C_VERSION, SLOT_ROWS, SYSTEM 
     catalog, check_and_retry, inherit_basis, unmatched, unmatched_note
 
 ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
-ROUTE_VERSION = "route-manual-v4"   # v4: 모르는 이름이면 조회 안 함, 조회 실패·잘림 표시, 원인 종류 전달(검사 B). v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
+# v5: 날짜·보고서 번호로 출발 사고 고정(link-v3), 짚은 사고 기준 비슷한 사고, 권고 경로를 권고에서 끝냄, 다른 사고 조각 표시(검사 C).
+# v4: 모르는 이름이면 조회 안 함, 조회 실패·잘림 표시, 원인 종류 전달(검사 B).
+ROUTE_VERSION = "route-manual-v5"   # v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
 
 # 질문 → 가지. 가지 이름: vector, metapath:<종류>, similar, aggregate, recs_t2c(가지 3, Text2Cypher 집합의 권고 상태),
 # recs_seed(가지 3, 출발 사고 보고서의 권고 상태), responsible(가지 3, 장소의 그날 담당자)
@@ -86,6 +89,8 @@ class Runner:
                 """MATCH (d:InternalDoc)-[:HAS_CHUNK]->(c:Chunk)
                    RETURN c.chunk_id AS id, c.text AS text, d.doc_no AS doc_no, d.date AS date, d.title AS title,
                           d.kind AS kind, d.source AS source""").data()}
+            self.report_incident = {r["rep"]: r["inc"] for r in s.run(
+                "MATCH (r:Report)-[:ABOUT]->(i:Incident) RETURN r.report_id AS rep, i.incident_id AS inc")}
 
     # --- 가지 입력 ---
     def seed(self, text: str, as_of: str) -> tuple[lk.Linked, list[dict], bool]:
@@ -136,6 +141,15 @@ class Runner:
             trace.update(linked={k2: v for k2, v in linked.__dict__.items() if v}, missing=missing,
                          seeds=[c["incident"] for c in cands[:3]])
             if name == "similar":
+                if not missing and lk.pinned(cands[0] if cands else None):
+                    # 글이 날짜·보고서 번호로 그래프에 있는 사고를 짚었다: 그 사고의 속성(차량·원인 유형 포함)으로 찾고 그 사고는 뺀다.
+                    # 장소만 맞은 후보는 쓰지 않는다. "용산역에서 탈선이 났다"는 새 사고일 수 있고, 옛 사고를 출발점으로 삼으면
+                    # 가장 비슷한 그 옛 사고가 결과에서 빠진다.
+                    start = cands[0]["incident"]
+                    res = from_similar(similar_to_incident(self.drv, start, as_of=as_of, k=5), start=start)
+                    res.notes.append(f"출발 사고 {start}({cands[0]['date']} {cands[0]['title']})와 속성을 함께 가진 "
+                                     "다른 사고를 찾았다(출발 사고 제외)")
+                    return res, trace
                 types = linked.accident_types
                 res = from_similar(similar_to_features(self.drv, linked.places, types, linked.freight,
                                                        lines=linked.lines, as_of=as_of, k=5))
@@ -223,17 +237,43 @@ def facts(res: BranchResult) -> str:
             lines.append(f"- {c.start} 관할 {d['org']} {d['hq']} {d['unit']} {d['title']} {d['name']} "
                          f"({'책임자' if d['role'] == 'head' else '담당자'}, 배치 기록 {d['since']}) {contact}")
         elif c.path:
-            lines.append("- " + " → ".join(f"{n['label']} {str(n.get('show') or n['key'])[:80]}" for n in c.path))
+            lines.append("- " + " → ".join(f"{n['label']} {str(n.get('show') or n['key'])[:80]}" for n in c.path)
+                         + (f" (받은 기관: {', '.join(d['orgs']) or '기록 없음'})" if "orgs" in d else ""))
     return "\n".join(lines)[:MAX_FACTS_CHARS]
 
 
-def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, published: dict) -> list[P.Evidence]:
-    """가지 결과 → 답 쓰기 근거. 그래프 사실(관계·건수·상태)을 가지마다 한 조각으로, 그 뒤에 원문 조각(합쳐서 K개)."""
-    chunk_ids = [c for c in merge(results_b)["chunks"] if runner.visible(c, as_of, published)][:K]
+OTHER_INCIDENT = "[질문의 사고와 다른 사고 {}] "
+
+
+def start_incident(traces: list[dict]) -> str | None:
+    """한 사고에서 출발하는 가지(관계 경로, 출발 사고의 권고)가 고른 출발 사고. 대상 사고가 없으면 None."""
+    for tr in traces:
+        b = tr.get("branch", "")
+        if (b.startswith("metapath") or b == "recs_seed") and tr.get("seeds") and not tr.get("missing"):
+            return tr["seeds"][0]
+    return None
+
+
+def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, published: dict,
+             start: str | None = None) -> list[P.Evidence]:
+    """가지 결과 → 답 쓰기 근거. 그래프 사실(관계·건수·상태)을 가지마다 한 조각으로, 그 뒤에 원문 조각(합쳐서 K개).
+
+    출발 사고(start)가 있으면 그 사고의 조각을 앞에 두고, 다른 사고의 보고서 조각은 제목 앞에 표시한다. 같은 역 다른 사고의
+    조각이 섞여도 답 쓰기·검증이 구분할 수 있게 한다(검사 C, s1-8과 같은 문제). 사내 문서 조각은 사고에 바로 붙지 않아 두지 않는다.
+    """
+    chunk_ids = [c for c in merge(results_b)["chunks"] if runner.visible(c, as_of, published)]
+    other = {}
+    if start:
+        other = {c: inc for c in chunk_ids
+                 if (inc := runner.report_incident.get(runner.ret.owner.get(c, ""))) and inc != start}
+        chunk_ids.sort(key=lambda c: c in other)   # 안정 정렬: 같은 사고 조각이 앞, 나머지 순서는 그대로
+    chunk_ids = chunk_ids[:K]
     ev = [P.Evidence(f"graph:{g.branch}:{i}", "그래프", f"그래프 조회 결과({g.branch})", as_of, "", "가지 결과",
                      facts(g) or "(결과 없음)")
           for i, g in enumerate(x for x in results_b if x.branch != "vector")]
-    return ev + runner.chunk_evidence(chunk_ids, published)
+    chunks = [replace(e, title=OTHER_INCIDENT.format(other[e.chunk_id]) + e.title) if e.chunk_id in other else e
+              for e in runner.chunk_evidence(chunk_ids, published)]
+    return ev + chunks
 
 
 def last_conditions(traces: list[dict]) -> dict:
@@ -290,7 +330,7 @@ def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue
                 res, tr = runner.run_branch(b, r, query, {**item, "question": question}, k_each)
                 results_b.append(res)
                 traces.append(tr)
-            ev = evidence(runner, results_b, r["as_of"], published)
+            ev = evidence(runner, results_b, r["as_of"], published, start_incident(traces))
             ids = [e.chunk_id for e in ev]
             system, user = P.build(r["as_of"], situation, history, question, ev)
             rec = answer_call(gen, system, user)

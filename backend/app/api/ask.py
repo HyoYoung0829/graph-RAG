@@ -16,7 +16,7 @@ from ..answer.evaluate import META, Retriever, _call as answer_call
 from ..answer.generate import generator
 from ..retrieval.evaluate import K
 from ..route.auto import ROUTER_VERSION, Router
-from ..route.manual import ROUTE_VERSION, Runner, evidence, last_conditions
+from ..route.manual import ROUTE_VERSION, Runner, evidence, last_conditions, start_incident
 from ..verify.check import VERIFY_VERSION, verify_and_revise
 from . import schemas as S
 
@@ -76,7 +76,7 @@ class AskService:
             ran = [self.runner.run_branch(b, row, query, item, k_each) for b in branches]
             results = [res for res, _ in ran]
             conditions = last_conditions([tr for _, tr in ran]) or None
-            ev = evidence(self.runner, results, req.as_of, self.published)
+            ev = evidence(self.runner, results, req.as_of, self.published, start_incident([tr for _, tr in ran]))
             system, user = P.build(req.as_of, req.context, history, req.question, ev)
             out = P.parse(answer_call(self.gen, system, user)["raw"])
             checked = None
