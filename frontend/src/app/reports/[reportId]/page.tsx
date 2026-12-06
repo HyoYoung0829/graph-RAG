@@ -9,7 +9,7 @@ export default async function ReportPage({ params }: { params: Promise<{ reportI
   const { reportId } = await params;
   return (
     <Suspense fallback={<p role="status" className="text-sm text-ink-muted">보고서를 준비하는 중입니다…</p>}>
-      <ReportReader id={reportId} />
+      <ReportReader id={decodeURIComponent(reportId)} />
     </Suspense>
   );
 }

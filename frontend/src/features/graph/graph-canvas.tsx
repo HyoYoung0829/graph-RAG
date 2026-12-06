@@ -7,18 +7,18 @@ import { random } from "graphology-layout";
 import forceAtlas2 from "graphology-layout-forceatlas2";
 import { useEffect, useMemo, useState } from "react";
 
+import type { Graph as ApiGraph, NodeLabel } from "@/api/client";
 import { NODE_COLOR } from "@/domain/labels";
-import type { KnowledgeGraph, KnowledgeNodeType } from "@/domain/types";
 
-type NodeAttributes = { x: number; y: number; size: number; color: string; label: string; nodeType: KnowledgeNodeType };
+type NodeAttributes = { x: number; y: number; size: number; color: string; label: string; nodeType: NodeLabel };
 type EdgeAttributes = { color: string; size: number };
 
-const BASE_SIZE: Record<KnowledgeNodeType, number> = { agency: 7, incident: 4.5, report: 3.2, recommendation: 3.2, finding: 2.6 };
+const BASE_SIZE: Partial<Record<NodeLabel, number>> = { Organization: 6, Incident: 4.5, Report: 3.2, Recommendation: 3, Cause: 2.8, CauseType: 5, Line: 5, VehicleClass: 4.5 };
 const DIM_NODE = "#e4e4e8";
 const EDGE = "#dcdce2";
 const EDGE_ACTIVE = "#6b6b76";
 
-function buildGraph(subgraph: KnowledgeGraph) {
+function buildGraph(subgraph: ApiGraph) {
   const graph = new Graph<NodeAttributes, EdgeAttributes>({ type: "undirected", multi: false });
   const degree = new Map<string, number>();
   for (const edge of subgraph.edges) {
@@ -26,8 +26,9 @@ function buildGraph(subgraph: KnowledgeGraph) {
     degree.set(edge.target, (degree.get(edge.target) ?? 0) + 1);
   }
   for (const node of subgraph.nodes) {
-    const extra = node.type === "agency" ? Math.sqrt(degree.get(node.id) ?? 0) * 1.4 : Math.sqrt(degree.get(node.id) ?? 0) * 0.4;
-    graph.addNode(node.id, { x: 0, y: 0, size: BASE_SIZE[node.type] + extra, color: NODE_COLOR[node.type], label: node.label, nodeType: node.type });
+    const hub = node.label === "Organization" || node.label === "CauseType" || node.label === "Line";
+    const extra = hub ? Math.sqrt(degree.get(node.id) ?? 0) * 1.4 : Math.sqrt(degree.get(node.id) ?? 0) * 0.4;
+    graph.addNode(node.id, { x: 0, y: 0, size: (BASE_SIZE[node.label] ?? 3) + extra, color: NODE_COLOR[node.label], label: node.name, nodeType: node.label });
   }
   for (const edge of subgraph.edges) {
     if (!graph.hasEdge(edge.source, edge.target)) graph.addEdge(edge.source, edge.target, { color: EDGE, size: 0.8 });
@@ -56,7 +57,7 @@ function GraphController({
   selectedId,
   onSelect,
 }: {
-  subgraph: KnowledgeGraph;
+  subgraph: ApiGraph;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
 }) {
@@ -121,7 +122,7 @@ function GraphController({
 }
 
 /** 지식 그래프 그림. 마우스로 확대·이동·선택하고, 같은 일은 옆 패널의 목록으로도 할 수 있다. */
-export default function GraphCanvas(props: { subgraph: KnowledgeGraph; selectedId: string | null; onSelect: (id: string | null) => void }) {
+export default function GraphCanvas(props: { subgraph: ApiGraph; selectedId: string | null; onSelect: (id: string | null) => void }) {
   return (
     <SigmaContainer
       style={{ height: "100%", width: "100%", background: "transparent" }}

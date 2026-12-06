@@ -11,7 +11,7 @@ export default function GraphPage() {
     <>
       <PageHeader
         title="지식 그래프"
-        description="보고서에서 추출한 사건·조사 결과·안전권고·기관과 그 관계입니다. GraphRAG는 이 연결을 따라 근거를 찾습니다. 각 관계는 원문 문단으로 확인할 수 있습니다."
+        description="Neo4j에 넣은 사고·보고서·원인·안전권고·기관과 사내 문서의 관계입니다. 질문하기의 그래프 가지는 이 연결을 따라 근거를 찾습니다. 원인과 권고는 원문 청크로 확인할 수 있습니다."
       />
       <Suspense fallback={<p role="status" className="text-sm text-ink-muted">지식 그래프를 준비하는 중입니다…</p>}>
         <GraphExplorer />

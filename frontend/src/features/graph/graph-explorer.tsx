@@ -1,170 +1,154 @@
 "use client";
 
-import { ArrowUpRight, Crosshair, MousePointerClick, X } from "lucide-react";
+import { ArrowUpRight, Network, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 
-import { SegmentedControl } from "@/components/ui/segmented-control";
-import { SearchInput } from "@/components/ui/search-input";
-import { StateMessage } from "@/components/ui/state-message";
+import { api, unwrap, type Graph, type GraphEdge, type GraphNode, type NodeLabel } from "@/api/client";
 import { cn } from "@/components/ui/cn";
+import { SearchInput } from "@/components/ui/search-input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { StateMessage } from "@/components/ui/state-message";
 import { useResource } from "@/components/use-resource";
-import { dataSource } from "@/data-access";
-import { buildAdjacency, countByType, selectSubgraph } from "@/domain/graph-view";
-import { normalizeSearch } from "@/domain/list-query";
-import { NODE_COLOR, NODE_TYPE_DESCRIPTION, NODE_TYPE_LABEL, RELATION_LABEL, reportIdOfParagraph } from "@/domain/labels";
-import type { KnowledgeEdge, KnowledgeGraph, KnowledgeNode, KnowledgeNodeType } from "@/domain/types";
+import { NODE_COLOR, NODE_LABEL_DESCRIPTION, NODE_LABEL_NAME, NODE_LABEL_ORDER, relationName } from "@/domain/labels";
 
 const GraphCanvas = dynamic(() => import("./graph-canvas"), {
   ssr: false,
-  loading: () => <div className="flex h-full items-center justify-center text-sm text-ink-muted">그래프를 준비하는 중입니다…</div>,
+  loading: () => <div className="skeleton h-full w-full" aria-hidden />,
 });
 
-const TYPE_ORDER: KnowledgeNodeType[] = ["incident", "recommendation", "agency", "report", "finding"];
-const DEFAULT_TYPES: KnowledgeNodeType[] = ["incident", "recommendation", "agency"];
+const DEFAULT_LABELS: NodeLabel[] = ["Incident", "Report", "Recommendation", "Organization"];
 
-function TypeDot({ type, className }: { type: KnowledgeNodeType; className?: string }) {
-  return <span className={cn("inline-block size-2.5 shrink-0 rounded-full", className)} style={{ background: NODE_COLOR[type] }} aria-hidden />;
-}
-
-function detailHref(node: KnowledgeNode, edges: { edge: KnowledgeEdge; neighbor: string }[], nodes: Map<string, KnowledgeNode>) {
-  const incidentNeighbor = edges.map(({ neighbor }) => nodes.get(neighbor)).find((item) => item?.type === "incident");
-  switch (node.type) {
-    case "incident": return { href: `/incidents/${node.id}`, label: "사건 상세" };
-    case "report": return { href: `/reports/${node.id}`, label: "보고서 열기" };
-    case "agency": return { href: `/recommendations?agencyId=${node.id}`, label: "이 기관의 안전권고" };
-    case "recommendation": return incidentNeighbor ? { href: `/incidents/${incidentNeighbor.id}#recommendations`, label: "사건의 안전권고 보기" } : null;
-    case "finding": return incidentNeighbor ? { href: `/incidents/${incidentNeighbor.id}#findings`, label: "사건의 조사 결과 보기" } : null;
+/** 노드의 상세 화면 주소. 화면이 없는 라벨은 null. */
+function entityHref(node: GraphNode) {
+  const key = node.id.slice(node.id.indexOf(":") + 1);
+  switch (node.label) {
+    case "Incident": return `/incidents/${encodeURIComponent(key)}`;
+    case "Report": return `/reports/${encodeURIComponent(key)}`;
+    case "Recommendation": return `/recommendations/${encodeURIComponent(key)}`;
+    case "Organization": return `/recommendations?organization=${encodeURIComponent(key)}`;
+    default: return null;
   }
 }
 
-function NodeDetail({
+function Dot({ label }: { label: NodeLabel }) {
+  return <span className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: NODE_COLOR[label] }} aria-hidden />;
+}
+
+function NodePanel({
   node,
   graph,
-  adjacency,
-  nodes,
   onSelect,
-  onFocus,
+  onExpand,
   onClose,
 }: {
-  node: KnowledgeNode;
-  graph: KnowledgeGraph;
-  adjacency: ReturnType<typeof buildAdjacency>;
-  nodes: Map<string, KnowledgeNode>;
+  node: GraphNode;
+  graph: Graph;
   onSelect: (id: string) => void;
-  onFocus: () => void;
+  onExpand: (id: string) => void;
   onClose: () => void;
 }) {
-  const connections = adjacency.get(node.id) ?? [];
-  const groups = TYPE_ORDER.map((type) => ({
-    type,
-    items: connections.filter(({ neighbor }) => nodes.get(neighbor)?.type === type),
-  })).filter((group) => group.items.length > 0);
-  const link = detailHref(node, connections, nodes);
+  const nodes = useMemo(() => new Map(graph.nodes.map((item) => [item.id, item])), [graph.nodes]);
+  const connections = graph.edges
+    .filter((edge) => edge.source === node.id || edge.target === node.id)
+    .map((edge) => ({ edge, other: nodes.get(edge.source === node.id ? edge.target : edge.source), outgoing: edge.source === node.id }))
+    .filter((item): item is { edge: GraphEdge; other: GraphNode; outgoing: boolean } => Boolean(item.other));
+  const groups = new Map<string, typeof connections>();
+  for (const item of connections) groups.set(item.edge.type, [...(groups.get(item.edge.type) ?? []), item]);
+  const href = entityHref(node);
+  const props = Object.entries(node.props).filter(([, value]) => value !== null && value !== "");
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-line px-5 py-4">
-        <div className="flex items-start gap-2">
-          <p className="flex flex-1 items-center gap-1.5 text-xs font-semibold text-ink-muted">
-            <TypeDot type={node.type} />
-            {NODE_TYPE_LABEL[node.type]}
-          </p>
+      <div className="border-b border-line px-4 py-3">
+        <div className="flex items-start justify-between gap-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted"><Dot label={node.label} />{NODE_LABEL_NAME[node.label]}</p>
           <button type="button" onClick={onClose} className="inline-flex size-7 items-center justify-center rounded-lg text-ink-subtle hover:bg-sunken hover:text-ink" aria-label="선택 해제">
             <X className="size-4" aria-hidden />
           </button>
         </div>
-        <h2 className="mt-1 text-lg font-bold leading-snug tracking-[-0.02em]">{node.label}</h2>
-        <p className="mt-1 text-[0.8125rem] leading-5 text-ink-muted">{node.detail}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={onFocus} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[0.8125rem] font-semibold text-white hover:bg-primary-hover">
-            <Crosshair className="size-4" aria-hidden />
-            주변만 보기
+        <h2 className="mt-1 text-lg font-bold leading-snug tracking-[-0.02em]">{node.name}</h2>
+        <div className="mt-2 flex flex-wrap gap-3 text-xs font-semibold">
+          <button type="button" onClick={() => onExpand(node.id)} className="inline-flex items-center gap-1 text-action hover:underline">
+            <Network className="size-3.5" aria-hidden />주변만 보기
           </button>
-          {link && (
-            <Link href={link.href} className="inline-flex h-8 items-center gap-1 rounded-lg px-3 text-[0.8125rem] font-semibold ring-1 ring-line hover:bg-sunken">
-              {link.label}
-              <ArrowUpRight className="size-4" aria-hidden />
-            </Link>
-          )}
+          {href && <Link href={href} className="inline-flex items-center gap-0.5 text-action hover:underline">상세 화면<ArrowUpRight className="size-3.5" aria-hidden /></Link>}
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-        <h3 className="text-xs font-semibold text-ink-subtle">연결 {connections.length}개</h3>
-        <div className="mt-3 space-y-4">
-          {groups.map((group) => (
-            <section key={group.type} aria-label={`${NODE_TYPE_LABEL[group.type]} 연결`}>
-              <h4 className="flex items-center gap-1.5 text-[0.8125rem] font-semibold">
-                <TypeDot type={group.type} />
-                {NODE_TYPE_LABEL[group.type]}
-                <span className="tabular font-normal text-ink-subtle">{group.items.length}</span>
-              </h4>
-              <ul className="mt-1.5 space-y-1">
-                {group.items.slice(0, 30).map(({ edge, neighbor }) => {
-                  const target = nodes.get(neighbor) as KnowledgeNode;
-                  return (
-                    <li key={edge.id} className="rounded-lg ring-1 ring-line">
-                      <button type="button" onClick={() => onSelect(neighbor)} className="block w-full rounded-lg px-3 py-2 text-left hover:bg-paper">
-                        <span className="block text-[0.8125rem] font-medium leading-snug">{target.label}</span>
-                        <span className="mt-0.5 block text-xs text-ink-subtle">{RELATION_LABEL[edge.relation]}</span>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
+        {props.length > 0 && (
+          <dl className="space-y-1 text-xs">
+            {props.map(([key, value]) => (
+              <div key={key} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-2">
+                <dt className="truncate font-mono text-ink-subtle" title={key}>{key}</dt>
+                <dd className="break-words">{String(value)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <div>
+          <h3 className="text-xs font-semibold text-ink-subtle">지금 그림에 보이는 연결 {connections.length}개</h3>
+          {connections.length === 0 && <p className="mt-1 text-xs text-ink-muted">‘주변만 보기’로 이 노드의 연결을 불러옵니다.</p>}
+          <div className="mt-2 space-y-3">
+            {[...groups.entries()].map(([type, items]) => (
+              <section key={type} aria-label={relationName(type)}>
+                <p className="text-[0.6875rem] font-semibold text-ink-muted"><span className="font-mono">{type}</span> · {relationName(type)} · {items.length}</p>
+                <ul className="mt-1 space-y-0.5">
+                  {items.slice(0, 30).map(({ edge, other, outgoing }) => (
+                    <li key={edge.id}>
+                      <button type="button" onClick={() => onSelect(other.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[0.8125rem] hover:bg-sunken">
+                        <span className="text-ink-subtle" aria-hidden>{outgoing ? "→" : "←"}</span>
+                        <Dot label={other.label} />
+                        <span className="min-w-0 flex-1 truncate">{other.name}</span>
+                        {typeof edge.props.raw_name === "string" && edge.props.raw_name !== other.name && (
+                          <span className="truncate text-[0.6875rem] text-ink-subtle" title="보고서에 적힌 이름">{edge.props.raw_name}</span>
+                        )}
                       </button>
-                      {edge.paragraphId && (
-                        <Link href={`/reports/${reportIdOfParagraph(edge.paragraphId)}?p=${edge.paragraphId}`} className="block border-t border-line px-3 py-1.5 text-xs font-semibold text-action hover:bg-paper">
-                          관계의 근거 문단 보기
-                        </Link>
-                      )}
                     </li>
-                  );
-                })}
-                {group.items.length > 30 && <li className="px-1 text-xs text-ink-subtle">외 {group.items.length - 30}개 · ‘주변만 보기’로 좁혀 보세요.</li>}
-              </ul>
-            </section>
-          ))}
+                  ))}
+                  {items.length > 30 && <li className="px-2 text-xs text-ink-subtle">외 {items.length - 30}개</li>}
+                </ul>
+              </section>
+            ))}
+          </div>
         </div>
-        {graph.nodes.length === 0 && null}
       </div>
     </div>
   );
 }
 
-function Overview({ graph, adjacency, nodes, onSelect }: { graph: KnowledgeGraph; adjacency: ReturnType<typeof buildAdjacency>; nodes: Map<string, KnowledgeNode>; onSelect: (id: string) => void }) {
-  const agencies = graph.nodes
-    .filter((node) => node.type === "agency")
-    .map((node) => ({ node, degree: adjacency.get(node.id)?.length ?? 0 }))
-    .sort((a, b) => b.degree - a.degree)
-    .slice(0, 6);
+function Summary({ graph }: { graph: Graph }) {
+  const counts = new Map<NodeLabel, number>();
+  for (const node of graph.nodes) counts.set(node.label, (counts.get(node.label) ?? 0) + 1);
+  const relations = new Map<string, number>();
+  for (const edge of graph.edges) relations.set(edge.type, (relations.get(edge.type) ?? 0) + 1);
   return (
-    <div className="space-y-5 px-5 py-5">
-      <div className="flex items-start gap-3 rounded-xl bg-paper px-3.5 py-3 text-[0.8125rem] leading-5 text-ink-muted ring-1 ring-inset ring-line">
-        <MousePointerClick className="mt-0.5 size-4 shrink-0" aria-hidden />
-        <p>점을 누르면 연결된 사건·권고·기관과 그 관계의 근거 문단을 볼 수 있습니다. 왼쪽에서 이름으로 찾을 수도 있습니다.</p>
+    <div className="space-y-4 px-4 py-3">
+      <p className="text-sm text-ink-muted">노드를 누르면 속성과 연결이 여기에 보입니다.</p>
+      <div>
+        <h3 className="text-xs font-semibold text-ink-subtle">노드 {graph.nodes.length.toLocaleString("ko-KR")}개</h3>
+        <ul className="mt-1.5 space-y-1 text-sm">
+          {NODE_LABEL_ORDER.filter((label) => counts.has(label)).map((label) => (
+            <li key={label} className="flex items-center justify-between gap-2" title={NODE_LABEL_DESCRIPTION[label]}>
+              <span className="flex items-center gap-2"><Dot label={label} />{NODE_LABEL_NAME[label]}</span>
+              <span className="tabular text-ink-muted">{counts.get(label)}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <section>
-        <h3 className="text-xs font-semibold text-ink-subtle">그래프의 구성</h3>
-        <ul className="mt-2 space-y-2">
-          {TYPE_ORDER.map((type) => (
-            <li key={type} className="flex items-start gap-2 text-[0.8125rem]">
-              <TypeDot type={type} className="mt-1.5" />
-              <span><span className="font-semibold">{NODE_TYPE_LABEL[type]}</span> <span className="text-ink-muted">· {NODE_TYPE_DESCRIPTION[type]}</span></span>
+      <div>
+        <h3 className="text-xs font-semibold text-ink-subtle">관계 {graph.edges.length.toLocaleString("ko-KR")}개</h3>
+        <ul className="mt-1.5 space-y-1 text-sm">
+          {[...relations.entries()].sort((a, b) => b[1] - a[1]).map(([type, count]) => (
+            <li key={type} className="flex items-center justify-between gap-2">
+              <span><span className="font-mono text-xs">{type}</span> <span className="text-xs text-ink-subtle">{relationName(type)}</span></span>
+              <span className="tabular text-ink-muted">{count}</span>
             </li>
           ))}
         </ul>
-      </section>
-      <section>
-        <h3 className="text-xs font-semibold text-ink-subtle">연결이 많은 기관</h3>
-        <ul className="mt-2 space-y-1">
-          {agencies.map(({ node, degree }) => (
-            <li key={node.id}>
-              <button type="button" onClick={() => onSelect(node.id)} className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-[0.8125rem] hover:bg-sunken">
-                <span className="flex items-center gap-2 font-medium"><TypeDot type="agency" />{nodes.get(node.id)?.label}</span>
-                <span className="tabular text-ink-subtle">연결 {degree}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+      </div>
     </div>
   );
 }
@@ -173,148 +157,125 @@ export function GraphExplorer() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const { resource, retry } = useResource("knowledge-graph", (options) => dataSource.getKnowledgeGraph(options));
+  const focus = params.get("node");
+  // 사고에서 권고·원인까지는 두 단계(사고 ← 보고서 → 권고)라 기본은 2단계다.
+  const depth = params.get("depth") === "1" ? 1 : 2;
+  const labelsParam = params.get("labels");
+  const labels = useMemo(
+    () => (labelsParam ? (labelsParam.split(",").filter((label) => label in NODE_LABEL_NAME) as NodeLabel[]) : DEFAULT_LABELS),
+    [labelsParam],
+  );
+  // 주변 보기에서도 처음에는 아무것도 고르지 않는다. 고르면 그 이웃만 남기고 흐려져 주변 전체가 안 보인다.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
-  const selectedId = params.get("node");
-  const depth = params.get("depth") === "2" ? 2 : params.get("depth") === "1" ? 1 : 0;
-  const types = useMemo(() => {
-    const value = params.get("types");
-    if (!value) return DEFAULT_TYPES;
-    return value.split(",").filter((type): type is KnowledgeNodeType => TYPE_ORDER.includes(type as KnowledgeNodeType));
-  }, [params]);
+  const key = focus ? `nb|${focus}|${depth}` : `ov|${labels.join(",")}`;
+  const { resource, retry } = useResource(key, (signal) =>
+    focus
+      ? unwrap(api.GET("/api/graph/neighborhood", { params: { query: { node_id: focus, depth, limit: 400 } }, signal }))
+      : unwrap(api.GET("/api/graph/overview", { params: { query: { labels, limit: 3000 } }, signal })),
+  );
+  const graph = resource.status === "ready" ? resource.data : resource.status === "loading" ? resource.stale ?? null : null;
 
-  const update = useCallback((changes: Record<string, string | null>) => {
-    const next = new URLSearchParams(params.toString());
-    for (const [key, value] of Object.entries(changes)) {
-      if (value) next.set(key, value);
-      else next.delete(key);
-    }
-    const text = next.toString();
-    router.replace(text ? `${pathname}?${text}` : pathname, { scroll: false });
-  }, [params, pathname, router]);
+  const setParams = useCallback(
+    (changes: Record<string, string | null>) => {
+      const next = new URLSearchParams(params.toString());
+      for (const [k, v] of Object.entries(changes)) {
+        if (v) next.set(k, v);
+        else next.delete(k);
+      }
+      const text = next.toString();
+      router.replace(text ? `${pathname}?${text}` : pathname, { scroll: false });
+    },
+    [params, pathname, router],
+  );
 
-  const graph = resource.status === "ready" ? resource.data : null;
-  const derived = useMemo(() => {
-    if (!graph) return null;
-    const adjacency = buildAdjacency(graph);
-    const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
-    return { adjacency, nodes, totals: countByType(graph.nodes) };
-  }, [graph]);
+  const expand = (id: string) => {
+    setSelectedId(id);
+    setParams({ node: id });
+  };
+  const toggleLabel = (label: NodeLabel) => {
+    const next = labels.includes(label) ? labels.filter((item) => item !== label) : [...labels, label];
+    if (next.length === 0) return;
+    setParams({ labels: next.join(",") });
+  };
 
-  const selected = selectedId && derived?.nodes.get(selectedId) ? derived.nodes.get(selectedId)! : null;
-  // 선택한 노드의 유형이 꺼져 있으면 함께 보여준다. 선택만 바뀌고 범위가 전체면 그래프를 다시 배치하지 않는다.
-  const selectedType = selected?.type ?? null;
-  const focusId = depth > 0 && selected ? selected.id : null;
-  const visibleTypes = useMemo(() => (selectedType && !types.includes(selectedType) ? [...types, selectedType] : types), [selectedType, types]);
-  const subgraph = useMemo(() => {
-    if (!graph || !derived) return null;
-    return selectSubgraph(graph, derived.adjacency, { types: visibleTypes, focusId, depth });
-  }, [graph, derived, visibleTypes, depth, focusId]);
-
-  const select = useCallback((id: string | null) => update({ node: id, ...(id ? {} : { depth: null }) }), [update]);
-
+  const selected = graph && selectedId ? graph.nodes.find((node) => node.id === selectedId) ?? null : null;
   const matches = useMemo(() => {
-    if (!graph || !search) return [];
-    const needle = normalizeSearch(search);
-    return graph.nodes.filter((node) => normalizeSearch(`${node.label} ${node.detail}`).includes(needle)).slice(0, 8);
+    const text = search.trim().toLowerCase();
+    if (!graph || !text) return [];
+    return graph.nodes.filter((node) => node.name.toLowerCase().includes(text) || node.id.toLowerCase().includes(text)).slice(0, 12);
   }, [graph, search]);
 
-  if (resource.status === "error") return <StateMessage tone="error" title="지식 그래프를 불러오지 못했습니다" onRetry={retry}>{resource.message}</StateMessage>;
-
   return (
-    <div className="grid gap-4 lg:h-[calc(100dvh-14rem)] lg:min-h-[36rem] lg:grid-cols-[16.5rem_minmax(0,1fr)] xl:grid-cols-[16.5rem_minmax(0,1fr)_22rem]">
-      <aside aria-label="그래프 필터" className="order-2 space-y-5 lg:order-none overflow-y-auto rounded-2xl bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-line">
+    <div className="grid gap-4 xl:h-[calc(100dvh-13rem)] xl:min-h-[36rem] xl:grid-cols-[15rem_minmax(0,1fr)_20rem]">
+      <aside aria-label="그래프 조건" className="order-2 space-y-5 overflow-y-auto rounded-2xl bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-line xl:order-none">
         <div>
-          <SearchInput label="노드 찾기" value={search} onChange={setSearch} placeholder="사건, 기관, 권고 번호…" delay={120} />
-          {search && (
+          <SearchInput label="노드 찾기" value={search} onChange={setSearch} placeholder="이름이나 ID" delay={120} />
+          {matches.length > 0 && (
             <ul className="mt-2 space-y-0.5" aria-label="찾은 노드">
-              {matches.length === 0 && <li className="px-2 py-1.5 text-xs text-ink-subtle">찾은 노드가 없습니다.</li>}
               {matches.map((node) => (
                 <li key={node.id}>
-                  <button type="button" onClick={() => { select(node.id); setSearch(""); }} className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-sunken">
-                    <TypeDot type={node.type} className="mt-1.5" />
-                    <span className="min-w-0">
-                      <span className="block truncate text-[0.8125rem] font-medium">{node.label}</span>
-                      <span className="block truncate text-xs text-ink-subtle">{NODE_TYPE_LABEL[node.type]}</span>
-                    </span>
+                  <button type="button" onClick={() => setSelectedId(node.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[0.8125rem] hover:bg-sunken">
+                    <Dot label={node.label} />
+                    <span className="truncate">{node.name}</span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
+          {search && matches.length === 0 && <p className="mt-2 text-xs text-ink-subtle">지금 그림에 없는 노드입니다.</p>}
         </div>
 
-        <fieldset>
-          <legend className="text-xs font-semibold text-ink-subtle">노드 유형</legend>
-          <div className="mt-2 space-y-1">
-            {TYPE_ORDER.map((type) => {
-              const checked = types.includes(type);
-              return (
-                <label key={type} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-[0.8125rem] hover:bg-sunken has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => {
-                      const next = checked ? types.filter((item) => item !== type) : [...types, type];
-                      update({ types: next.length ? TYPE_ORDER.filter((item) => next.includes(item)).join(",") : "none" });
-                    }}
-                    className="size-4 accent-[var(--color-primary)]"
-                  />
-                  <TypeDot type={type} />
-                  <span className="flex-1 font-medium">{NODE_TYPE_LABEL[type]}</span>
-                  <span className="tabular text-xs text-ink-subtle">{derived?.totals[type] ?? "–"}</span>
-                </label>
-              );
-            })}
+        {focus ? (
+          <div className="space-y-3">
+            <p className="text-xs font-semibold text-ink-subtle">주변 보기</p>
+            <button type="button" onClick={() => setSelectedId(focus)} className="block break-all text-left font-mono text-xs hover:underline">{focus}</button>
+            <SegmentedControl legend="단계" size="sm" value={String(depth)} onChange={(value) => setParams({ depth: value === "1" ? "1" : null })} options={[{ value: "1", label: "1단계" }, { value: "2", label: "2단계" }]} />
+            <button type="button" onClick={() => setParams({ node: null, depth: null })} className="text-xs font-semibold text-action hover:underline">전체 그래프로</button>
           </div>
-        </fieldset>
-
-        <SegmentedControl
-          legend="보기 범위"
-          size="sm"
-          value={selected ? String(depth) : "0"}
-          onChange={(value) => update({ depth: value === "0" ? null : value })}
-          options={[
-            { value: "0", label: "전체" },
-            ...(selected ? [{ value: "1", label: "주변 1단계" }, { value: "2", label: "주변 2단계" }] : []),
-          ]}
-        />
-        {!selected && <p className="-mt-3 text-xs text-ink-subtle">노드를 선택하면 주변만 볼 수 있습니다.</p>}
-
-        <p className="border-t border-line pt-3 text-xs tabular text-ink-muted" aria-live="polite">
-          {subgraph ? <>노드 <strong className="text-ink">{subgraph.nodes.length.toLocaleString("ko-KR")}</strong> · 관계 <strong className="text-ink">{subgraph.edges.length.toLocaleString("ko-KR")}</strong> 표시 중</> : "불러오는 중…"}
-        </p>
-        <p className="text-xs leading-5 text-ink-subtle">그래프에는 처리가 끝난 보고서에서 추출한 내용만 들어갑니다. 반영 대기·실패 보고서는 보고서 목록에서 확인하세요.</p>
+        ) : (
+          <fieldset>
+            <legend className="text-xs font-semibold text-ink-subtle">보여 줄 노드</legend>
+            <p className="mt-0.5 text-[0.6875rem] leading-4 text-ink-subtle">고른 라벨 사이의 관계만 그립니다.</p>
+            <ul className="mt-2 space-y-1">
+              {NODE_LABEL_ORDER.map((label) => (
+                <li key={label}>
+                  <label className="flex cursor-pointer items-center gap-2 text-sm" title={NODE_LABEL_DESCRIPTION[label]}>
+                    <input type="checkbox" checked={labels.includes(label)} onChange={() => toggleLabel(label)} className="accent-current" />
+                    <Dot label={label} />
+                    {NODE_LABEL_NAME[label]}
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        )}
       </aside>
 
-      <section aria-label="지식 그래프 그림" className="relative order-1 h-[26rem] lg:order-none overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line lg:h-auto">
-        <p className="sr-only">그래프 그림은 마우스로 탐색합니다. 키보드로는 노드 찾기와 오른쪽 연결 목록을 이용하세요.</p>
-        {subgraph && subgraph.nodes.length > 0 && <GraphCanvas subgraph={subgraph} selectedId={selected?.id ?? null} onSelect={select} />}
-        {subgraph && subgraph.nodes.length === 0 && (
-          <div className="flex h-full items-center justify-center p-6 text-center text-sm text-ink-muted">선택한 유형의 노드가 없습니다. 왼쪽에서 노드 유형을 하나 이상 고르세요.</div>
+      <section aria-label="지식 그래프 그림" className="relative order-1 h-[32rem] overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line xl:order-none xl:h-auto">
+        {resource.status === "error" ? (
+          <div className="p-4"><StateMessage tone="error" title="그래프를 불러오지 못했습니다" onRetry={retry}>{resource.message}</StateMessage></div>
+        ) : graph ? (
+          <>
+            <GraphCanvas subgraph={graph} selectedId={selectedId} onSelect={setSelectedId} />
+            <p className={cn("pointer-events-none absolute left-3 top-3 rounded-lg bg-surface/90 px-2.5 py-1.5 text-xs ring-1 ring-line", resource.status === "loading" && "opacity-60")}>
+              노드 {graph.nodes.length.toLocaleString("ko-KR")} · 관계 {graph.edges.length.toLocaleString("ko-KR")}
+              {graph.truncated && <span className="ml-1 font-semibold text-unresolved">· 개수 제한으로 일부만</span>}
+              {resource.status === "loading" && " · 불러오는 중"}
+            </p>
+          </>
+        ) : (
+          <div className="skeleton h-full w-full" aria-hidden />
         )}
-        {!subgraph && <div className="flex h-full items-center justify-center text-sm text-ink-muted" role="status">지식 그래프를 불러오는 중입니다…</div>}
-        <ul className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-surface/90 px-2.5 py-1.5 text-xs ring-1 ring-line" aria-label="범례">
-          {visibleTypes.map((type) => (
-            <li key={type} className="flex items-center gap-1.5"><TypeDot type={type} />{NODE_TYPE_LABEL[type]}</li>
-          ))}
-        </ul>
       </section>
 
-      <aside aria-label="선택한 노드" className="order-3 overflow-hidden lg:order-none rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line lg:col-span-2 xl:col-span-1">
-        {graph && derived && selected && (
-          <NodeDetail
-            node={selected}
-            graph={graph}
-            adjacency={derived.adjacency}
-            nodes={derived.nodes}
-            onSelect={select}
-            onFocus={() => update({ depth: depth === 0 ? "1" : String(depth) })}
-            onClose={() => select(null)}
-          />
-        )}
-        {graph && derived && !selected && <Overview graph={graph} adjacency={derived.adjacency} nodes={derived.nodes} onSelect={select} />}
+      <aside aria-label="선택한 노드" className="order-3 max-h-[36rem] overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line xl:order-none xl:max-h-none">
+        {graph && selected ? (
+          <NodePanel node={selected} graph={graph} onSelect={setSelectedId} onExpand={expand} onClose={() => setSelectedId(null)} />
+        ) : graph ? (
+          <Summary graph={graph} />
+        ) : null}
       </aside>
     </div>
   );

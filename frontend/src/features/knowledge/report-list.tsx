@@ -1,142 +1,104 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { AlertTriangle, CheckCircle2, Clock3, Files } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
 
-import { cn } from "@/components/ui/cn";
+import { api, unwrap, type ReportRow } from "@/api/client";
 import { DataTable, type SortableMeta } from "@/components/ui/data-table";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { SearchInput } from "@/components/ui/search-input";
 import { StateMessage } from "@/components/ui/state-message";
-import { useListQuery } from "@/components/use-list-query";
+import { compact, useListQuery } from "@/components/use-list-query";
 import { useResource } from "@/components/use-resource";
-import { dataSource } from "@/data-access";
-import type { ReportFilters, ReportRow, ReportSort } from "@/domain/knowledge-types";
-import { PROCESSING_LABEL, formatDate } from "@/domain/labels";
-import type { ProcessingStatus } from "@/domain/types";
+import { formatDate } from "@/domain/labels";
 
-import { DocumentKindBadge, ListToolbar, ProcessingBadge } from "./shared";
+import { ReportKindBadge } from "./shared";
 
-const FILTER_KEYS: (keyof ReportFilters & string)[] = ["kind", "status", "year"];
-const DEFAULT_SORT = { field: "publishedAt" as const, direction: "desc" as const };
+type Filter = "report_kind" | "year";
+type Sort = "published_date" | "report_no" | "accident_date";
+const FILTERS: Filter[] = ["report_kind", "year"];
 
-const STATUS_TILES: { status: ProcessingStatus | null; label: string; hint: string; icon: typeof Files }[] = [
-  { status: null, label: "전체 보고서", hint: "수집한 조사보고서", icon: Files },
-  { status: "indexed", label: PROCESSING_LABEL.indexed, hint: "답변·그래프에 사용", icon: CheckCircle2 },
-  { status: "graph_pending", label: PROCESSING_LABEL.graph_pending, hint: "원문 검색만 가능", icon: Clock3 },
-  { status: "failed", label: PROCESSING_LABEL.failed, hint: "답변에 쓰이지 않음", icon: AlertTriangle },
+const COLUMNS: ColumnDef<ReportRow, unknown>[] = [
+  {
+    id: "published_date",
+    header: "공개일",
+    meta: { sortField: "published_date", className: "whitespace-nowrap tabular" } satisfies SortableMeta<Sort>,
+    cell: ({ row }) => (
+      <span title={row.original.published_basis ?? undefined}>{formatDate(row.original.published_date)}</span>
+    ),
+  },
+  {
+    id: "report_no",
+    header: "보고서 번호",
+    meta: { sortField: "report_no", className: "whitespace-nowrap font-mono text-xs" } satisfies SortableMeta<Sort>,
+    cell: ({ row }) => row.original.report_no ?? row.original.report_id,
+  },
+  {
+    id: "title",
+    header: "제목",
+    cell: ({ row }) => (
+      <div className="min-w-0">
+        <Link href={`/reports/${row.original.report_id}`} className="font-medium hover:underline" onClick={(event) => event.stopPropagation()}>
+          {row.original.title}
+        </Link>
+        {row.original.incident_id && (
+          <p className="mt-0.5 text-xs text-ink-subtle">
+            사고 <Link href={`/incidents/${row.original.incident_id}`} className="font-mono hover:underline" onClick={(event) => event.stopPropagation()}>{row.original.incident_id}</Link>
+            {" · "}발생 {formatDate(row.original.accident_date)}
+          </p>
+        )}
+      </div>
+    ),
+  },
+  { id: "report_kind", header: "종류", cell: ({ row }) => <ReportKindBadge kind={row.original.report_kind} /> },
+  { id: "page_count", header: "쪽", meta: { align: "right" }, cell: ({ row }) => row.original.page_count ?? "-" },
+  { id: "chunk_count", header: "청크", meta: { align: "right" }, cell: ({ row }) => row.original.chunk_count },
 ];
-
-function StatusTiles({ selected, onSelect }: { selected: string | undefined; onSelect: (status: string | null) => void }) {
-  const { resource } = useResource("corpus-stats", (options) => dataSource.getCorpusStats(options), { applyScenario: false });
-  const stats = resource.status === "ready" ? resource.data : null;
-  return (
-    <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {STATUS_TILES.map(({ status, label, hint, icon: Icon }) => {
-        const count = stats ? (status ? stats.processing[status] : stats.reports) : null;
-        const active = (selected ?? null) === status;
-        return (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onSelect(status)}
-            className={cn(
-              "rounded-2xl bg-surface px-4 py-3.5 text-left shadow-[var(--shadow-card)] ring-1 transition-colors",
-              active ? "ring-2 ring-ink" : "ring-line hover:ring-line-strong",
-            )}
-          >
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
-              <Icon className={cn("size-4", status === "failed" ? "text-danger" : status === "indexed" ? "text-supported" : status === "graph_pending" ? "text-new" : "text-ink-subtle")} aria-hidden />
-              {label}
-            </p>
-            <p className="mt-1.5 text-2xl font-bold tabular tracking-[-0.03em]">{count ?? "–"}</p>
-            <p className="text-xs text-ink-subtle">{hint}</p>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 export function ReportList() {
   const router = useRouter();
-  const facets = useResource("facets", (options) => dataSource.getFacets(options), { applyScenario: false });
-  const list = useListQuery<ReportFilters, ReportSort, ReportRow>({
+  const facets = useResource("facets", (signal) => unwrap(api.GET("/api/facets", { signal })));
+  const list = useListQuery<Filter, Sort, ReportRow>({
     resourceKey: "reports",
-    filterKeys: FILTER_KEYS,
-    defaultSort: DEFAULT_SORT,
-    load: (query, options) => dataSource.listReports(query, options),
+    filterKeys: FILTERS,
+    defaultSort: { field: "published_date", direction: "desc" },
+    load: (query, signal) =>
+      unwrap(
+        api.GET("/api/reports", {
+          params: { query: compact({ q: query.q, ...query.filters, sort: query.sort, order: query.order, page: query.page, page_size: query.page_size }) },
+          signal,
+        }),
+      ),
   });
-
-  const columns = useMemo<ColumnDef<ReportRow, unknown>[]>(() => [
-    {
-      id: "reportNumber",
-      header: "보고서 번호",
-      meta: { sortField: "reportNumber", className: "whitespace-nowrap" } satisfies SortableMeta<ReportSort>,
-      cell: ({ row }) => <span className="font-mono text-xs text-ink-muted">{row.original.reportNumber}</span>,
-    },
-    {
-      id: "title",
-      header: "제목",
-      cell: ({ row }) => (
-        <div className="min-w-[14rem]">
-          <Link href={`/reports/${row.original.id}`} onClick={(event) => event.stopPropagation()} className="font-semibold hover:underline">{row.original.title}</Link>
-          <p className="mt-0.5 font-mono text-[0.6875rem] text-ink-subtle">{row.original.incidentCodes.join(", ")}</p>
-        </div>
-      ),
-    },
-    { id: "kind", header: "종류", cell: ({ row }) => <DocumentKindBadge kind={row.original.kind} /> },
-    {
-      id: "publishedAt",
-      header: "공개일",
-      meta: { sortField: "publishedAt", className: "whitespace-nowrap" } satisfies SortableMeta<ReportSort>,
-      cell: ({ row }) => <span className="tabular">{formatDate(row.original.publishedAt)}</span>,
-    },
-    { id: "chunks", header: "검색 문단", meta: { align: "right" }, cell: ({ row }) => row.original.processing.chunkCount },
-    { id: "entities", header: "추출 항목", meta: { align: "right" }, cell: ({ row }) => row.original.processing.entityCount },
-    {
-      id: "status",
-      header: "처리 상태",
-      cell: ({ row }) => (
-        <div>
-          <ProcessingBadge status={row.original.processing.status} />
-          {row.original.processing.error && <p className="mt-1 max-w-[14rem] text-xs text-danger">{row.original.processing.error}</p>}
-        </div>
-      ),
-    },
-  ], []);
-
-  const facetData = facets.resource.status === "ready" ? facets.resource.data : null;
+  const f = facets.resource.status === "ready" ? facets.resource.data : null;
+  const filters = list.query.filters;
   const page = list.resource.status === "ready" ? list.resource.data : list.resource.status === "loading" ? list.resource.stale ?? null : null;
-  const filters = list.query.filters ?? {};
 
   return (
-    <div>
-      <StatusTiles selected={filters.status} onSelect={(status) => list.setFilter("status", status)} />
-      <ListToolbar activeCount={list.activeFilterCount} onReset={list.reset}>
-        <SearchInput label="보고서 검색" value={list.query.search ?? ""} onChange={list.setSearch} placeholder="보고서 번호, 제목, 사건 번호" className="w-full sm:w-72" />
-        <FilterSelect label="종류" value={filters.kind} options={[{ value: "final_report", label: "최종 보고서" }, { value: "interim_report", label: "중간 조사 결과" }]} onChange={(value) => list.setFilter("kind", value)} />
-        <FilterSelect label="처리 상태" value={filters.status} options={Object.entries(PROCESSING_LABEL).map(([value, label]) => ({ value, label }))} onChange={(value) => list.setFilter("status", value)} />
-        <FilterSelect label="공개 연도" value={filters.year} options={(facetData?.reportYears ?? []).map((value) => ({ value, label: `${value}년` }))} onChange={(value) => list.setFilter("year", value)} />
-      </ListToolbar>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-2">
+        <SearchInput label="보고서 검색" value={list.query.q} onChange={list.setSearch} placeholder="제목, 보고서 번호, 게시판 번호" className="w-full sm:w-72" />
+        <FilterSelect label="종류" value={filters.report_kind} options={(f?.report_kinds ?? []).map((value) => ({ value, label: value }))} onChange={(v) => list.setFilter("report_kind", v)} />
+        <FilterSelect label="공개 연도" value={filters.year} options={(f?.report_years ?? []).map((value) => ({ value, label: `${value}년` }))} onChange={(v) => list.setFilter("year", v)} />
+        {list.activeFilterCount > 0 && (
+          <button type="button" onClick={list.reset} className="h-9 rounded-lg px-3 text-sm font-medium text-ink-muted hover:bg-sunken hover:text-ink">조건 지우기</button>
+        )}
+      </div>
       {list.resource.status === "error" ? (
         <StateMessage tone="error" title="보고서 목록을 불러오지 못했습니다" onRetry={list.retry}>{list.resource.message}</StateMessage>
       ) : (
-        <DataTable
+        <DataTable<ReportRow, Sort>
           caption="보고서 목록"
-          columns={columns}
+          columns={COLUMNS}
           page={page}
           loading={list.resource.status === "loading"}
-          sort={list.query.sort}
+          sort={{ field: list.query.sort, direction: list.query.order }}
           onSort={list.setSort}
           onPage={list.setPage}
-          onRowClick={(row) => router.push(`/reports/${row.id}`)}
-          getRowId={(row) => row.id}
-          empty={<>조건에 맞는 보고서가 없습니다. <button type="button" onClick={list.reset} className="font-semibold text-action hover:underline">조건 초기화</button></>}
+          onRowClick={(row) => router.push(`/reports/${row.report_id}`)}
+          getRowId={(row) => row.report_id}
+          empty="조건에 맞는 보고서가 없습니다."
         />
       )}
     </div>

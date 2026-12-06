@@ -1,84 +1,81 @@
 # 프론트엔드 · 철도사고 Graph RAG
 
-철도사고 조사보고서를 근거로 답하는 사내 Graph RAG의 화면이다. 질문에 답하고, 답의 근거가 된 보고서 문단과 지식 그래프의 연결을 함께 보여준다. Next.js(App Router)로 만들었다.
+ARAIB 철도사고 조사보고서와 사내 문서(합성 자료)로 만든 지식 그래프·검색·답변 API의 화면이다. Next.js(App Router)로 만들었다.
 
-> 백엔드 API 계약이 확정되지 않아 지금은 **예시 데이터 모드**로만 동작한다. 노선·역·기관·사건·보고서와 지연·비용·채점 수치는 모두 지어낸 값이며, 모든 화면에 그 사실을 표시한다.
+**기준은 백엔드다.** 화면이 쓰는 타입은 백엔드 스키마([`backend/app/api/schemas.py`](../backend/app/api/schemas.py))에서 생성한 것만 쓴다. 이름과 값도 백엔드 그대로다(snake_case, 한국어 값). 계약과 엔드포인트는 [API 계약](../docs/api/README.md)에 있다. 백엔드 기준으로 맞추면서 시안에서 뺀 기능과 그 업무 가치는 [뺀 것과 바꾼 것](../docs/api/frontend_gaps.md)에 남겼다.
 
-## 화면과 목적
+## 화면
 
-| 메뉴 | 경로 | 이 화면에서 하는 일 |
-|---|---|---|
-| 질문하기 | `/` | 질문을 입력하면 GraphRAG 답변을 보여준다. 문장마다 근거 번호가 있고, 오른쪽에서 보고서·쪽·발췌문을 확인한다. 자료로 확인할 수 없는 내용은 따로 표시한다. **자료 기준일**을 바꾸면 그날까지 공개된 보고서로만 답하고, 달라진 점을 표시한다. **기준선과 비교** 탭은 원문 검색(기준선)과 GraphRAG 답변을 나란히 놓는 실험 화면이다. |
-| 지식 그래프 | `/graph` | 보고서에서 추출한 사건·조사 결과·안전권고·기관과 관계를 탐색한다. 노드를 고르면 연결과 관계의 근거 문단을 보고, 주변 1·2단계만 좁혀 볼 수 있다. |
-| 사건 | `/incidents`, `/incidents/[id]` | 사건 목록(검색·유형·운영 기관·연도·보고서 단계 필터, 정렬, 페이지). 상세에서 보고서 이력, 조사 결과(중간 추정과 최종 판단 구분), 안전권고, 관련 사건을 본다. |
-| 안전권고 | `/recommendations` | 기관별 권고 수와 권고 목록. 이행 기록은 ‘기록 유무’만 나타낸다. |
-| 보고서 | `/reports`, `/reports/[id]` | 수집한 보고서와 처리 상태(반영 완료·그래프 반영 대기·처리 실패). 상세는 본문과 함께 그 보고서에서 추출한 항목을 보여주고, 항목을 누르면 근거 문단으로 이동한다. |
-| 검색 품질 평가 | `/evaluation` | 평가 질문마다 기준선과 GraphRAG를 채점한 실험 기록. 정답률·보류 정확도·질문별 변화, 유형별 성공률, 실패 원인, 질문별 결과를 지표 정의와 함께 보여준다. |
+| 메뉴 | 경로 | 쓰는 API | 이 화면에서 하는 일 |
+|---|---|---|---|
+| 질문하기 | `/` | `POST /api/ask`, `/api/evaluation/questions`, `/api/stats` | 질문, 기준일, 사용자 상황, 방식(그래프 자동 라우팅 / 문서 검색만), 검증기를 정해 묻는다. 답·근거·참고와 인용 번호, 모델에게 준 근거 목록, 라우터가 고른 가지와 이유를 보인다. 되묻기면 이어서 답하고, 다음 질문에는 앞 질문과 답이 `history`로 간다. 최종 평가 질문을 눌러 바로 물어볼 수 있다. |
+| 지식 그래프 | `/graph` | `/api/graph/overview`, `/api/graph/neighborhood` | 고른 라벨의 노드와 그 사이 관계를 그린다. 노드를 고르면 속성과 연결을 보고, 주변 1·2단계만 좁혀 본다(`?node=라벨:키`). |
+| 사고 | `/incidents`, `/incidents/[id]` | `/api/incidents`, `/api/facets` | 사고 목록(종류·노선·운영 기관·연도·최종 보고서·화물). 상세는 보고서, 원인, 권고, 차량, 비슷한 사고(Adamic-Adar). |
+| 안전권고 | `/recommendations`, `/recommendations/[id]` | `/api/recommendations`, `/api/organizations` | 기관별 권고 수와 목록. 기준일을 정하면 이행 상태(6가지)가 붙고 상태로 거를 수 있다. 상세는 기준일 상태와 사내 문서 타임라인, 겨냥한 원인, 원문 근거. |
+| 보고서 | `/reports`, `/reports/[id]` | `/api/reports` | 보고서 목록. 상세는 본문 청크를 절 순서대로 보이고, 원인·권고가 근거로 삼은 청크에 표시를 단다. `?chunk=청크ID`로 열면 그 청크로 이동해 강조한다. |
+| 검색 품질 평가 | `/evaluation` | `/api/evaluation/runs` | 평가 결과 파일을 골라 방식별 점수·치명 오류와 질문별 답·채점 메모를 본다. |
 
-목록·필터·선택 상태는 모두 주소(쿼리 문자열)에 남아 새로고침·공유·뒤로 가기가 된다. 어디서든 `Ctrl K`(맥은 `⌘K`)로 사건·보고서·권고를 찾아 이동할 수 있다.
+목록의 검색·필터·정렬·페이지는 주소에 백엔드 매개변수 이름 그대로 남아(`?accident_type=탈선&sort=accident_date&order=desc`) 새로고침·공유·뒤로 가기가 된다. 어디서든 `Ctrl K`(맥은 `⌘K`)로 사고·보고서·권고를 찾는다.
 
 ## 실행
 
-Node.js 24가 필요하다.
+Node.js 24가 필요하다. 먼저 API를 띄운다([API 계약](../docs/api/README.md#실행과-갱신)).
 
 ```bash
 cd frontend
 npm ci
-npm run dev        # http://localhost:3000
+npm run dev        # http://localhost:3000, API는 NEXT_PUBLIC_API_BASE_URL(기본 http://localhost:8000)
+```
+
+API를 다른 주소에 띄웠다면 `NEXT_PUBLIC_API_BASE_URL`을, 프론트를 3000이 아닌 포트에 띄웠다면 API 쪽 `CORS_ORIGINS`를 바꾼다.
+
+백엔드 스키마가 바뀌면 타입을 다시 만든다. 타입이 바뀌어 화면이 깨지면 `npm run typecheck`가 알려 준다.
+
+```bash
+cd backend && uv run python -m app.api.export_openapi
+cd frontend && npm run api:types
 ```
 
 검사:
 
 ```bash
-npm test           # 도메인 로직·예시 데이터·지식 베이스 조회 (node --test)
+npm test           # 클라이언트·표기 (node --test)
 npm run typecheck
 npm run lint
 npm run build
 ```
 
-Docker:
+Docker(`NEXT_PUBLIC_` 값은 빌드할 때 들어간다):
 
 ```bash
-docker build -t railway-graphrag-frontend ./frontend
+docker build --build-arg NEXT_PUBLIC_API_BASE_URL=http://localhost:8000 -t railway-graphrag-frontend ./frontend
 docker run --rm -p 3000:3000 railway-graphrag-frontend
 ```
-
-이미지는 Next.js `standalone` 결과물만 담는다. 글꼴(Pretendard)은 npm 패키지에서 번들하므로 빌드·실행 중 외부 네트워크 요청이 없다.
 
 ## 구조
 
 ```
 src/
-  domain/          화면이 쓰는 타입(types.ts, knowledge-types.ts), 표기, 순수 로직
-                   (기준일 간 변화, 평가 집계, 목록 조회, 그래프 부분 추출)
-  data-access/     RagDataSource 인터페이스와 예시 데이터 구현. UI는 이 인터페이스만 쓴다.
-  sample-data/     예시 자료 전부. 핵심 사례 5건(답변이 다룸) + 규모 확인용 생성 자료(사건 120여 건, 보고서 170여 건)
-  features/        ask · graph · knowledge(사건·권고·보고서) · evaluation
-  components/      앱 셸, ⌘K 검색, 공통 UI(표, 필터, 전환 버튼 등)
+  api/             schema.d.ts(생성, 손으로 고치지 않음), client.ts(openapi-fetch 클라이언트와 타입 별칭)
+  domain/          labels.ts: 백엔드 값에 붙이는 표시 이름(노드 라벨, 관계, 가지, 이행 상태)과 날짜·쪽 표기
+  features/        ask · graph · knowledge(사고·권고·보고서) · evaluation
+  components/      앱 셸, API 연결 상태, ⌘K 검색, 공통 UI(표, 필터, 전환 버튼 등), useResource·useListQuery
 ```
 
-### 규모에 대한 전제
+## 알아 둘 점
 
-- 목록 조회(`listIncidents`·`listRecommendations`·`listReports`)는 **서버가 검색·필터·정렬·페이지를 처리**한다고 가정하고 `{ items, total, page, pageSize }`를 받는다. 화면은 한 페이지만 그린다.
-- 지식 그래프는 브라우저에서 WebGL(Sigma.js)로 그린다. 처음에는 사건·권고·기관만 보여주고, 보고서·조사 결과는 켜서 보거나 노드 주변으로 좁혀 본다. 수천 노드 이상이면 `getKnowledgeGraph`를 범위(노드 주변·기관) 단위 조회로 바꾸는 것이 좋다.
-
-### 실제 API로 바꾸는 방법
-
-1. `src/data-access/data-source.ts`의 `RagDataSource`를 구현하는 API 클라이언트를 만든다. 응답이 `domain/types.ts`·`domain/knowledge-types.ts`와 다르면 클라이언트 안에서 변환한다.
-2. `src/data-access/index.ts`에서 `dataSource`를 그 구현으로 바꾼다. `kind: "api"`이면 예시 데이터 안내와 응답 상황 선택이 사라진다.
-3. `src/sample-data/`와 예시 질문 대응(`domain/question-match.ts`)은 제거하거나 개발용으로만 남긴다.
-
-타입은 화면에 필요한 정보를 정리한 **제안**이며 확정된 API 명세가 아니다.
+- 질문 하나는 10~30초, API를 띄운 뒤 첫 질문은 색인 준비로 1분쯤 걸린다. 그동안 다른 API 응답도 늦어질 수 있다.
+- 목록은 백엔드가 걸러 페이지로 준다. 지금 규모(사고 142, 보고서 158, 권고 766)에서는 백엔드가 전체를 읽고 거른다.
+- 전체 그래프 기본 보기(사고·보고서·권고·기관)는 노드 1,000개 남짓이다. 라벨을 더 켜면 무거워지므로 노드 주변 보기로 좁힌다.
 
 ## 사용 라이브러리
 
 | 용도 | 라이브러리 |
 |---|---|
+| API 타입과 호출 | openapi-typescript(생성), openapi-fetch |
 | 지식 그래프 | Sigma.js + graphology(ForceAtlas2 배치), `@react-sigma/core` |
-| 답변의 관계 경로 그림 | React Flow (`@xyflow/react`) |
 | 목록 표 | TanStack Table |
-| 차트 | Recharts |
-| 접근성 있는 기본 부품 | Radix UI (Dialog, Select, Tabs) |
+| 접근성 있는 기본 부품 | Radix UI (Dialog, Select) |
 | 빠른 검색 | cmdk |
 | 애니메이션 | Motion (운영체제의 동작 줄이기 설정을 따름) |
 | 글꼴·스타일 | Pretendard, Tailwind CSS 4 |
@@ -86,5 +83,5 @@ src/
 ## 디자인 원칙
 
 - 그라디언트를 쓰지 않는다. 바탕은 차가운 뉴트럴, 링크·선택은 인디고.
-- 기준선=시안, GraphRAG=바이올렛. 그래프 노드는 사건=파랑·권고=주황·기관=청록(색각 이상 시뮬레이션까지 구분 검증), 보고서·조사 결과는 회색. 색만으로 구분하지 않도록 범례·이름을 함께 쓴다.
-- 텍스트 대비는 WCAG AA(4.5:1) 이상. 전환 버튼은 기본 라디오 위에 만들어 화살표 키로 조작된다. 그래프 그림은 마우스 전용이므로 같은 일을 노드 찾기와 연결 목록(키보드)으로도 할 수 있다.
+- 그래프 노드는 사고=파랑·권고=주황·기관=청록·원인=보라, 나머지는 옅은 색. 색만으로 구분하지 않도록 범례·이름을 함께 쓴다.
+- 텍스트 대비는 WCAG AA(4.5:1) 이상. 그래프 그림은 마우스 전용이므로 같은 일을 노드 찾기와 연결 목록(키보드)으로도 할 수 있다.

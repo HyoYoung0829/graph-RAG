@@ -6,8 +6,7 @@ import { useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
 import { useCallback, useEffect, useState } from "react";
 
-import { dataSource } from "@/data-access";
-import type { IncidentRow, RecommendationRow, ReportRow } from "@/domain/knowledge-types";
+import { api, unwrap, type IncidentRow, type RecommendationRow, type ReportRow } from "@/api/client";
 
 type Results = { incidents: IncidentRow[]; reports: ReportRow[]; recommendations: RecommendationRow[] };
 const EMPTY: Results = { incidents: [], reports: [], recommendations: [] };
@@ -29,7 +28,7 @@ export function useCommandPalette({ listenShortcut = true }: { listenShortcut?: 
   return { isOpen, setOpen, open };
 }
 
-/** 사건·보고서·안전권고를 이름이나 번호로 찾아 이동한다. 검색은 서버 목록 조회를 그대로 쓴다. */
+/** 사고·보고서·안전권고를 이름이나 번호로 찾아 이동한다. 검색은 서버 목록 조회를 그대로 쓴다. */
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
@@ -41,11 +40,12 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setLoading(true);
-      const query = { search, page: 1, pageSize: 5 };
+      const query = { q: search || undefined, page: 1, page_size: 5 };
+      const signal = controller.signal;
       Promise.all([
-        dataSource.listIncidents({ ...query, sort: { field: "occurredAt", direction: "desc" } }, { signal: controller.signal }),
-        dataSource.listReports({ ...query, sort: { field: "publishedAt", direction: "desc" } }, { signal: controller.signal }),
-        dataSource.listRecommendations({ ...query, sort: { field: "issuedAt", direction: "desc" } }, { signal: controller.signal }),
+        unwrap(api.GET("/api/incidents", { params: { query }, signal })),
+        unwrap(api.GET("/api/reports", { params: { query }, signal })),
+        unwrap(api.GET("/api/recommendations", { params: { query }, signal })),
       ])
         .then(([incidents, reports, recommendations]) => setResults({ incidents: incidents.items, reports: reports.items, recommendations: recommendations.items }))
         .catch(() => undefined)
@@ -70,14 +70,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/30 data-[state=open]:animate-[overlay-in_150ms_ease-out]" />
         <Dialog.Content className="fixed left-1/2 top-[12vh] z-50 w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-2xl bg-surface shadow-[var(--shadow-float)] ring-1 ring-line outline-none">
-          <Dialog.Title className="sr-only">사건·보고서·권고 찾기</Dialog.Title>
+          <Dialog.Title className="sr-only">사고·보고서·권고 찾기</Dialog.Title>
           <Dialog.Description className="sr-only">이름, 번호, 역, 기관으로 찾고 Enter로 이동합니다.</Dialog.Description>
-          <Command shouldFilter={false} label="사건·보고서·권고 찾기" className="flex max-h-[70vh] flex-col">
+          <Command shouldFilter={false} label="사고·보고서·권고 찾기" className="flex max-h-[70vh] flex-col">
             <div className="flex items-center gap-2 border-b border-line px-4">
               <Command.Input
                 value={search}
                 onValueChange={setSearch}
-                placeholder="사건 번호, 역 이름, 보고서 번호, 기관…"
+                placeholder="사고 이름, 장소, 보고서 번호, 권고 내용…"
                 className="h-12 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-ink-subtle"
               />
               {loading && <Loader2 className="size-4 animate-spin text-ink-subtle" aria-hidden />}
@@ -85,12 +85,12 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             <Command.List className="overflow-y-auto p-2">
               {empty && <Command.Empty className="px-3 py-8 text-center text-sm text-ink-muted">찾은 항목이 없습니다.</Command.Empty>}
               {results.incidents.length > 0 && (
-                <Command.Group heading="사건" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-ink-subtle">
+                <Command.Group heading="사고" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-ink-subtle">
                   {results.incidents.map((row) => (
-                    <Command.Item key={row.id} value={`incident-${row.id}`} onSelect={() => go(`/incidents/${row.id}`)} className="flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm data-[selected=true]:bg-sunken">
+                    <Command.Item key={row.incident_id} value={`incident-${row.incident_id}`} onSelect={() => go(`/incidents/${row.incident_id}`)} className="flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm data-[selected=true]:bg-sunken">
                       <Siren className="size-4 shrink-0 text-ink-subtle" aria-hidden />
                       <span className="min-w-0 flex-1 truncate font-medium">{row.title}</span>
-                      <span className="shrink-0 font-mono text-xs text-ink-subtle">{row.code}</span>
+                      <span className="shrink-0 font-mono text-xs text-ink-subtle">{row.incident_id}</span>
                     </Command.Item>
                   ))}
                 </Command.Group>
@@ -98,10 +98,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               {results.reports.length > 0 && (
                 <Command.Group heading="보고서" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-ink-subtle">
                   {results.reports.map((row) => (
-                    <Command.Item key={row.id} value={`report-${row.id}`} onSelect={() => go(`/reports/${row.id}`)} className="flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm data-[selected=true]:bg-sunken">
+                    <Command.Item key={row.report_id} value={`report-${row.report_id}`} onSelect={() => go(`/reports/${row.report_id}`)} className="flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm data-[selected=true]:bg-sunken">
                       <FileText className="size-4 shrink-0 text-ink-subtle" aria-hidden />
                       <span className="min-w-0 flex-1 truncate font-medium">{row.title}</span>
-                      <span className="shrink-0 font-mono text-xs text-ink-subtle">{row.reportNumber}</span>
+                      <span className="shrink-0 font-mono text-xs text-ink-subtle">{row.report_no ?? row.report_id}</span>
                     </Command.Item>
                   ))}
                 </Command.Group>
@@ -109,10 +109,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               {results.recommendations.length > 0 && (
                 <Command.Group heading="안전권고" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-ink-subtle">
                   {results.recommendations.map((row) => (
-                    <Command.Item key={row.id} value={`rec-${row.id}`} onSelect={() => go(`/incidents/${row.incidentId}#recommendations`)} className="flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm data-[selected=true]:bg-sunken">
+                    <Command.Item key={row.rec_id} value={`rec-${row.rec_id}`} onSelect={() => go(`/recommendations/${encodeURIComponent(row.rec_id)}`)} className="flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm data-[selected=true]:bg-sunken">
                       <Gavel className="size-4 shrink-0 text-ink-subtle" aria-hidden />
                       <span className="min-w-0 flex-1 truncate">{row.text}</span>
-                      <span className="shrink-0 text-xs text-ink-subtle">{row.agencyName}</span>
+                      <span className="shrink-0 text-xs text-ink-subtle">{row.recipients.map((r) => r.name).join(", ")}</span>
                     </Command.Item>
                   ))}
                 </Command.Group>
