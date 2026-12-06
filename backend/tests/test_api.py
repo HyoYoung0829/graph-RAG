@@ -79,3 +79,45 @@ def test_evidence_guard_drops_undated_and_future_chunks():
     assert seen == ["d1", "c1"]
     assert r.visible("c2", "2025-07-01", published)   # 같은 날은 보인다
     assert r.future_chunks("2025-06-30") == {"d2", "d3"}
+
+
+def _aggregate_runner(t2c_result):
+    from app.route.manual import Runner
+    r = Runner.__new__(Runner)
+    r.t2c = lambda item: t2c_result
+    return r
+
+
+def test_aggregate_branch_does_not_count_everything_for_unknown_names():
+    cond = {"target": "incidents", "interpretation": "없는역 사고 수"}
+    r = _aggregate_runner({"status": "unmatched", "rows": [], "conditions": cond, "error": "그 이름으로 찾은 결과 없음: 장소 '없는역'",
+                           "notes": ["places에서 그래프에 없는 값 버림: ['없는역']"]})
+    res, _ = r.run_branch("aggregate", {"as_of": "2026-12-06"}, "q", {"question": "q"}, 5)
+    assert res.candidates == [] and any("그 이름으로 찾은 결과 없음" in n for n in res.notes)
+    assert any(n.startswith("places에서") for n in res.notes)
+
+
+def test_branch_tells_query_failure_apart_from_empty():
+    r = _aggregate_runner({"status": "error", "rows": [], "conditions": {"target": "recs"}, "error": "timeout", "notes": []})
+    res, _ = r.run_branch("recs_t2c", {"as_of": "2026-12-06"}, "q", {"question": "q"}, 5)
+    assert res.branch == "temporal" and any(n.startswith("조회 실패(error)") for n in res.notes)
+    assert not any("조건에 맞는 권고 없음" in n for n in res.notes)
+
+
+def test_aggregate_branch_passes_cause_kind(monkeypatch):
+    import app.route.manual as M
+    seen = []
+    monkeypatch.setattr(M, "aggregate", lambda drv, **kw: seen.append(kw["cause_kind"]) or
+                        {"incidents": [], "reports": [], "by": {}})
+    rows = [{"report_id": "269581"}]
+    for kind, want in (("all", None), ("주원인", "주원인"), (None, "주원인")):
+        r = _aggregate_runner({"status": "ok", "rows": rows, "notes": [], "truncated": False,
+                               "conditions": {"target": "causes", "cause_kind": kind}})
+        r.drv = None
+        r.run_branch("aggregate", {"as_of": "2026-12-06"}, "q", {"question": "q"}, 5)
+    r = _aggregate_runner({"status": "ok", "rows": rows, "notes": [], "truncated": True,
+                           "conditions": {"target": "incidents", "cause_kind": "all"}})
+    r.drv = None
+    res, _ = r.run_branch("aggregate", {"as_of": "2026-12-06"}, "q", {"question": "q"}, 5)
+    assert seen == [None, "주원인", "주원인", None]
+    assert any(n.startswith("결과 일부만") for n in res.notes)

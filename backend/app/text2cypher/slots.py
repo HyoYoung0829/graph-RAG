@@ -47,6 +47,7 @@ EMB_CACHE = ROOT / "data/processed/t2c/example_embeddings.json"
 SLOT_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "freight", "places", "lines",
              "report_nos", "rec_orgs", "cause_kind", "urgent_only", "final_only", "interpretation", "not_in_graph")
 TARGETS = {"reports", "incidents", "causes", "recs"}
+SLOT_ROWS = 5000   # 슬롯 쿼리는 ID 집합만 받는다. 권고 766건·원인 전체도 끊기지 않게 넉넉히 둔다
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 SYSTEM = """너는 철도사고 조사보고서 검색 시스템에서 질문의 조건을 정하는 작업자다. 쿼리는 쓰지 않는다.
@@ -126,19 +127,40 @@ def clean(c: dict, cat: dict) -> tuple[dict, list[str]]:
     return out, notes
 
 
-CARRY_VERSION = "slots-v4"
+NAMED = ("places", "lines", "rec_orgs", "report_nos")
+_NAMED_KO = {"places": "장소", "lines": "노선", "rec_orgs": "권고 수신기관", "report_nos": "보고서 번호"}
+
+
+def unmatched(raw: dict | None, cond: dict | None) -> dict[str, list]:
+    """사용자가 이름을 댔는데 그래프 값 목록에 하나도 없어 칸이 빈 것. {칸: 버린 값}.
+
+    이 칸을 빈 채로 두면 조건이 사라져 전체(전국·모든 기관) 집계가 된다. 쿼리를 돌리지 않고 "그 이름으로 찾은 결과 없음"을 낸다.
+    """
+    if not raw or not cond:
+        return {}
+    return {k: sorted(set(raw.get(k) or [])) for k in NAMED if (raw.get(k) or []) and not cond.get(k)}
+
+
+def unmatched_note(miss: dict[str, list]) -> str:
+    named = ", ".join(f"{_NAMED_KO[k]} {', '.join(map(repr, v))}" for k, v in miss.items())
+    return f"그 이름으로 찾은 결과 없음: {named}은(는) 그래프 값 목록에 없어 조회하지 않았다(조건을 빼고 전체를 세지 않음)"
+
+
+CARRY_VERSION = "slots-v5"   # v5: 보고서 번호·긴급·최종만 조건도 넘기고, 화물 아님(False)을 남김. v4: 앞 질문의 조건 + 기준 이어받기
 CARRY_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "freight", "places", "lines",
-              "rec_orgs", "cause_kind")
+              "report_nos", "rec_orgs", "cause_kind", "urgent_only", "final_only")
 # 기간 기준을 바꾸라는 말. 이 말이 없으면 같은 기간을 묻는 이어진 질문은 앞 질문의 기준을 따른다.
 _BASIS_WORDS = re.compile(r"발생|일어나|일어난|일어났|공개|발표|발간|기준")
 _BASIS_NAME = {"published": "보고서 공개일", "accident": "사고 발생일"}
 
 
 def carry_view(c: dict | None) -> dict:
-    """다음 질문으로 넘길 조건. 빈 칸은 뺀다."""
+    """다음 질문으로 넘길 조건. 빈 칸은 뺀다. freight=False는 "화물 아님"이라 남기고, urgent_only·final_only의 False는
+    "거르지 않음"과 같아 뺀다."""
     if not c:
         return {}
-    return {k: c[k] for k in CARRY_KEYS if c.get(k) not in (None, "", [], False)}
+    return {k: c[k] for k in CARRY_KEYS
+            if c.get(k) not in (None, "", []) and not (c[k] is False and k != "freight")}
 
 
 def inherit_basis(prev: dict | None, cond: dict, question: str) -> tuple[dict, str | None]:
@@ -348,7 +370,9 @@ def main() -> None:
             else:
                 cond, notes = (r["cond"], r["notes"]) if args.check else clean(raw, cat)
                 cy = build_cypher(cond, item.get("as_of"))
-                ex = execute(drv, cy)
+                miss = unmatched(raw, cond)
+                ex = ({"status": "unmatched", "rows": [], "error": unmatched_note(miss), "truncated": False} if miss
+                      else execute(drv, cy, max_rows=SLOT_ROWS))
                 out = {"id": item["id"], "conditions": cond, "notes": notes, "cypher": cy,
                        "interpretation": cond.get("interpretation", ""), "reason": cond.get("not_in_graph", ""), **ex}
             out.update(model_seconds=rec["seconds"], exec_seconds=round(time.time() - t0, 1),
