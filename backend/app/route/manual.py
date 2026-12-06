@@ -112,7 +112,7 @@ class Runner:
         miss = unmatched(r["raw"], r["cond"])
         if miss:
             return {"status": "unmatched", "rows": [], "error": unmatched_note(miss), "truncated": False, **base}
-        return {**execute(self.drv, build_cypher(r["cond"], item.get("as_of")), max_rows=SLOT_ROWS), **base}
+        return {**execute(self.drv, *build_cypher(r["cond"], item.get("as_of")), max_rows=SLOT_ROWS), **base}
 
     def future_chunks(self, as_of: str) -> set[str]:
         """기준일에 볼 수 없는 사내 문서 조각. 날짜가 없는 문서도 볼 수 없다고 본다."""

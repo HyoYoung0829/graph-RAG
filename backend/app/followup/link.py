@@ -28,6 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from ..answer.generate import CodexGenerator
+from ..ingest.cache import write_text_atomic
 from ..ingest.config import ROOT
 from ..ingest.stages.embed import Embedder
 from ..ingest.stages.load import driver
@@ -73,7 +74,7 @@ class Vectors:
             vs = self.emb([t for _, t in miss], kind)
             self.cache.update({k: v for (k, _), v in zip(miss, vs)})
             OUT.mkdir(parents=True, exist_ok=True)
-            EMB.write_text(json.dumps(self.cache), encoding="utf-8")
+            write_text_atomic(EMB, json.dumps(self.cache))
         return np.array([self.cache[k] for k in keys])
 
 
@@ -142,7 +143,7 @@ def _call(gen, user: str) -> dict:
     r = gen(SYSTEM, user)
     rec = {"raw": r.text, "seconds": round(r.seconds, 1)}
     CACHE.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+    write_text_atomic(path, json.dumps(rec, ensure_ascii=False))
     return rec
 
 

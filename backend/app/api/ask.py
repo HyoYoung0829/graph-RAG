@@ -42,11 +42,17 @@ class AskService:
         self.runner: Runner | None = None
 
     def _ready(self) -> None:
-        if self.runner is None:
-            self.runner = Runner(self.drv, Retriever(self.drv))
-            self.router = Router()
-            self.gen = generator("codex")
-            self.published = {r["board_id"]: r["published_date"] for r in csv.DictReader(open(META, encoding="utf-8-sig"))}
+        """첫 질문 때 한 번 준비한다. 모두 지역 변수로 만든 뒤 runner를 마지막에 넣는다. 중간에 실패하면(임베딩 서버가
+        안 뜸 등) runner가 None으로 남아 다음 질문에서 처음부터 다시 준비한다(반쯤 준비된 상태로 굳지 않는다)."""
+        if self.runner is not None:
+            return
+        runner = Runner(self.drv, Retriever(self.drv))
+        router = Router()
+        gen = generator("codex")
+        with open(META, encoding="utf-8-sig") as f:
+            published = {r["board_id"]: r["published_date"] for r in csv.DictReader(f)}
+        self.router, self.gen, self.published = router, gen, published
+        self.runner = runner
 
     def _evidence(self, ev: list[P.Evidence]) -> list[S.Evidence]:
         out = []

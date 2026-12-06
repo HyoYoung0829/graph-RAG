@@ -35,6 +35,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from ..answer.generate import CodexGenerator
+from ..ingest.cache import write_text_atomic
 from ..ingest.config import ROOT
 from ..ingest.stages.load import driver
 from .gold import GOLD
@@ -77,14 +78,6 @@ SYSTEM = """너는 철도사고 조사보고서 검색 시스템에서 질문의
 3. 질문·상황에 없는 조건은 만들지 않는다. 값은 [값 목록]의 글자 그대로 쓴다.
 4. 그래프에 없는 것(이행 기록, 담당자, 정비, 민원)을 물으면, 그래프에 있는 부분(관련 권고·사고)을 target으로 정하고
    빠진 것을 not_in_graph에 적는다. 기준일은 코드가 따로 적용하니 date_to에 넣지 않아도 된다."""
-
-
-def _q(v: str) -> str:
-    return "'" + str(v).replace("\\", "\\\\").replace("'", "\\'") + "'"
-
-
-def _list(vs) -> str:
-    return "[" + ", ".join(_q(v) for v in vs) + "]"
 
 
 def catalog(drv) -> dict[str, set]:
@@ -245,48 +238,61 @@ def check_and_retry(gen, system: str, user: str, cat: dict) -> dict:
     return {"raw": raw, "cond": cond, "notes": notes, "retried": retried, "mismatch": miss, "seconds": seconds}
 
 
-def build_cypher(c: dict, as_of: str | None) -> str:
-    where = []
+def build_cypher(c: dict, as_of: str | None) -> tuple[str, dict]:
+    """조건 칸 → (Cypher, 매개변수). 칸 값은 글자로 이어 붙이지 않고 드라이버 매개변수($이름)로 넘긴다.
+
+    값은 clean()이 값 목록과 대조했지만, LLM이 만든 글이 쿼리 문법에 섞일 길을 아예 두지 않는다(검사 16번).
+    """
+    where, params = [], {}
     if as_of:
-        where.append(f"rep.published_date <= {_q(as_of)}")
+        where.append("rep.published_date <= $as_of")
+        params["as_of"] = as_of
     col = {"published": "rep.published_date", "accident": "i.accident_date"}.get(c.get("date_basis"))
     if col and c.get("date_from"):
-        where.append(f"{col} >= {_q(c['date_from'])}")
+        where.append(f"{col} >= $date_from")
+        params["date_from"] = c["date_from"]
     if col and c.get("date_to"):
-        where.append(f"{col} <= {_q(c['date_to'])}")
+        where.append(f"{col} <= $date_to")
+        params["date_to"] = c["date_to"]
     if c.get("accident_type"):
-        where.append(f"i.accident_type CONTAINS {_q(c['accident_type'])}")
+        where.append("i.accident_type CONTAINS $accident_type")
+        params["accident_type"] = c["accident_type"]
     if c.get("freight") is not None:
-        where.append(f"i.freight = {'true' if c['freight'] else 'false'}")
+        where.append("i.freight = $freight")
+        params["freight"] = bool(c["freight"])
     if c.get("places"):
-        where.append(f"EXISTS {{ MATCH (i)-[:AT]->(p:Place) WHERE p.name IN {_list(c['places'])} }}")
+        where.append("EXISTS { MATCH (i)-[:AT]->(p:Place) WHERE p.name IN $places }")
+        params["places"] = list(c["places"])
     if c.get("lines"):
-        where.append(f"EXISTS {{ MATCH (i)-[:ON_LINE]->(l:Line) WHERE l.line_id IN {_list(c['lines'])} }}")
+        where.append("EXISTS { MATCH (i)-[:ON_LINE]->(l:Line) WHERE l.line_id IN $lines }")
+        params["lines"] = list(c["lines"])
     if c.get("report_nos"):
-        where.append(f"rep.report_no IN {_list(c['report_nos'])}")
+        where.append("rep.report_no IN $report_nos")
+        params["report_nos"] = list(c["report_nos"])
     if c.get("final_only"):
         where.append("rep.report_kind = '최종'")
-    if c.get("rec_orgs") and c["target"] != "recs":
-        where.append(f"EXISTS {{ MATCH (rep)-[:ISSUED]->(:Recommendation)-[:TO]->(o:Organization) "
-                     f"WHERE o.name IN {_list(c['rec_orgs'])} }}")
+    if c.get("rec_orgs"):
+        params["rec_orgs"] = list(c["rec_orgs"])
+        if c["target"] != "recs":
+            where.append("EXISTS { MATCH (rep)-[:ISSUED]->(:Recommendation)-[:TO]->(o:Organization) WHERE o.name IN $rec_orgs }")
     cy = "MATCH (rep:Report)-[:ABOUT]->(i:Incident)" + ("\nWHERE " + "\n  AND ".join(where) if where else "")
     t = c["target"]
     if t in ("reports", "incidents"):
         return cy + "\nRETURN i.incident_id AS incident_id, collect(DISTINCT rep.report_id) AS report_ids, " \
-                    "i.accident_date AS accident_date, i.title AS title ORDER BY accident_date"
+                    "i.accident_date AS accident_date, i.title AS title ORDER BY accident_date", params
     if t == "causes":
         kind = "" if c.get("cause_kind") == "all" else " WHERE c.kind = '주원인'"
         return cy + f"\nMATCH (rep)-[:FOUND_CAUSE]->(c:Cause){kind}" \
                     "\nRETURN rep.report_id AS report_id, i.incident_id AS incident_id, c.cause_id AS cause_id, " \
-                    "c.kind AS kind, c.text AS text ORDER BY cause_id"
+                    "c.kind AS kind, c.text AS text ORDER BY cause_id", params
     rec_where = []
     if c.get("urgent_only"):
         rec_where.append("x.urgent = true")
     if c.get("rec_orgs"):
-        rec_where.append(f"EXISTS {{ MATCH (x)-[:TO]->(o:Organization) WHERE o.name IN {_list(c['rec_orgs'])} }}")
+        rec_where.append("EXISTS { MATCH (x)-[:TO]->(o:Organization) WHERE o.name IN $rec_orgs }")
     return cy + "\nMATCH (rep)-[:ISSUED]->(x:Recommendation)" + (" WHERE " + " AND ".join(rec_where) if rec_where else "") \
         + "\nOPTIONAL MATCH (x)-[:TO]->(o:Organization)" \
-          "\nRETURN rep.report_id AS report_id, x.rec_id AS rec_id, x.number AS number, collect(o.name) AS orgs ORDER BY rec_id"
+          "\nRETURN rep.report_id AS report_id, x.rec_id AS rec_id, x.number AS number, collect(o.name) AS orgs ORDER BY rec_id", params
 
 
 def query_text(item: dict) -> str:
@@ -309,7 +315,7 @@ class FewShot:
             for i, v in zip(missing, vecs):
                 cache[keys[i]] = v
             EMB_CACHE.parent.mkdir(parents=True, exist_ok=True)
-            EMB_CACHE.write_text(json.dumps(cache), encoding="utf-8")
+            write_text_atomic(EMB_CACHE, json.dumps(cache))
         self.vecs = [cache[key] for key in keys]
 
     @staticmethod
@@ -369,11 +375,11 @@ def main() -> None:
                 out = {"id": item["id"], "conditions": None, "cypher": None, "raw": rec["raw"][:2000], **ex}
             else:
                 cond, notes = (r["cond"], r["notes"]) if args.check else clean(raw, cat)
-                cy = build_cypher(cond, item.get("as_of"))
+                cy, params = build_cypher(cond, item.get("as_of"))
                 miss = unmatched(raw, cond)
                 ex = ({"status": "unmatched", "rows": [], "error": unmatched_note(miss), "truncated": False} if miss
-                      else execute(drv, cy, max_rows=SLOT_ROWS))
-                out = {"id": item["id"], "conditions": cond, "notes": notes, "cypher": cy,
+                      else execute(drv, cy, params, max_rows=SLOT_ROWS))
+                out = {"id": item["id"], "conditions": cond, "notes": notes, "cypher": cy, "params": params,
                        "interpretation": cond.get("interpretation", ""), "reason": cond.get("not_in_graph", ""), **ex}
             out.update(model_seconds=rec["seconds"], exec_seconds=round(time.time() - t0, 1),
                        examples=[e["id"] for e in shown])

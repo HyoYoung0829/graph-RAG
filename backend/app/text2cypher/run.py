@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from neo4j import unit_of_work
 
 from ..answer.generate import CodexGenerator
+from ..ingest.cache import write_text_atomic
 from ..ingest.config import ROOT
 from ..ingest.stages.load import driver
 from .gold import GOLD
@@ -85,7 +86,7 @@ def _call(gen, system: str, user: str) -> dict:
     r = gen(system, user)
     rec = {"raw": r.text, "seconds": round(r.seconds, 1)}
     CACHE.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+    write_text_atomic(path, json.dumps(rec, ensure_ascii=False))
     return rec
 
 
