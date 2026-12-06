@@ -20,7 +20,6 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import datetime as dt
 import json
 import sys
@@ -28,7 +27,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 from ..answer import prompt as P
-from ..answer.evaluate import CONTEXT, DIALOGUE, FINAL, META, OUT, Retriever, _call as answer_call, _evidence
+from ..graph.meta import published_dates
+from ..answer.evaluate import CONTEXT, DIALOGUE, FINAL, OUT, Retriever, _call as answer_call, _evidence
 from ..answer.generate import generator
 from ..graph_search import link as lk
 from ..graph_search.aggregate import aggregate
@@ -386,7 +386,7 @@ def main() -> None:
         rows = [r for r in rows if r["id"] in keep]
     ctx = json.loads(CONTEXT.read_text(encoding="utf-8"))
     dialogue = json.loads(DIALOGUE.read_text(encoding="utf-8"))
-    published = {r["board_id"]: r["published_date"] for r in csv.DictReader(open(META, encoding="utf-8-sig"))}
+    published = published_dates()
     gen = generator("codex")
     drv = driver()
     try:

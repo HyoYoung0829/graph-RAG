@@ -63,13 +63,13 @@ def test_synthetic_set_matches_final():
 
 
 def test_unavailable_reports_follow_as_of():
+    """기준일 뒤에 공개된 보고서 = 게시판 등록일이 기준일보다 늦은 보고서. 실행 코드(published_dates)와 같은 출처다."""
+    from app.graph.meta import published_dates
+    published = published_dates()
+    assert set(published) == set(META) and all(published.values())   # 158건 모두 날짜가 있다
     for r in _rows():
-        later = {b for b, m in META.items() if m["published_date"] and m["published_date"] > r["as_of"]}
+        later = {b for b, d in published.items() if d > r["as_of"]}
         assert set(r["unavailable_board_ids"]) == later
-    # 공개일이 빈 보고서는 어느 시점에서도 쓸 수 있다고 본다. 게시물 ID는 등록 순서이고, 빈 것 중 가장 늦은
-    # 247538은 `제2021-6호` 보고서라 2021년에 공개됐다. 평가 시점(2025-11-06 이후)보다 앞선다.
-    blank = [b for b, m in META.items() if not m["published_date"]]
-    assert max(map(int, blank)) <= 247538
 
 
 def _freight_derailments(since: str, until: str, as_of: str) -> list[str]:

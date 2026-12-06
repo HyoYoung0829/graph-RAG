@@ -11,13 +11,13 @@
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
 from ..answer import prompt as P
-from ..answer.evaluate import META, OUT, Retriever, _call as answer_call
+from ..graph.meta import published_dates
+from ..answer.evaluate import OUT, Retriever, _call as answer_call
 from ..answer.generate import generator
 from ..ingest.config import ROOT
 from ..ingest.stages.load import driver
@@ -38,8 +38,7 @@ def main() -> None:
     items = [json.loads(l) for l in DATA.read_text(encoding="utf-8").splitlines() if l.strip()]
     if args.only:
         items = [i for i in items if i["id"] in args.only.split(",")]
-    meta = list(csv.DictReader(open(META, encoding="utf-8-sig")))
-    published = {r["board_id"]: r["published_date"] for r in meta}
+    published = published_dates()
     gen = generator("codex")
     router = Router()
     drv = driver()

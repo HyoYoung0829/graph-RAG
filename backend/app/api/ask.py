@@ -7,13 +7,13 @@
 """
 from __future__ import annotations
 
-import csv
 import threading
 import time
 
 from ..answer import prompt as P
-from ..answer.evaluate import META, Retriever, _call as answer_call
+from ..answer.evaluate import Retriever, _call as answer_call
 from ..answer.generate import generator
+from ..graph.meta import published_dates
 from ..retrieval.evaluate import K
 from ..route.auto import ROUTER_VERSION, Router
 from ..route.manual import ROUTE_VERSION, Runner, evidence, last_conditions, start_incident
@@ -49,8 +49,7 @@ class AskService:
         runner = Runner(self.drv, Retriever(self.drv))
         router = Router()
         gen = generator("codex")
-        with open(META, encoding="utf-8-sig") as f:
-            published = {r["board_id"]: r["published_date"] for r in csv.DictReader(f)}
+        published = published_dates()
         self.router, self.gen, self.published = router, gen, published
         self.runner = runner
 
