@@ -1,0 +1,41 @@
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
+
+import { SiteSidebar, SiteTopBar } from "@/components/site-header";
+
+import "./globals.css";
+
+// Pretendard(OFL)를 패키지에서 직접 불러와 Docker 빌드에도 외부 요청이 없다.
+const pretendard = localFont({
+  src: "../../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2",
+  variable: "--font-pretendard",
+  weight: "45 920",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: { default: "철도사고 Graph RAG", template: "%s · 철도사고 Graph RAG" },
+  description: "철도사고 조사보고서(ARAIB)와 사내 문서(합성 자료)를 근거로 답하는 Graph RAG입니다.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#ffffff",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="ko" className={pretendard.variable}>
+      <body className="min-h-dvh">
+          <div className="flex min-h-dvh">
+            <SiteSidebar />
+            <div className="min-w-0 flex-1">
+              <SiteTopBar />
+              <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[84rem] px-4 pb-20 pt-6 outline-none sm:px-6 lg:px-10 lg:pt-10">
+                {children}
+              </main>
+            </div>
+          </div>
+      </body>
+    </html>
+  );
+}

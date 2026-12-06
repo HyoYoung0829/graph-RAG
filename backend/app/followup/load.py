@@ -1,0 +1,104 @@
+"""합성 후속 문서를 Neo4j에 넣는다. 그래프 노드와 검색용 청크를 함께 넣어 모든 검색 방식이 같은 문서를 본다.
+
+스키마 (합성 문서는 모두 source = 'synthetic-v0' 또는 'synthetic-v1')
+    (:InternalDoc {doc_id, doc_no, date, kind, title, verdict, scope, org, source, file})-[:HAS_CHUNK]->(:Chunk {source})
+    (:InternalDoc)-[:BY]->(:Organization)
+    v0  (:InternalDoc)-[:ADDRESSES_REC {basis}]->(:Recommendation)     link.py(Luna)가 고른 연결
+        (:InternalDoc)-[:FOLLOWS {basis}]->(:InternalDoc)              앞 문서를 이어받음
+    v1  (:Unit {unit_key, org, hq, name})-[:PART_OF]->(:Organization)
+        (:Unit)-[:COVERS {date, doc_id}]->(:Place)
+        (:Person {person_key, name, org})-[:ASSIGNED {role, title, date, doc_id, chunk_id, office, mobile, email}]->(:Unit)
+청크는 실제 보고서 청크와 같은 벡터 인덱스에 들어간다. 검색할 때 source로 실제만·실제+v0·실제+v0+v1을 고른다.
+
+다시 돌리면 합성 노드를 모두 지우고 새로 만든다. 실제 보고서 노드는 건드리지 않는다.
+
+실행 (저장소 루트):
+    cd backend && uv run --env-file ../.env python -m app.followup.load
+"""
+from __future__ import annotations
+
+import json
+import sys
+
+from ..ingest.stages.load import driver
+from .docs import embed_text, load_all
+from .link import LINKS, Vectors, effective
+from .orgchart import build
+
+
+def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
+    docs = load_all()
+    kinds = {d.doc_id: d.kind for d in docs}
+    links = {k: effective(v, kinds.get(k)) for k, v in
+             ((json.loads(l)["doc_id"], json.loads(l)) for l in LINKS.read_text(encoding="utf-8").splitlines() if l)}
+    vec = Vectors()
+    texts = [(c["chunk_id"], embed_text(d, c["text"])) for d in docs for c in d.chunks]
+    embs = dict(zip([t[0] for t in texts], vec([t[1] for t in texts], "document").tolist()))
+    drv = driver()
+    try:
+        with drv.session() as s:
+            places = {r["n"] for r in s.run("MATCH (p:Place) RETURN p.name AS n")}
+        units, asg, issues = build([d for d in docs if d.source == "synthetic-v1"], places)
+        from .orgchart import header
+        with drv.session() as s:
+            s.run("MATCH (n) WHERE n.source STARTS WITH 'synthetic' DETACH DELETE n")
+            s.run("CREATE CONSTRAINT internal_doc IF NOT EXISTS FOR (n:InternalDoc) REQUIRE n.doc_id IS UNIQUE")
+            s.run("CREATE CONSTRAINT unit_key IF NOT EXISTS FOR (n:Unit) REQUIRE n.unit_key IS UNIQUE")
+            s.run("CREATE CONSTRAINT person_key IF NOT EXISTS FOR (n:Person) REQUIRE n.person_key IS UNIQUE")
+            rows = []
+            for d in docs:
+                org = d.org or header(d)[0]
+                rows.append({"doc_id": d.doc_id, "doc_no": d.doc_no, "date": d.date, "kind": d.kind, "title": d.title,
+                             "verdict": d.verdict, "scope": d.scope, "org": org, "source": d.source, "file": d.file,
+                             "chunks": [{"chunk_id": c["chunk_id"], "order": c["order"], "text": c["text"],
+                                         "embedding": embs[c["chunk_id"]]} for c in d.chunks]})
+            s.run("""UNWIND $rows AS r
+                     CREATE (n:InternalDoc {doc_id: r.doc_id, doc_no: r.doc_no, date: r.date, kind: r.kind, title: r.title,
+                                            verdict: r.verdict, scope: r.scope, org: r.org, source: r.source, file: r.file})
+                     WITH n, r
+                     OPTIONAL MATCH (o:Organization {name: r.org})
+                     FOREACH (_ IN CASE WHEN o IS NULL THEN [] ELSE [1] END | MERGE (n)-[:BY]->(o))
+                     WITH n, r
+                     UNWIND r.chunks AS c
+                     CREATE (n)-[:HAS_CHUNK]->(:Chunk {chunk_id: c.chunk_id, text: c.text, order: c.order, kind: 'internal',
+                                                      source: r.source, page_start: null, embedding: c.embedding})""",
+                  rows=rows)
+            lk = [{"doc_id": k, "recs": v["recs"], "follows": v["follows"]} for k, v in links.items()]
+            s.run("""UNWIND $lk AS l MATCH (d:InternalDoc {doc_id: l.doc_id})
+                     UNWIND l.recs AS r MATCH (x:Recommendation {rec_id: r.rec_id})
+                     MERGE (d)-[e:ADDRESSES_REC]->(x) SET e.basis = r.basis""", lk=lk)
+            s.run("""UNWIND $lk AS l MATCH (d:InternalDoc {doc_id: l.doc_id})
+                     UNWIND l.follows AS f MATCH (p:InternalDoc {doc_id: f.doc_id})
+                     MERGE (d)-[e:FOLLOWS]->(p) SET e.basis = f.basis""", lk=lk)
+            s.run("""UNWIND $us AS u
+                     CREATE (n:Unit {unit_key: u.key, org: u.org, hq: u.hq, name: u.name, source: 'synthetic-v1'})
+                     WITH n, u OPTIONAL MATCH (o:Organization {name: u.org})
+                     FOREACH (_ IN CASE WHEN o IS NULL THEN [] ELSE [1] END | MERGE (n)-[:PART_OF]->(o))
+                     WITH n, u UNWIND u.covers AS p MATCH (pl:Place {name: p})
+                     MERGE (n)-[c:COVERS]->(pl) SET c.date = u.date, c.doc_id = u.doc_id""",
+                  us=[{"key": u.key, "org": u.org, "hq": u.hq, "name": u.name, "covers": u.covers,
+                       "date": next((a.date for a in asg if a.unit_key == u.key), None),
+                       "doc_id": next((a.doc_id for a in asg if a.unit_key == u.key), None)} for u in units.values()])
+            s.run("""UNWIND $asg AS a
+                     MERGE (p:Person {person_key: a.org + '|' + a.name})
+                       ON CREATE SET p.name = a.name, p.org = a.org, p.source = 'synthetic-v1'
+                     WITH p, a MATCH (u:Unit {unit_key: a.unit_key})
+                     CREATE (p)-[:ASSIGNED {role: a.role, title: a.title, date: a.date, doc_id: a.doc_id,
+                                            chunk_id: a.chunk_id, office: a.office, mobile: a.mobile, email: a.email}]->(u)""",
+                  asg=[a.__dict__ for a in asg])
+            counts = s.run("""MATCH (n) WHERE n.source STARTS WITH 'synthetic'
+                              RETURN n.source AS src, labels(n)[0] AS label, count(*) AS n ORDER BY src, label""").data()
+            rels = s.run("""MATCH (a)-[r]->(b) WHERE a.source STARTS WITH 'synthetic'
+                            RETURN type(r) AS rel, count(*) AS n ORDER BY rel""").data()
+    finally:
+        drv.close()
+    for c in counts:
+        print(f"{c['src']} {c['label']} {c['n']}")
+    for r in rels:
+        print(f"관계 {r['rel']} {r['n']}")
+    print(f"조직 정보 규칙이 못 맞춘 것 {len(issues)}건 (check.py가 자세히 보여준다)")
+
+
+if __name__ == "__main__":
+    main()

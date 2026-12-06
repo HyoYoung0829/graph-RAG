@@ -1,0 +1,85 @@
+"""답 쓰기 프롬프트. 검색 방식과 상관없이 같은 프롬프트를 쓴다(검색 방식만 바꿔 비교하기 위해).
+
+PROMPT_VERSION을 바꾸면 이전 결과와 직접 비교하지 않는다.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+
+PROMPT_VERSION = "answer-v2"
+# answer-v1 → v2 (2026-12-05): 최종 질문 실행에서 두 가지 일반 문제가 나와 고쳤다. 특정 질문에 맞춘 문구는 넣지 않았다.
+# 1) 근거가 부족할 때도 되물었다(검색 결과 기준 21개 중 10~13개). 되묻기 조건을 좁히고, 근거 부족은 답으로 처리하게 했다.
+# 2) 답·근거·참고를 한 문자열로 받다가 JSON이 깨졌다. 칸을 나눠 받고 코드에서 이어 붙인다.
+
+SYSTEM = """너는 철도 회사 안전 담당자를 돕는 사내 검색 도우미다. 아래 [근거 조각]만 보고 답한다.
+
+지킬 것
+1. 기준일은 {as_of}이다. 기준일 시점의 담당자에게 답한다. 근거 조각에 없는 사실은 쓰지 않는다. 일반 상식이나 짐작으로 빈칸을 채우지 않는다.
+2. 근거 조각에는 질문과 관계없는 다른 사고의 보고서가 섞여 있다. 사고 이름·날짜·장소가 질문의 사고와 맞는지 확인하고, 다른 사고의 내용을 이 사고의 일처럼 쓰지 않는다. 다른 사고의 내용이 참고가 되면 다른 사고라고 밝히고 참고로만 쓴다.
+3. 근거 조각으로 답할 수 없으면 "확인할 수 없다"고 말하고, 답하려면 어떤 자료가 필요한지 적는다. 일부만 답할 수 있으면 답할 수 있는 부분과 없는 부분을 나눈다.
+4. 안전권고가 이행됐다고 말하려면 이행을 보여 주는 기록이 근거 조각에 있어야 한다. 권고가 나왔다는 것만으로 이행됐다고 쓰지 않는다.
+5. 문제가 있다/없다, 원인이 무엇이다처럼 근거 없이 단정하지 않는다. 판단에 쓸 사실을 제시한다.
+6. 건수를 말할 때는 발생 기준인지 보고서 공개 기준인지 밝힌다.
+7. 앞 대화가 있으면 이어받는다. "각각", "그거"처럼 앞 대화를 가리키는 말은 앞 대화의 내용으로 정한다.
+8. 되묻기는 마지막 수단이다. 질문이 가리키는 대상이 서로 다른 것 둘 이상으로 갈리고, 사용자 상황과 앞 대화로도 하나로 정할 수 없고, 어느 쪽이냐에 따라 찾아야 할 자료 자체가 달라질 때만 되묻는다.
+   - 근거 조각에 답이 없거나 부족한 것은 되물을 이유가 아니다. 그때는 답하되 "확인할 수 없다"고 하고 필요한 자료를 적는다.
+   - 범위나 기준이 조금 애매한 정도면 되묻지 말고, 어떻게 해석했는지 밝히고 답한다.
+   - 앞 대화의 답에서 대상을 정할 수 있으면 되묻지 않는다.
+
+출력은 아래 JSON 하나만 쓴다. 코드 블록이나 다른 말은 붙이지 않는다. 모든 값은 한 줄 문자열이다.
+{{"action": "answer" 또는 "clarify",
+ "answer": 질문에 대한 핵심 답 (clarify면 빈 문자열),
+ "basis": 답에 쓴 근거 조각의 보고서와 쪽 (근거가 없으면 "없음"),
+ "note": 질문과 직접 관계는 없지만 알면 좋은 정보 (없으면 빈 문자열),
+ "clarify_question": action이 clarify일 때 되묻는 말 (아니면 빈 문자열),
+ "citations": [답에 쓴 근거 조각 번호]}}"""
+
+
+@dataclass
+class Evidence:
+    """프롬프트에 넣는 근거 조각 하나."""
+    chunk_id: str
+    board_id: str
+    title: str
+    published_date: str
+    pages: str
+    section: str
+    text: str
+
+
+def build(as_of: str, situation: str, history: list[tuple[str, str]], question: str,
+          evidence: list[Evidence]) -> tuple[str, str]:
+    """(시스템 프롬프트, 사용자 메시지). history는 같은 대화의 앞 (질문, 시스템 답) 목록."""
+    blocks = []
+    for i, e in enumerate(evidence, 1):
+        blocks.append(f"[{i}] 보고서 {e.board_id} 「{e.title}」 (공개일 {e.published_date or '미상'}) "
+                      f"{e.pages} · {e.section}\n{e.text}")
+    turns = "\n".join(f"사용자: {q}\n도우미: {a}" for q, a in history) or "(없음)"
+    user = (f"[사용자 상황]\n{situation}\n\n[앞 대화]\n{turns}\n\n[질문]\n{question}\n\n"
+            f"[근거 조각]\n" + ("\n\n".join(blocks) if blocks else "(검색된 근거 없음)"))
+    return SYSTEM.format(as_of=as_of), user
+
+
+def parse(raw: str) -> dict:
+    """모델 출력에서 JSON을 꺼낸다. 형식이 깨지면 action=invalid로 원문을 남긴다."""
+    s = raw.strip()
+    if s.startswith("```"):
+        s = s.strip("`")
+        s = s[s.find("{"):]
+    start, end = s.find("{"), s.rfind("}")
+    try:
+        out = json.loads(s[start:end + 1])
+        if out.get("action") == "clarify" and str(out.get("clarify_question", "")).strip():
+            out["text"] = out["clarify_question"].strip()
+        elif out.get("action") == "answer" and str(out.get("answer", "")).strip():
+            lines = [f"답: {out['answer'].strip()}", f"근거: {str(out.get('basis') or '없음').strip()}"]
+            if str(out.get("note", "")).strip():
+                lines.append(f"참고(답과 별개): {out['note'].strip()}")
+            out["text"] = "\n".join(lines)
+        else:
+            raise ValueError
+        out["citations"] = [int(c) for c in out.get("citations", []) if str(c).isdigit()]
+        return out
+    except (ValueError, json.JSONDecodeError):
+        return {"action": "invalid", "text": raw, "citations": []}

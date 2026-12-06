@@ -1,0 +1,114 @@
+from app.graph.extract import Piece, verify
+from app.graph.meta import accident_date_from_text, places
+from app.graph.orgs import normalize
+
+
+def test_places_cuts_glued_words_and_skips_derail():
+    assert places("서울4호선 상계역구내 전동열차 충돌사고 중간 보고서") == {"서울4호선", "상계역"}
+    assert "탈선" not in " ".join(places("중앙선 도담역 구내 화물열차 탈선사고"))
+    assert places("경전선 완사역∼진주역간 화물열차 탈선사고") >= {"완사역", "진주역", "경전선"}
+
+
+def test_accident_date_prefers_weekday_time_and_skips_later_dates():
+    # 표지의 발생 일시가 본문의 앞선 사건(전날 매연 발생)보다 먼저 나온다(222948)
+    text = "2015. 04. 17. 열차탈선사고 2014. 4. 3.(목) 5시 12분경 위원회 2014년 4월 2일(수) 11:48경 매연"
+    assert accident_date_from_text(text, "2015-04-20") == ("2014-04-03", "본문 발생 일시")
+    assert accident_date_from_text("사고(2013. 8. 31) 2013. 12. 31.", "2013-12-31")[0] == "2013-08-31"
+    assert accident_date_from_text("2026년 9월 11일(금) 10시", "2026-09-11") == (None, "")
+
+
+def test_org_aliases_go_to_current_name():
+    assert normalize("한국철도시설공단에 대하여")[0] == "국가철도공단"
+    assert normalize("(주)성신양회")[0] == "성신양회"
+    assert normalize("서울메트로")[0] == "서울교통공사"
+    assert normalize("국토해양부")[0] == "국토교통부"
+
+
+def test_verify_drops_invented_text_and_fixes_chunk_number():
+    ps = [Piece("c1", 5, "3.2 사고원인", "사고 원인은 제한속도를 넘어 운행한 것으로 결정하였다."),
+          Piece("c2", 6, "4.1 공사에 대하여", "4.1.1 속도 관리 방안을 마련할 것")]
+    out, dropped = verify({
+        "causes": [{"id": "C1", "kind": "주원인", "text": "제한속도를 넘어 운행한 것", "chunk": 2},
+                   {"id": "C2", "kind": "기여요인", "text": "기관사가 졸았던 점이 확인됨", "chunk": 1}],
+        "recommendations": [{"id": "R1", "number": "4.1.1", "recipients": ["한국철도공사"],
+                             "text": "속도 관리 방안을 마련할 것", "chunk": 2}],
+        "links": [{"rec": "R1", "cause": "C1", "basis": "속도"}, {"rec": "R1", "cause": "C2", "basis": "x"}]}, ps)
+    assert [c["id"] for c in out["causes"]] == ["C1"] and out["causes"][0]["chunk_id"] == "c1"
+    assert len(out["links"]) == 1 and any("C2" in d for d in dropped)
+
+
+def test_verify_merges_sub_items_with_same_number():
+    ps = [Piece("c1", 9, "4.안전권고 > 4.2 한국철도공사에 대하여", "4.2.1 다음을 개선할 것 ① 출입문을 설치할 것 ② 경보를 강화할 것"),
+          Piece("c2", 8, "3.2 사고원인", "원인은 이동 경로 설정이 부적정한 것으로 결정")]
+    out, _ = verify({
+        "causes": [{"id": "C1", "kind": "주원인", "text": "이동 경로 설정이 부적정한 것", "chunk": 2}],
+        "recommendations": [
+            {"id": "R1", "number": "4.2.1", "recipients": ["한국철도공사"], "text": "① 출입문을 설치할 것", "chunk": 1},
+            {"id": "R2", "number": "4.2.1", "recipients": ["한국철도공사"], "text": "② 경보를 강화할 것", "chunk": 1}],
+        "links": [{"rec": "R1", "cause": "C1", "basis": "a"}, {"rec": "R2", "cause": "C1", "basis": "b"}]}, ps)
+    assert len(out["recommendations"]) == 1 and len(out["recommendations"][0]["parts"]) == 2
+    assert out["links"] == [{"rec": "R1", "cause": "C1", "basis": "a"}]
+
+
+def test_places_operator_and_line():
+    from app.graph import places
+    assert places.operator("분석 한국철도공사 경부선 부산역구내 KTX고속열차 충돌사고") == "한국철도공사"
+    assert places.operator("서울메트로 4호선 당고개역 전동열차 탈선사고") == "서울교통공사"
+    assert places.operator("서울 7호선 수락산역 ～ 도봉산역간 전동열차 탈선사고") == "서울교통공사"
+    assert places.operator("서울9호선 김포공항역 구내 레일연마차 탈선사고") == "서울시메트로9호선"
+    assert places.operator("중앙선 원덕역～양평역간 시험운전열차 충돌사고 조사보고서") == "한국철도공사"
+    assert places.operator("(주)에스알 경부고속선 대전조차장역 구내 SRT열차 탈선사고") == "에스알"
+    assert places.line_name("제2호선") == "2호선"
+    assert places.line_name("부산교통공사1호선") == "1호선"
+    assert places.line_name("탈선") is None
+    _, pl, li = places.build([
+        {"incident_id": "I1", "title": "서울메트로 제2호선 신도림역 전동열차 탈선사고", "line": "제2호선"},
+        {"incident_id": "I2", "title": "부산교통공사1호선 시청역구내 전동열차 화재사고", "line": "부산교통공사1호선"}])
+    assert {l["line_id"] for l in li} == {"서울교통공사 2호선", "부산교통공사 1호선"}
+    assert [p["place"] for p in pl] == ["시청역", "신도림역"]
+
+
+def test_vehicle_class_rules():
+    from app.graph.facts import vehicle_class
+    assert vehicle_class("EL8508호", "기관차(EL8508호) + 화물 20량", "화물") == "8500호대 기관차"
+    assert vehicle_class("KTX-산천Ⅱ형식", "", "고속") == "KTX-산천"
+    assert vehicle_class("RM0053", "RM0053+ 장대 트롤리 15량", "작업·장비") is None
+    assert vehicle_class("", "", "화물") is None
+
+
+def test_facts_verify_drops_unsupported():
+    from app.graph.extract import Piece
+    from app.graph.facts import verify
+    ps = [Piece("c1", 1, "개요", "제3223호 화물열차(EL8508호+시멘트 빈차 20량)가 용산역 구내로 진입하던 중 탈선하였다.")]
+    causes = [{"id": "C1", "kind": "주원인", "text": "빈 화차가 급곡선을 운행하며 차륜이 레일을 타고 오른 것"}]
+    out = {"vehicles": [
+        {"id": "V1", "role": "사고 열차", "train_no": "3223", "train_type": "화물", "model": "EL8508호", "formation": "",
+         "text": "제3223호 화물열차(EL8508호+시멘트 빈차 20량)가 용산역 구내로 진입하던 중", "chunk": 9},
+        {"id": "V2", "role": "충돌 상대", "train_no": "1", "train_type": "고속", "model": "", "formation": "",
+         "text": "지어낸 문장이 원문에 없다", "chunk": 1}],
+        "cause_types": [{"cause": "C1", "types": ["선로", "엉뚱한 유형"], "equipment": ["차륜", "없는 설비"]}]}
+    clean, dropped = verify(out, ps, causes)
+    assert [v["id"] for v in clean["vehicles"]] == ["V1"]
+    assert clean["vehicles"][0]["chunk"] == 1 and clean["vehicles"][0]["vehicle_class"] == "8500호대 기관차"
+    assert clean["cause_types"] == [{"cause": "C1", "types": ["선로"], "equipment": ["차륜"]}]
+    assert len(dropped) == 2
+
+
+def test_facts_verify_repairs_reworded_evidence_by_train_no():
+    from app.graph.extract import Piece
+    from app.graph.facts import verify
+    ps = [Piece("c1", 1, "개요", "2019년 3월 14일 철암역을 출발한 제3398호 화물열차(이하 '사고열차')가 운행 중 탈선하였다.")]
+    out = {"vehicles": [{"id": "V1", "role": "사고 열차", "train_no": "3398", "train_type": "화물", "model": "",
+                         "formation": "디젤기관차(DL7412) + 화차", "text": "철암역을 출발하여 운행 중이던 제3398호 화물열차가 탈선", "chunk": 1}],
+           "cause_types": []}
+    clean, _ = verify(out, ps, [])
+    v = clean["vehicles"][0]
+    assert "제3398호" in v["text"] and v["text"] in ps[0].text
+    assert v["formation"] == "" and v["model"] == ""  # DL7412는 원문에 없으므로 살리지 않는다
+
+
+def test_range_start_station_gets_suffix():
+    from app.graph.places import range_starts
+    assert range_starts("한국철도공사 중앙선 북영천-화산역 사이 화물열차 탈선사고") == {"북영천역"}
+    assert range_starts("서울메트로 전동열차 과천선 범계～금정역간 탈선") == {"범계역"}
+    assert range_starts("한국철도공사 경부선 용산역 구내 화물열차 탈선") == set()
