@@ -272,9 +272,31 @@ class Evidence(BaseModel):
     text: str
 
 
+class ClaimTag(BaseModel):
+    kind: Literal["updated", "interim", "followup"] = Field(
+        description="updated 최종보고서 근거(중간보고서가 먼저 있음), interim 중간보고서 근거(최종 미공개), followup 사내 후속 기록 근거")
+    label: str = Field(description="화면 표시 글(갱신, 중간보고서 기준, 새로 확인)")
+    detail: str = Field(description="마우스를 올리면 보여 줄 뜻 설명")
+
+
+class Claim(BaseModel):
+    text: str = Field(description="답의 문장 하나")
+    citations: list[int] = Field(description="이 문장의 근거 번호(Evidence.index)")
+    incident_ids: list[str] = Field(description="인용한 보고서의 사고 ID")
+    tags: list[ClaimTag]
+
+
+class Pending(BaseModel):
+    item: str = Field(description="근거로 단정할 수 없는 내용")
+    reason: str = Field(description="왜 단정할 수 없는지")
+    needed: str = Field(description="확인하려면 필요한 자료")
+
+
 class AskResponse(BaseModel):
     action: Literal["answer", "clarify", "invalid"]
-    answer: str
+    answer: str = Field(description="답 문장을 이은 글. claims가 있으면 claims의 text를 이은 것이다")
+    claims: list[Claim] = Field(default_factory=list, description="답을 문장 단위로 나눈 것(answer-v3)")
+    pending: list[Pending] = Field(default_factory=list, description="단정할 수 없어 따로 뗀 내용(answer-v3)")
     basis: str
     note: str
     clarify_question: str

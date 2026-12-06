@@ -89,8 +89,10 @@ class Runner:
                 """MATCH (d:InternalDoc)-[:HAS_CHUNK]->(c:Chunk)
                    RETURN c.chunk_id AS id, c.text AS text, d.doc_no AS doc_no, d.date AS date, d.title AS title,
                           d.kind AS kind, d.source AS source""").data()}
-            self.report_incident = {r["rep"]: r["inc"] for r in s.run(
-                "MATCH (r:Report)-[:ABOUT]->(i:Incident) RETURN r.report_id AS rep, i.incident_id AS inc")}
+            self.reports = {r["rep"]: r for r in s.run(
+                "MATCH (r:Report)-[:ABOUT]->(i:Incident) RETURN r.report_id AS rep, i.incident_id AS inc, "
+                "r.report_kind AS kind").data()}
+            self.report_incident = {k: r["inc"] for k, r in self.reports.items()}
 
     # --- 가지 입력 ---
     def seed(self, text: str, as_of: str) -> tuple[lk.Linked, list[dict], bool]:
@@ -276,6 +278,51 @@ def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, publishe
     return ev + chunks
 
 
+def _day(d: str | None) -> str:
+    return d.replace("-", ".") if d else "날짜 미상"
+
+
+def claim_marks(runner: Runner, cites: list[int], ev: list[P.Evidence], as_of: str, published: dict) -> dict:
+    """문장이 인용한 근거로 그 문장의 사고와 표시를 정한다(answer-v3). 두 기준일을 비교하지 않고 그 문장의 근거만 본다.
+
+    - updated(갱신): 최종보고서 근거이고, 같은 사고의 중간보고서가 먼저 공개돼 있다. 중간 발표와 내용이 다를 수 있다.
+    - interim(중간보고서 기준): 중간보고서 근거이고, 기준일까지 그 사고의 최종보고서가 공개되지 않았다. 바뀔 수 있다.
+    - followup(새로 확인): 조사보고서 뒤에 작성된 사내 후속 기록(합성 자료)을 근거로 한다.
+    """
+    incidents, tags = [], {}
+    for n in cites:
+        if not 1 <= n <= len(ev):
+            continue
+        e = ev[n - 1]
+        if e.chunk_id in runner.internal:
+            d = runner.internal[e.chunk_id]
+            tags.setdefault("followup", {
+                "kind": "followup", "label": "새로 확인",
+                "detail": f"조사보고서가 아니라 그 뒤 사내에서 작성한 후속 기록({d['kind']} {d['doc_no'] or ''}, "
+                          f"{_day(d['date'])} 작성)으로 확인한 내용입니다. 조사보고서에는 없는 내용입니다."})
+            continue
+        rep = runner.reports.get(e.board_id)
+        if not rep:
+            continue
+        if rep["inc"] not in incidents:
+            incidents.append(rep["inc"])
+        sib = [(k, r["kind"], published.get(k)) for k, r in runner.reports.items()
+               if r["inc"] == rep["inc"] and published.get(k) and published[k] <= as_of]
+        interim = [s for s in sib if s[1] == "중간"]
+        if rep["kind"] == "최종" and interim:
+            first = min(s[2] for s in interim)
+            tags.setdefault("updated", {
+                "kind": "updated", "label": "갱신",
+                "detail": f"이 사고는 중간보고서({_day(first)} 공개)가 먼저 나왔고, 이 문장은 그 뒤 나온 "
+                          f"최종보고서({_day(published.get(e.board_id))} 공개)를 근거로 합니다. 중간보고서와 내용이 다를 수 있습니다."})
+        elif rep["kind"] == "중간" and not any(s[1] == "최종" for s in sib):
+            tags.setdefault("interim", {
+                "kind": "interim", "label": "중간보고서 기준",
+                "detail": f"기준일({_day(as_of)})까지 이 사고의 최종보고서가 공개되지 않아 중간보고서"
+                          f"({_day(published.get(e.board_id))} 공개)를 근거로 합니다. 최종보고서에서 바뀔 수 있습니다."})
+    return {"incident_ids": incidents, "tags": list(tags.values())}
+
+
 def last_conditions(traces: list[dict]) -> dict:
     """가지 기록에서 마지막으로 정한 T2C 조건(넘길 칸만)."""
     for tr in reversed(traces):
@@ -334,7 +381,7 @@ def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue
             ids = [e.chunk_id for e in ev]
             system, user = P.build(r["as_of"], situation, history, question, ev)
             rec = answer_call(gen, system, user)
-            out = P.parse(rec["raw"])
+            out = P.parse(rec["raw"], ev)
             checked = None
             if verify:  # 8단계 검증(verify/check.py): 근거와 대조해 문제가 있으면 한 번 고쳐 쓴다
                 checked = verify_and_revise(lambda s_, u_: answer_call(gen, s_, u_), r["as_of"], situation, history,

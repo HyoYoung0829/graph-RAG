@@ -119,7 +119,7 @@ def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue
             ev = _evidence(ret, ids, published)
             system, user = P.build(r["as_of"], situation, history, question, ev)
             rec = _call(gen, system, user)
-            out = P.parse(rec["raw"])
+            out = P.parse(rec["raw"], ev)
             cited = [ids[i - 1] for i in out["citations"] if 1 <= i <= len(ids)]
             turns.append({"question": question, "query": query, "candidates": ids,
                           "candidate_reports": [ret.owner[c] for c in ids], "action": out["action"],

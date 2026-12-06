@@ -1166,7 +1166,24 @@
      },
      "answer": {
       "type": "string",
-      "title": "Answer"
+      "title": "Answer",
+      "description": "답 문장을 이은 글. claims가 있으면 claims의 text를 이은 것이다"
+     },
+     "claims": {
+      "items": {
+       "$ref": "#/components/schemas/Claim"
+      },
+      "type": "array",
+      "title": "Claims",
+      "description": "답을 문장 단위로 나눈 것(answer-v3)"
+     },
+     "pending": {
+      "items": {
+       "$ref": "#/components/schemas/Pending"
+      },
+      "type": "array",
+      "title": "Pending",
+      "description": "단정할 수 없어 따로 뗀 내용(answer-v3)"
      },
      "basis": {
       "type": "string",
@@ -1423,6 +1440,77 @@
      "text"
     ],
     "title": "Chunk"
+   },
+   "Claim": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text",
+      "description": "답의 문장 하나"
+     },
+     "citations": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Citations",
+      "description": "이 문장의 근거 번호(Evidence.index)"
+     },
+     "incident_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Incident Ids",
+      "description": "인용한 보고서의 사고 ID"
+     },
+     "tags": {
+      "items": {
+       "$ref": "#/components/schemas/ClaimTag"
+      },
+      "type": "array",
+      "title": "Tags"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "citations",
+     "incident_ids",
+     "tags"
+    ],
+    "title": "Claim"
+   },
+   "ClaimTag": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "updated",
+       "interim",
+       "followup"
+      ],
+      "title": "Kind",
+      "description": "updated 최종보고서 근거(중간보고서가 먼저 있음), interim 중간보고서 근거(최종 미공개), followup 사내 후속 기록 근거"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label",
+      "description": "화면 표시 글(갱신, 중간보고서 기준, 새로 확인)"
+     },
+     "detail": {
+      "type": "string",
+      "title": "Detail",
+      "description": "마우스를 올리면 보여 줄 뜻 설명"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "label",
+     "detail"
+    ],
+    "title": "ClaimTag"
    },
    "EvaluationCase": {
     "properties": {
@@ -2324,6 +2412,32 @@
      "page_size"
     ],
     "title": "Page[ReportRow]"
+   },
+   "Pending": {
+    "properties": {
+     "item": {
+      "type": "string",
+      "title": "Item",
+      "description": "근거로 단정할 수 없는 내용"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason",
+      "description": "왜 단정할 수 없는지"
+     },
+     "needed": {
+      "type": "string",
+      "title": "Needed",
+      "description": "확인하려면 필요한 자료"
+     }
+    },
+    "type": "object",
+    "required": [
+     "item",
+     "reason",
+     "needed"
+    ],
+    "title": "Pending"
    },
    "Recipient": {
     "properties": {
