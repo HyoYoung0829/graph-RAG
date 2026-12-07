@@ -1,0 +1,127 @@
+{
+  "judge": "claude-sonnet",
+  "generator_differs": true,
+  "blind": "ids only",
+  "items": {
+    "merged/vd-01": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-02": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-03": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-04": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-05": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-06": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-07": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-08": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-09": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-10": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-11": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "이행 미확정 결론은 맞으나 미흡 항목 이름이 기준(처리함 출력·온도 허용오차)과 다르고 제출기한 언급 없음"
+    },
+    "merged/vd-12": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-13": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-14": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "1~4 기록 없음, 5~7 점검 전 구조는 맞으나 5~7번 작업 내용(모터카·트롤리·시방서)을 특정하지 못하고 분기기 결선부를 작업 대상으로 나열"
+    },
+    "merged/vd-15": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "완료 아님 결론과 계량기 교정 미흡은 맞으나 2호차 마모판 미흡과 1번 항목 이행 기록 없음을 빠뜨림"
+    },
+    "merged/vd-16": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-17": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-18": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-19": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-20": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-21": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-22": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-23": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "merged/vd-24": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    }
+  }
+}
