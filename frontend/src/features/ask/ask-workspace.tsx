@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { api, unwrap, type AskRequest, type EvaluationQuestion } from "@/api/client";
 import { cn } from "@/components/ui/cn";
 import { useResource } from "@/components/use-resource";
-import { formatDate, today } from "@/domain/labels";
+import { ANSWERABILITY_NAME, asOfLabel, formatDate, isPastAsOf, today } from "@/domain/labels";
 
 import { AskForm, type AskDraft } from "./ask-form";
 import { BotMark } from "./bot-mark";
@@ -33,6 +33,11 @@ function emptyDraft(): AskDraft {
 
 /** 평가 질문지의 대표 상황 셋. 질문 ID 앞부분(s1·s2·s3)으로 나눈다. */
 const EXAMPLES_PER_SCENARIO = 4;
+
+/** 평가 질문지의 답할 수 있는 정도(A~D). 예시가 '모른다고 해야 맞는' 질문인지 미리 알려 준다. */
+const EXPECT_NAME: Record<string, string> = { A: "답할 수 있음", B: "일부만 답함", C: "자료 없음 · 보류가 정답", D: "단정하지 않아야 함" };
+const EXPECT_TONE: Record<string, string> = { A: "bg-supported-soft text-supported", B: "bg-action-soft text-action", C: "bg-sunken text-ink-muted", D: "bg-sunken text-ink-muted" };
+const EXPECT_ORDER: Record<string, number> = { A: 0, B: 1, C: 2, D: 3 };
 const SCENARIOS: Record<string, string> = { s1: "새 사고 직후", s2: "신규 설비 도입 검토", s3: "안전회의 준비" };
 
 /** 예시는 상황 문장을 질문 앞에 붙여 한 문장으로 묻는다. 상황 칸을 따로 쓰지 않아도 된다는 것을 보여 준다. */
@@ -51,6 +56,8 @@ function ExampleCards({ onPick }: { onPick: (question: EvaluationQuestion) => vo
     const key = question.question_id.split("-")[0];
     groups.set(key, [...(groups.get(key) ?? []), question]);
   }
+  // 답할 수 있는 질문을 위로 올린다.
+  for (const items of groups.values()) items.sort((a, b) => (EXPECT_ORDER[a.answerability] ?? 9) - (EXPECT_ORDER[b.answerability] ?? 9));
   return (
     <div className="grid gap-3 md:grid-cols-3">
       {[...groups].map(([key, items]) => (
@@ -65,7 +72,13 @@ function ExampleCards({ onPick }: { onPick: (question: EvaluationQuestion) => vo
                   title={`기준일 ${formatDate(question.as_of)}`}
                   className="group flex w-full items-start gap-2 rounded-xl bg-surface px-3 py-2.5 text-left text-[0.8125rem] leading-5 shadow-[var(--shadow-card)] ring-1 ring-line transition-colors hover:bg-action-soft/60 hover:ring-action/30"
                 >
-                  <span className="min-w-0 flex-1">{exampleText(question)}</span>
+                  <span className="min-w-0 flex-1">
+                    {exampleText(question)}
+                    <span className="mt-1.5 flex flex-wrap gap-1 text-[0.6875rem]">
+                      <span className={cn("tabular rounded px-1.5 py-0.5", isPastAsOf(question.as_of) ? "bg-unresolved-soft text-unresolved" : "bg-sunken text-ink-muted")}>{asOfLabel(question.as_of)}</span>
+                      <span className={cn("rounded px-1.5 py-0.5", EXPECT_TONE[question.answerability] ?? "bg-sunken text-ink-muted")}>{EXPECT_NAME[question.answerability] ?? ANSWERABILITY_NAME[question.answerability] ?? question.answerability}</span>
+                    </span>
+                  </span>
                   <ArrowUpRight className="mt-0.5 size-3.5 shrink-0 text-ink-subtle group-hover:text-action" aria-hidden />
                 </button>
               </li>
@@ -96,7 +109,8 @@ function Welcome({ form, onPick }: { form: React.ReactNode; onPick: (question: E
         {form}
       </div>
       <section aria-labelledby="examples-heading" className="space-y-3">
-        <h2 id="examples-heading" className="text-center text-xs font-semibold text-ink-subtle">이렇게 물어보세요 · 누르면 그 질문의 기준일로 바로 묻습니다</h2>
+        <h2 id="examples-heading" className="text-center text-xs font-semibold text-ink-subtle">이렇게 물어보세요 · 평가 질문지의 질문이며, 누르면 그 질문의 시점으로 바로 묻습니다</h2>
+        <p className="text-center text-[0.6875rem] text-ink-subtle">&ldquo;보류가 정답&rdquo;인 질문은 그 시점에 자료가 없어, 지어내지 않고 모른다고 하는지 보는 질문입니다.</p>
         <ExampleCards onPick={onPick} />
       </section>
       <Collection className="lg:hidden" />
@@ -363,6 +377,15 @@ function ChatWorkspace() {
             <Welcome form={form} onPick={(question) => send({ question: exampleText(question), as_of: question.as_of, context: "", method: draft.method, verify: draft.verify }, [])} />
           ) : (
             <div className="mx-auto w-full max-w-3xl space-y-8 pb-8">
+              {isPastAsOf(conversationAsOf) && (
+                <div role="note" className="sticky top-2 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-unresolved-soft px-4 py-2.5 text-xs leading-5 text-ink shadow-[var(--shadow-card)] ring-1 ring-unresolved-line">
+                  <History className="size-4 shrink-0 text-unresolved" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <strong className="font-semibold text-unresolved">과거 시점 대화 · {formatDate(conversationAsOf)}</strong> 그날까지 공개된 보고서와 작성된 사내 문서만으로 답합니다. 그 뒤에 나온 자료는 보지 않습니다.
+                  </span>
+                  <button type="button" onClick={newConversation} disabled={pending} className="shrink-0 font-semibold text-action hover:underline disabled:opacity-50">오늘 기준으로 새 대화</button>
+                </div>
+              )}
               {turns.map((turn) => (
                 <div key={turn.id} id={`turn-${turn.id}`} className="scroll-mt-28 lg:scroll-mt-6">
                   <TurnView

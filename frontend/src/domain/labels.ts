@@ -188,3 +188,14 @@ export function sharedName(feature: string) {
   const prefix = SHARED_PREFIX[feature.slice(0, at)];
   return prefix ? `${prefix} ${feature.slice(at + 1)}` : feature;
 }
+
+/** 기준일이 오늘보다 앞인가. 과거 시점 질문은 그날까지 공개된 자료만 쓴다. */
+export function isPastAsOf(asOf: string | null | undefined) {
+  return Boolean(asOf) && asOf! < today();
+}
+
+/** 기준일을 사람이 읽는 말로: 오늘이면 "오늘 기준", 아니면 "2025. 11. 6. 시점". */
+export function asOfLabel(asOf: string | null | undefined) {
+  if (!asOf) return "기준일 없음";
+  return asOf === today() ? "오늘 기준" : `${formatDate(asOf)} 시점`;
+}

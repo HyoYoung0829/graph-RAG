@@ -7,7 +7,7 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { AskRequest, AskResponse } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/components/ui/cn";
-import { branchName, formatDate, formatSeconds } from "@/domain/labels";
+import { branchName, formatSeconds, asOfLabel, isPastAsOf } from "@/domain/labels";
 import { graphHref } from "@/features/knowledge/shared";
 
 import { BotMark } from "./bot-mark";
@@ -213,7 +213,7 @@ function UserBubble({ request }: { request: AskRequest }) {
     <div className="flex flex-col items-end gap-1 pl-8 sm:pl-16">
       <p className="max-w-full whitespace-pre-wrap rounded-2xl rounded-tr-md bg-primary px-4 py-2.5 text-[0.9375rem] leading-6 text-white">{request.question}</p>
       <p className="flex max-w-full flex-wrap justify-end gap-x-2 gap-y-0.5 text-[0.6875rem] text-ink-subtle">
-        <span className="tabular">기준일 {formatDate(request.as_of)}</span>
+        <span className={cn("tabular", isPastAsOf(request.as_of) && "font-semibold text-unresolved")}>{asOfLabel(request.as_of)}</span>
         {request.context && <span className="max-w-[16rem] truncate" title={request.context}>상황: {request.context}</span>}
         {request.method === "vector" && <span>문서 검색만</span>}
         {request.verify && <span>검증기</span>}
