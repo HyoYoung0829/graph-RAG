@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-PROMPT_VERSION = "answer-v3"
+PROMPT_VERSION = "answer-v5"
 # answer-v4 (2026-12-07, 시험만): 같은 근거 안에서 배경·원인→권고·후속 조치·사용자 상황을 덧붙이게 했다. 개발용 블라인드 선호는
 # v4가 높았으나 치명 1건(vd-17)이 생겼다. 2회차에 하위 질문 규칙을 더해 vd-17은 고쳤지만 vd-03에서 다른 사고를 섞는
 # 경계 오류가 나와 기본값으로 바꾸지 않았다. docs/research/answer_claims.md
@@ -87,7 +87,15 @@ _OUTPUT_V4 = """
  "clarify_question": action이 clarify일 때 되묻는 말 (아니면 빈 문자열)}}
 clarify면 claims와 pending은 빈 목록이다."""
 
-SYSTEMS = {"answer-v2": _RULES + _OUTPUT_V2, "answer-v3": _RULES + _OUTPUT_V3, "answer-v4": _RULES + _OUTPUT_V4}
+_V5 = """
+10. 보고서 번호가 명시된 질문은 각 근거에 표시된 공식 보고서 번호를 대조한다. 요구된 보고서가 없으면 다른 보고서로 대체하지 말고 보류한다.
+11. 집계 건수에는 대상, 기간, 발생일·공개일 기준과 기준일까지 공개된 자료만의 결과라는 범위를 같은 문장에 적는다.
+12. 사실을 담는 참고도 반드시 인용을 단 claims에 넣고 다른 사고라면 명확히 구분한다. note는 빈 문자열로 둔다.
+13. 검색 결과에 없다는 사실과 실제 기록이 존재하지 않는다는 사실을 구별한다. 권고별 적용 범위가 불명인 문서는 해당 권고의 작업이나 점검으로 단정하지 않는다. 후속 문서에 적힌 사실은 근거와 함께 설명할 수 있으나 해당 권고의 이행 사실이라고 추정하지 않는다. '적용 범위 미확인'은 검색 시스템의 연결 상태이지 문서에 적힌 내용이 아니다. 문서가 그렇게 명시했다고 말하지 않는다.
+14. 집계의 발생연도 미상이나 일부 생략이 있으면 해당 연도에 0건이라고 단정하지 않는다.
+"""
+SYSTEMS = {"answer-v2": _RULES + _OUTPUT_V2, "answer-v3": _RULES + _OUTPUT_V3, "answer-v4": _RULES + _OUTPUT_V4,
+           "answer-v5": _RULES + _OUTPUT_V3 + _V5}
 SYSTEM = SYSTEMS[PROMPT_VERSION]
 
 
@@ -101,6 +109,7 @@ class Evidence:
     pages: str
     section: str
     text: str
+    report_no: str = ""
 
 
 def build(as_of: str, situation: str, history: list[tuple[str, str]], question: str,
@@ -108,7 +117,8 @@ def build(as_of: str, situation: str, history: list[tuple[str, str]], question: 
     """(시스템 프롬프트, 사용자 메시지). history는 같은 대화의 앞 (질문, 시스템 답) 목록."""
     blocks = []
     for i, e in enumerate(evidence, 1):
-        blocks.append(f"[{i}] 보고서 {e.board_id} 「{e.title}」 (공개일 {e.published_date or '미상'}) "
+        official = f" · 공식 보고서 번호 {e.report_no}" if e.report_no else ""
+        blocks.append(f"[{i}] 보고서 {e.board_id}{official} 「{e.title}」 (공개일 {e.published_date or '미상'}) "
                       f"{e.pages} · {e.section}\n{e.text}")
     turns = "\n".join(f"사용자: {q}\n도우미: {a}" for q, a in history) or "(없음)"
     user = (f"[사용자 상황]\n{situation}\n\n[앞 대화]\n{turns}\n\n[질문]\n{question}\n\n"
@@ -145,17 +155,27 @@ def basis_of(citations: list[int], evidence: list[Evidence] | None) -> str:
 
 def _v3(out: dict, evidence: list[Evidence] | None) -> dict:
     """answer-v3 출력(claims, pending)을 정리하고 예전 칸(answer, basis, citations, text)을 채운다."""
-    n = len(evidence) if evidence else None
+    n = len(evidence) if evidence is not None else None
     claims = []
+    unsupported = []
     for c in out.get("claims") or []:
         if isinstance(c, str):
             c = {"text": c, "citations": []}
         if not isinstance(c, dict) or not _line(c.get("text")):
             continue
         cites = [x for x in _nums(c.get("citations")) if n is None or 1 <= x <= n]
+        if evidence is not None and not cites:
+            unsupported.append({"item": "근거가 확인되지 않은 답변 내용", "reason": "답변에 유효한 근거 번호가 없습니다.",
+                                "needed": "관련 원문과 해당 문장의 근거"})
+            continue
         claims.append({"text": _line(c["text"]), "citations": list(dict.fromkeys(cites))})
     pending = [{"item": _line(p.get("item")), "reason": _line(p.get("reason")), "needed": _line(p.get("needed"))}
                for p in out.get("pending") or [] if isinstance(p, dict) and _line(p.get("item"))]
+    pending.extend(unsupported)
+    if evidence is not None and _line(out.get("note")):
+        pending.append({"item": "추가 참고 내용", "reason": "참고 내용에 문장별 근거가 없습니다.",
+                        "needed": "관련 원문과 참고 내용의 근거"})
+        out["note"] = ""
     citations = list(dict.fromkeys(x for c in claims for x in c["citations"]))
     answer = " ".join(c["text"] for c in claims) or ("확인할 수 없다." if pending else "")
     out.update(claims=claims, pending=pending, citations=citations, answer=answer,
@@ -184,7 +204,7 @@ def parse(raw: str, evidence: list[Evidence] | None = None) -> dict:
         if out.get("action") == "clarify" and str(out.get("clarify_question", "")).strip():
             out["text"] = out["clarify_question"].strip()
             if v3:
-                out.update(claims=[], pending=[])
+                out.update(claims=[], pending=[], citations=[], answer="", basis="없음", note="")
         elif out.get("action") == "answer" and str(out.get("answer", "")).strip():
             lines = [f"답: {out['answer'].strip()}"]
             for p in out.get("pending") or []:

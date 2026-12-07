@@ -134,7 +134,7 @@ def test_ready_failure_leaves_service_retryable(monkeypatch):
         calls.append(1)
         raise RuntimeError("임베딩 서버 없음")
     monkeypatch.setattr(A, "Runner", lambda drv, ret: object())
-    monkeypatch.setattr(A, "Retriever", lambda drv: None)
+    monkeypatch.setattr(A, "Retriever", lambda drv, **kwargs: None)
     monkeypatch.setattr(A, "Router", broken_router)
     for _ in range(2):
         try:

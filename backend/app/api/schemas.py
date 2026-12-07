@@ -146,7 +146,8 @@ class ReportPdf(BaseModel):
     page_count: int | None
 
 
-RecStatus = Literal["기록 없음", "계획만 있음", "작업 기록, 점검 전", "미흡 판정", "재조치 중", "점검 적합(점검 범위만 확인)"]
+RecStatus = Literal["기록 없음", "계획만 있음", "작업 기록, 점검 전", "미흡 판정", "재조치 중", "점검 적합(점검 범위만 확인)",
+                    "후속 문서 범위 확인 필요"]
 
 
 class TimelineDoc(BaseModel):

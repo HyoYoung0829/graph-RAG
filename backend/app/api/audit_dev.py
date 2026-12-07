@@ -16,13 +16,14 @@ def main() -> None:
     sys.stdout.reconfigure(encoding='utf-8')
     parser = argparse.ArgumentParser()
     parser.add_argument('--ids', nargs='*')
+    parser.add_argument('--output', help='결과 파일 경로. 미지정 시 기본 개발용 파일')
     args = parser.parse_args()
     path = ROOT / 'evaluation/datasets/verify_dev_written.jsonl'
     rows = [json.loads(x) for x in path.read_text(encoding='utf-8').splitlines() if x.strip()]
     if args.ids:
         rows = [r for r in rows if r['id'] in args.ids]
     suffix = '_subset' if args.ids is not None else ''
-    out = ROOT / f'evaluation/results/chatbot_audit_dev{suffix}.jsonl'
+    out = ROOT / args.output if args.output else ROOT / f'evaluation/results/chatbot_audit_dev{suffix}.jsonl'
     drv = driver()
     try:
         service = AskService(drv)

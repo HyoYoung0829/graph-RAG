@@ -54,6 +54,7 @@ class Linked:
     accident_types: list[str] = field(default_factory=list)
     freight: bool = False
     dates: list[str] = field(default_factory=list)   # 글에 적힌 날짜(YYYY-MM-DD). 사고 발생일과 맞춰 본다
+    date_prefixes: list[str] = field(default_factory=list)  # 기준일로 해석한 상대 연월
 
     def empty(self) -> bool:
         return not (self.places or self.orgs or self.lines or self.classes or self.reports)
@@ -94,7 +95,7 @@ def _surface_forms(cat: Catalog) -> list[tuple[str, str, str]]:
     return sorted(forms, key=lambda f: -len(f[0]))
 
 
-def link(text: str, cat: Catalog) -> Linked:
+def link(text: str, cat: Catalog, as_of: str | None = None, date_text: str | None = None) -> Linked:
     out = Linked()
     taken: list[tuple[int, int]] = []
     for surface, kind, value in _surface_forms(cat):
@@ -118,6 +119,13 @@ def link(text: str, cat: Catalog) -> Linked:
             out.accident_types.append(t)
     out.freight = any(w in text for w in FREIGHT_WORDS)
     out.dates = sorted(set(re.findall(r"20\d\d-\d\d-\d\d", text)))
+    current = date_text if date_text is not None else text
+    # 공개 시점의 상대 날짜는 사고 발생일로 오해하지 않는다.
+    if as_of and "사고" in current and not any(w in current for w in ("공개", "발표", "발행", "공표")):
+        for when, month in re.findall(r"(작년|올해|재작년)\s*(\d{1,2})월", current):
+            if 1 <= int(month) <= 12:
+                year = int(as_of[:4]) - {"올해": 0, "작년": 1, "재작년": 2}[when]
+                out.date_prefixes.append(f"{year:04d}-{int(month):02d}")
     return out
 
 
@@ -151,7 +159,7 @@ def candidate_incidents(drv, linked: Linked, as_of: str | None = None, limit: in
                      as_of=as_of).data()
     for r in rows:
         type_hit = bool(r["type"]) and any(t in r["type"] for t in linked.accident_types)
-        r["date_match"] = r["date"] in linked.dates
+        r["date_match"] = r["date"] in linked.dates or bool(r["date"] and any(r["date"].startswith(p) for p in linked.date_prefixes))
         r["score"] = (2 * len(r["places"]) + 3 * r["date_match"] + 3 * len(r["reports"]) + len(r["orgs"]) + len(r["lines"])
                       + type_hit + (linked.freight and bool(r["freight"])))
     return pin(rows)[:limit]
@@ -174,7 +182,7 @@ def pinned(c: dict | None) -> bool:
 
 def target_missing(linked: Linked, candidates: list[dict]) -> bool:
     """글이 특정 날짜의 사고를 가리키는데 그 사고가 후보에 없다(기준일에 아직 보고서가 없음 등)."""
-    return bool(linked.dates) and not any(c["date_match"] for c in candidates)
+    return bool(linked.dates or linked.date_prefixes) and not any(c["date_match"] for c in candidates)
 
 
 TIE_TEXT = """

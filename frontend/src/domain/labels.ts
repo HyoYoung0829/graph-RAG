@@ -110,6 +110,7 @@ export function branchName(branch: string) {
 
 /** 이행 상태(백엔드 RecStatus)의 색과 뜻. */
 export const REC_STATUS_TONE: Record<RecStatus, BadgeTone> = {
+  "후속 문서 범위 확인 필요": "warning",
   "기록 없음": "neutral",
   "계획만 있음": "outline",
   "작업 기록, 점검 전": "info",
@@ -119,6 +120,7 @@ export const REC_STATUS_TONE: Record<RecStatus, BadgeTone> = {
 };
 
 export const REC_STATUS_DESCRIPTION: Record<RecStatus, string> = {
+  "후속 문서 범위 확인 필요": "후속 문서가 있으나 이 권고에 적용되는 내용인지 확인되지 않았다",
   "기록 없음": "기준일까지 이 권고를 다룬 사내 문서가 없다",
   "계획만 있음": "이행 계획이나 규정 개정은 있으나 작업 기록은 없다",
   "작업 기록, 점검 전": "작업 기록은 있으나 점검표가 없다",

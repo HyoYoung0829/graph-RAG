@@ -45,12 +45,12 @@ METHODS = ("bm25", "vector", "rrf", "gold")
 
 
 class Retriever:
-    def __init__(self, drv) -> None:
+    def __init__(self, drv, keyword: bool = True) -> None:
         chunks, self.owner, self.titles, self.model = _corpus(drv)
         self.by_id = {c.chunk_id: c for c in chunks}
-        self.kw = KeywordIndex([c.chunk_id for c in chunks],
-                               [embed_text(c, self.titles[self.owner[c.chunk_id]]) for c in chunks],
-                               place_names(list(self.titles.values())))
+        self.kw = (KeywordIndex([c.chunk_id for c in chunks],
+                                [embed_text(c, self.titles[self.owner[c.chunk_id]]) for c in chunks],
+                                place_names(list(self.titles.values()))) if keyword else None)
         self.vec = VectorSearch(drv)
         self.by_board: dict[str, list[Chunk]] = {}
         for c in chunks:
@@ -60,6 +60,8 @@ class Retriever:
 
     def search(self, method: str, query: str, hidden: list[str]) -> list[str]:
         exclude = frozenset(c.chunk_id for b in hidden for c in self.by_board.get(b, ()))
+        if method != "vector" and self.kw is None:
+            raise RuntimeError("키워드 색인이 준비되지 않았다")
         if method == "bm25":
             with self.lock:
                 return [h.chunk_id for h in self.kw.search(query, K, exclude)]

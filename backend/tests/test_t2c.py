@@ -107,9 +107,9 @@ def test_unmatched_names_stop_the_query():
     miss = unmatched(raw, c)
     assert c["places"] == [] and miss == {"places": ["없는역"]}
     assert "없는역" in unmatched_note(miss)
-    # 하나라도 남으면 남은 값으로 조회한다
+    # 일부만 알아도 나머지 조건을 조용히 빼고 조회하지 않는다
     raw2 = {"target": "incidents", "places": ["용산역", "없는역"]}
-    assert unmatched(raw2, clean(raw2, cat)[0]) == {}
+    assert unmatched(raw2, clean(raw2, cat)[0]) == {"places": ["없는역"]}
     assert unmatched(None, None) == {}
 
 

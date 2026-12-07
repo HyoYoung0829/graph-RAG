@@ -29,17 +29,23 @@ WHERE (($recs IS NOT NULL AND x.rec_id IN $recs) OR ($reports IS NOT NULL AND re
   AND ($as_of IS NULL OR rep.published_date <= $as_of)
 OPTIONAL MATCH (x)<-[:ADDRESSES_REC]-(d0:InternalDoc)
 WHERE d0.source IN $sources AND ($as_of IS NULL OR d0.date <= $as_of)
-OPTIONAL MATCH (d0)<-[:FOLLOWS*0..6]-(d:InternalDoc)
-WHERE d.source IN $sources AND ($as_of IS NULL OR d.date <= $as_of)
-WITH rep, x, collect(DISTINCT d) AS ds
+OPTIONAL MATCH path=(d0)<-[:FOLLOWS*0..6]-(d:InternalDoc)
+WHERE all(n IN nodes(path) WHERE n.source IN $sources AND ($as_of IS NULL OR (n.date IS NOT NULL AND n.date <= $as_of)))
+WITH rep, x, d0, collect(DISTINCT d) AS ds
+WITH rep, x, collect({root: d0.doc_id,
+                      root_recs: [(d0)-[:ADDRESSES_REC]->(rr:Recommendation) | rr.rec_id],
+                      docs: [d IN ds | {doc_id: d.doc_id, doc_no: d.doc_no, date: d.date, kind: d.kind,
+                                         verdict: d.verdict, scope: d.scope, title: d.title,
+                                         direct_recs: [(d)-[:ADDRESSES_REC]->(dr:Recommendation) | dr.rec_id],
+                                         chunks: [(d)-[:HAS_CHUNK]->(c) | {id: c.chunk_id, order: c.order, text: c.text}]}]}) AS paths
 RETURN rep.report_id AS report, rep.report_no AS report_no, rep.title AS report_title, x.rec_id AS rec, x.number AS number, x.text AS text,
-       [d IN ds | {doc_id: d.doc_id, doc_no: d.doc_no, date: d.date, kind: d.kind, verdict: d.verdict, scope: d.scope, title: d.title,
-                   chunks: [(d)-[:HAS_CHUNK]->(c) | {id: c.chunk_id, order: c.order, text: c.text}]}] AS docs
+       paths
 ORDER BY rec
 """
 
 
 INSPECTED = "점검 적합(점검 범위만 확인)"
+UNCERTAIN = "후속 문서 범위 확인 필요"
 SCOPE_NOTE = "점검 적합은 점검표의 점검 대상 범위만 이행이 확인됐다는 뜻이다. 권고 전체의 이행 완료로 읽지 않는다"
 
 
@@ -64,6 +70,19 @@ def _evidence(d: dict) -> list[str]:
     return [c["id"] for c in keep]
 
 
+def scoped_docs(paths: list[dict], rec_id: str) -> tuple[list[dict], list[dict]]:
+    """여러 권고를 다룬 계획의 후속 문서는 권고별 직접 연결이 없으면 적용 범위를 보류한다."""
+    confirmed, uncertain = {}, {}
+    for path in paths:
+        for doc in path["docs"]:
+            direct = doc.get("direct_recs") or []
+            if doc["doc_id"] == path["root"] or rec_id in direct or (not direct and len(set(path["root_recs"])) == 1):
+                confirmed[doc["doc_id"]] = doc
+            elif not direct:
+                uncertain[doc["doc_id"]] = doc
+    return list(confirmed.values()), [d for key, d in uncertain.items() if key not in confirmed]
+
+
 def rec_status(drv, recs: list[str] | None = None, reports: list[str] | None = None, as_of: str | None = None,
                sources: tuple[str, ...] = SOURCES) -> BranchResult:
     if recs is None and reports is None:
@@ -72,9 +91,11 @@ def rec_status(drv, recs: list[str] | None = None, reports: list[str] | None = N
         rows = s.run(REC_DOCS, recs=recs, reports=reports, as_of=as_of, sources=list(sources)).data()
     out = []
     for i, r in enumerate(rows):
-        tl = sorted(r["docs"], key=lambda d: (d["date"], d["doc_no"] or ""))
-        st = status(tl)
-        ev = [c for d in tl for c in _evidence(d)]
+        docs, uncertain = scoped_docs(r["paths"], r["rec"])
+        tl = sorted(docs, key=lambda d: (d["date"], d["doc_no"] or ""))
+        confirmed_status = status(tl)
+        st = UNCERTAIN if uncertain else confirmed_status
+        ev = [c for d in tl + uncertain for c in _evidence(d)]
         out.append(Candidate(
             "temporal", "Recommendation", r["rec"], i + 1, start=r["report"],
             path=[{"label": "Report", "key": r["report"], "show": r["report_no"], "via": None},
@@ -82,13 +103,16 @@ def rec_status(drv, recs: list[str] | None = None, reports: list[str] | None = N
                  + [{"label": "InternalDoc", "key": d["doc_no"], "show": f"{d['date']} {d['kind']}", "via": "<ADDRESSES_REC|<FOLLOWS"}
                     for d in tl],
             evidence=ev,
-            data={"status": st, "number": r["number"], "text": r["text"], "report_title": r["report_title"],
+            data={"status": st, "confirmed_status": confirmed_status, "number": r["number"], "text": r["text"], "report_title": r["report_title"],
+                  "uncertain_docs": [d["doc_no"] for d in uncertain if d["doc_no"]],
                   "timeline": [{k: d[k] for k in ("date", "kind", "doc_no", "verdict", "scope", "title")} for d in tl]}))
     notes = []
     if as_of:
         notes.append(f"{as_of}까지 작성된 사내 문서만 썼다")
-    if any(c.data["status"] == INSPECTED for c in out):
+    if any(c.data["confirmed_status"] == INSPECTED for c in out):
         notes.append(SCOPE_NOTE)
+    if any(c.data["uncertain_docs"] for c in out):
+        notes.append("후속 문서가 여러 권고의 계획에 연결돼 있으나 권고별 적용 범위가 확인되지 않아 해당 권고의 작업·점검으로 단정하지 않았다")
     if all(c.data["status"] == "기록 없음" for c in out):
         notes.append("권고를 다룬 사내 문서가 없다")
     return BranchResult("temporal", out, notes)

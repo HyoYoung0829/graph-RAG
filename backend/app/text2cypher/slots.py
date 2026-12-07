@@ -131,7 +131,8 @@ def unmatched(raw: dict | None, cond: dict | None) -> dict[str, list]:
     """
     if not raw or not cond:
         return {}
-    return {k: sorted(set(raw.get(k) or [])) for k in NAMED if (raw.get(k) or []) and not cond.get(k)}
+    return {k: missing for k in NAMED
+            if (missing := sorted(set(raw.get(k) or []) - set(cond.get(k) or [])))}
 
 
 def unmatched_note(miss: dict[str, list]) -> str:

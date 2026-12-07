@@ -90,6 +90,15 @@ def test_result_adapters_and_merge_dedupe_chunks():
     assert m["candidates"][0]["key"] == "c1"   # 각 가지 1위끼리는 RRF 점수가 같고, 먼저 넣은 순서가 남는다
 
 
+def test_relative_accident_month_does_not_match_old_accident():
+    linked = link('작년 8월 남성현 사고 권고', CAT, '2026-03-10')
+    assert linked.date_prefixes == ['2025-08']
+    assert target_missing(linked, [{'date_match': False}])
+    assert not target_missing(linked, [{'date_match': True}])
+    assert link('작년 8월 공개된 사고 보고서', CAT, '2026-03-10').date_prefixes == []
+    assert link('작년 8월 사고', CAT).date_prefixes == []
+
+
 def test_temporal_status_from_timeline():
     from app.graph_search.temporal import status
     d = lambda date, kind, verdict=None: {"date": date, "kind": kind, "verdict": verdict}
@@ -100,6 +109,30 @@ def test_temporal_status_from_timeline():
     assert status(tl) == "미흡 판정"
     assert status(tl + [d("2025-04-01", "maintenance")]) == "재조치 중"
     assert status(tl + [d("2025-04-01", "maintenance"), d("2025-05-01", "inspection", "적합")]) == "점검 적합(점검 범위만 확인)"
+
+
+def test_occurrence_years_counts_incidents_and_reports_separately():
+    from app.route.manual import occurrence_years
+    rows = [{'incident_id': 'I1', 'accident_date': '2024-02-02', 'report_ids': ['a', 'b']},
+            {'incident_id': 'I1', 'accident_date': '2024-02-02', 'report_ids': ['b']},
+            {'incident_id': 'I2', 'accident_date': None, 'report_ids': ['c']}]
+    assert occurrence_years(rows) == '2024: 사고 1건·보고서 2건; 미상: 사고 1건·보고서 1건'
+
+
+def test_multi_recommendation_plan_does_not_inherit_unscoped_work():
+    from app.graph_search.temporal import scoped_docs
+    plan = {"doc_id": "plan", "direct_recs": ["r1", "r2"]}
+    work = {"doc_id": "work", "direct_recs": []}
+    paths = [{"root": "plan", "root_recs": ["r1", "r2"], "docs": [plan, work]}]
+    confirmed, uncertain = scoped_docs(paths, "r1")
+    assert [d['doc_id'] for d in confirmed] == ['plan']
+    assert [d['doc_id'] for d in uncertain] == ['work']
+    work['direct_recs'] = ['r2']
+    assert [d['doc_id'] for d in scoped_docs(paths, 'r2')[0]] == ['plan', 'work']
+    assert [d['doc_id'] for d in scoped_docs(paths, 'r1')[0]] == ['plan']
+    work['direct_recs'] = []
+    paths[0]['root_recs'] = ['r1']
+    assert [d['doc_id'] for d in scoped_docs(paths, 'r1')[0]] == ['plan', 'work']
 
 
 def test_orgchart_unit_and_place_resolution():
@@ -273,3 +306,50 @@ def test_evidence_marks_chunks_of_other_incidents():
     assert start_incident(traces) == "I1"
     assert start_incident([{"branch": "metapath:causes", "seeds": ["I1"], "missing": True}]) is None
     assert start_incident([{"branch": "similar", "seeds": ["I1"], "missing": False}]) is None
+    assert start_incident([{"branch": "metapath:causes", "seeds": ["I1", "I2"], "starts": ["I1", "I2"], "missing": False}]) is None
+
+
+def test_temporal_evidence_keeps_inspection_verdict_ahead_of_long_maintenance():
+    from app.answer import prompt as P
+    from app.graph_search.result import BranchResult, Candidate
+    from app.route.manual import Runner, evidence
+    r = Runner.__new__(Runner)
+    ids = [f'm{i}' for i in range(10)] + ['inspection_header', 'inspection_verdict']
+    r.internal = {c: {'date': '2025-01-01', 'doc_no': 'maintenance', 'kind': 'maintenance', 'text': '작업'} for c in ids[:10]}
+    r.internal.update({c: {'date': '2025-01-01', 'doc_no': 'inspection', 'kind': 'inspection',
+                           'text': '판정 미흡' if c.endswith('verdict') else '표지'} for c in ids[10:]})
+    r.ret = type('R', (), {'owner': {}})()
+    r.report_incident = {}
+    r.chunk_evidence = lambda values, published: [P.Evidence(c, r.internal[c]['doc_no'], c, '2025-01-01', '', '', '') for c in values]
+    temporal = BranchResult('temporal', [Candidate('temporal', 'chunk', 'x', 1, evidence=ids)])
+    ev = evidence(r, [temporal], '2025-06-30', {})
+    assert ev[1].chunk_id == 'inspection_verdict'
+    assert 'm0' in [e.chunk_id for e in ev] and len(ev) == 11
+
+
+def test_followup_expansion_is_time_filtered_and_requires_plan():
+    from app.retrieval.keyword import Hit
+    from app.route.manual import Runner
+    calls = []
+    class Result:
+        def data(self):
+            return [{'doc_no': 'later'}]
+    class Session:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def run(self, query, **params):
+            calls.append((query, params))
+            return Result()
+    runner = Runner.__new__(Runner)
+    runner.drv = type('Driver', (), {'session': lambda self: Session()})()
+    runner.internal = {'p': {'doc_id': 'plan1', 'kind': 'plan'}, 'i': {'doc_id': 'inspection', 'kind': 'inspection'}}
+    assert runner.related_followups([Hit('i', 1, 1)], '2025-01-01') == [] and not calls
+    assert runner.related_followups([Hit('p', 1, 1)], '2025-01-01') == [{'doc_no': 'later'}]
+    assert calls[0][1]['roots'] == ['plan1'] and calls[0][1]['as_of'] == '2025-01-01'
+    assert 'all(n IN nodes(p)' in calls[0][0]
+
+
+def test_truncated_graph_facts_are_marked():
+    from app.graph_search.result import BranchResult
+    from app.route.manual import facts
+    assert '결과 일부 생략' in facts(BranchResult('aggregate', [], ['가' * 7000]))

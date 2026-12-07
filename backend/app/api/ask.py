@@ -1,9 +1,9 @@
-"""질문하기. 평가에 쓴 경로를 그대로 쓴다: 라우터(route-auto-v2) → 가지 → 근거 → 답(answer-v3, 최종 평가는 answer-v2) → (선택) 검증(verify-v2).
+"""질문하기. 라우터(route-auto-v2) → 가지 → 근거 → 답(answer-v5) → (선택) 검증(verify-v2).
 
 - 검색어는 평가의 'context' 설정과 같다: 사용자 상황 + 앞 질문 + 질문.
 - 기준일 뒤에 공개된 보고서와 기준일 뒤에 작성된 사내 문서는 보지 않는다.
 - 답 생성은 Codex CLI(gpt-6-luna)라 질문 하나에 10~30초 걸린다. 같은 입력은 캐시된다.
-- 무거운 준비(청크·키워드 색인·그래프 목록)는 첫 질문 때 한 번만 한다. 질문은 하나씩 처리한다.
+- 무거운 준비(청크·그래프 목록)는 첫 질문 때 한 번만 한다. 질문은 하나씩 처리한다.
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ class AskService:
         안 뜸 등) runner가 None으로 남아 다음 질문에서 처음부터 다시 준비한다(반쯤 준비된 상태로 굳지 않는다)."""
         if self.runner is not None:
             return
-        runner = Runner(self.drv, Retriever(self.drv))
+        runner = Runner(self.drv, Retriever(self.drv, keyword=False))
         router = Router()
         gen = generator("codex")
         published = published_dates()

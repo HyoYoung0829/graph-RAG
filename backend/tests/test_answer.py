@@ -50,6 +50,32 @@ def test_parse_v3_nothing_answerable_and_clarify_and_v2():
     assert P.basis_of([1], _ev()) == "그래프 조회 결과" and P.basis_of([2], None) == "근거 조각 2"
 
 
+def test_unbacked_claim_and_note_are_not_returned_as_facts():
+    raw = json.dumps({"action": "answer", "claims": [{"text": "근거 없는 주장", "citations": [99]}],
+                      "pending": [], "note": "근거 없는 참고"}, ensure_ascii=False)
+    out = P.parse(raw, [])
+    assert out['action'] == 'answer' and out['claims'] == [] and out['citations'] == []
+    assert '근거 없는 주장' not in out['text'] and '근거 없는 참고' not in out['text']
+    assert len(out['pending']) == 2
+
+
+def test_official_report_number_is_given_to_the_model():
+    ev = P.Evidence('c', '258420', '북영천 사고', '2024-03-20', 'p.47', '', '원인', 'ARAIB/R 2024-1')
+    _, user = P.build('2026-12-07', '', [], '2024-1 보고서의 원인?', [ev])
+    assert '공식 보고서 번호 ARAIB/R 2024-1' in user
+
+
+def test_serving_retriever_does_not_build_unused_keyword_index(monkeypatch):
+    from app.answer import evaluate
+    monkeypatch.setattr(evaluate, '_corpus', lambda drv: ([], {}, {}, 'model'))
+    monkeypatch.setattr(evaluate, 'VectorSearch', lambda drv: object())
+    def unexpected(*args, **kwargs):
+        raise AssertionError('서빙에서 키워드 색인을 만들면 안 된다')
+    monkeypatch.setattr(evaluate, 'KeywordIndex', unexpected)
+    retriever = evaluate.Retriever(object(), keyword=False)
+    assert retriever.kw is None
+
+
 def test_claim_marks_from_cited_reports_and_followups():
     from app.route.manual import Runner, claim_marks
     r = Runner.__new__(Runner)
