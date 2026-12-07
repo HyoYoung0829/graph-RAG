@@ -41,16 +41,25 @@ const EXPECT_ORDER: Record<string, number> = { A: 0, B: 1, C: 2, D: 3 };
 const SCENARIOS: Record<string, string> = { s1: "새 사고 직후", s2: "신규 설비 도입 검토", s3: "안전회의 준비" };
 
 /** 예시는 상황 문장을 질문 앞에 붙여 한 문장으로 묻는다. 상황 칸을 따로 쓰지 않아도 된다는 것을 보여 준다. */
+/**
+ * 예시를 물을 기준일. 질문지의 가장 늦은 기준일(질문지를 고정한 날, 2026-12-04)은 "지금"을 가정한 질문이라 오늘로 묻는다.
+ * 그 사이 새로 들어온 자료가 없으면 답은 같다. 사고 당일처럼 일부러 과거로 돌아간 질문만 그 날짜로 묻는다. 평가는 질문지 날짜 그대로 돈다.
+ */
+function exampleAsOf(question: EvaluationQuestion, fixedDate: string) {
+  return question.as_of === fixedDate ? today() : question.as_of;
+}
+
 function exampleText(question: EvaluationQuestion) {
   return [question.context.trim(), question.question.trim()].filter(Boolean).join(" ");
 }
 
-function ExampleCards({ onPick }: { onPick: (question: EvaluationQuestion) => void }) {
+function ExampleCards({ onPick }: { onPick: (question: EvaluationQuestion, asOf: string) => void }) {
   const questions = useResource("eval-questions", (signal) => unwrap(api.GET("/api/evaluation/questions", { signal })));
   const [open, setOpen] = useState<Record<string, boolean>>({});
   if (questions.resource.status === "loading") return <div className="grid gap-3 md:grid-cols-3" aria-hidden>{[0, 1, 2].map((i) => <div key={i} className="skeleton h-48" />)}</div>;
   if (questions.resource.status === "error") return <p className="text-sm text-danger">질문 예시를 불러오지 못했습니다: {questions.resource.message}</p>;
   // 앞 질문에 이어지는 질문(follows)은 혼자서는 뜻이 모자라 뺀다.
+  const fixedDate = questions.resource.data.reduce((latest, item) => (item.as_of > latest ? item.as_of : latest), "");
   const groups = new Map<string, EvaluationQuestion[]>();
   for (const question of questions.resource.data.filter((item) => !item.follows)) {
     const key = question.question_id.split("-")[0];
@@ -68,14 +77,14 @@ function ExampleCards({ onPick }: { onPick: (question: EvaluationQuestion) => vo
               <li key={question.question_id}>
                 <button
                   type="button"
-                  onClick={() => onPick(question)}
-                  title={`기준일 ${formatDate(question.as_of)}`}
+                  onClick={() => onPick(question, exampleAsOf(question, fixedDate))}
+                  title={`기준일 ${formatDate(exampleAsOf(question, fixedDate))}`}
                   className="group flex w-full items-start gap-2 rounded-xl bg-surface px-3 py-2.5 text-left text-[0.8125rem] leading-5 shadow-[var(--shadow-card)] ring-1 ring-line transition-colors hover:bg-action-soft/60 hover:ring-action/30"
                 >
                   <span className="min-w-0 flex-1">
                     {exampleText(question)}
                     <span className="mt-1.5 flex flex-wrap gap-1 text-[0.6875rem]">
-                      <span className={cn("tabular rounded px-1.5 py-0.5", isPastAsOf(question.as_of) ? "bg-unresolved-soft text-unresolved" : "bg-sunken text-ink-muted")}>{asOfLabel(question.as_of)}</span>
+                      <span className={cn("tabular rounded px-1.5 py-0.5", isPastAsOf(exampleAsOf(question, fixedDate)) ? "bg-unresolved-soft text-unresolved" : "bg-sunken text-ink-muted")}>{asOfLabel(exampleAsOf(question, fixedDate))}</span>
                       <span className={cn("rounded px-1.5 py-0.5", EXPECT_TONE[question.answerability] ?? "bg-sunken text-ink-muted")}>{EXPECT_NAME[question.answerability] ?? ANSWERABILITY_NAME[question.answerability] ?? question.answerability}</span>
                     </span>
                   </span>
@@ -95,7 +104,7 @@ function ExampleCards({ onPick }: { onPick: (question: EvaluationQuestion) => vo
   );
 }
 
-function Welcome({ form, onPick }: { form: React.ReactNode; onPick: (question: EvaluationQuestion) => void }) {
+function Welcome({ form, onPick }: { form: React.ReactNode; onPick: (question: EvaluationQuestion, asOf: string) => void }) {
   return (
     <div className="mx-auto w-full max-w-4xl space-y-10 pb-10 pt-6 sm:pt-[9vh]">
       <div className="mx-auto max-w-3xl space-y-5">
@@ -109,7 +118,7 @@ function Welcome({ form, onPick }: { form: React.ReactNode; onPick: (question: E
         {form}
       </div>
       <section aria-labelledby="examples-heading" className="space-y-3">
-        <h2 id="examples-heading" className="text-center text-xs font-semibold text-ink-subtle">이렇게 물어보세요 · 평가 질문지의 질문이며, 누르면 그 질문의 시점으로 바로 묻습니다</h2>
+        <h2 id="examples-heading" className="text-center text-xs font-semibold text-ink-subtle">이렇게 물어보세요 · 평가 질문지의 질문이며, 누르면 바로 묻습니다. 사고 당일 질문만 그날 시점으로 묻습니다</h2>
         <p className="text-center text-[0.6875rem] text-ink-subtle">&ldquo;보류가 정답&rdquo;인 질문은 그 시점에 자료가 없어, 지어내지 않고 모른다고 하는지 보는 질문입니다.</p>
         <ExampleCards onPick={onPick} />
       </section>
@@ -374,7 +383,7 @@ function ChatWorkspace() {
 
         <div className="flex-1">
           {turns.length === 0 ? (
-            <Welcome form={form} onPick={(question) => send({ question: exampleText(question), as_of: question.as_of, context: "", method: draft.method, verify: draft.verify }, [])} />
+            <Welcome form={form} onPick={(question, asOf) => send({ question: exampleText(question), as_of: asOf, context: "", method: draft.method, verify: draft.verify }, [])} />
           ) : (
             <div className="mx-auto w-full max-w-3xl space-y-8 pb-8">
               {isPastAsOf(conversationAsOf) && (
