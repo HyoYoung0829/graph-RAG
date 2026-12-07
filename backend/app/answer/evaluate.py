@@ -48,9 +48,7 @@ class Retriever:
     def __init__(self, drv) -> None:
         chunks, self.owner, self.titles, self.model = _corpus(drv)
         self.by_id = {c.chunk_id: c for c in chunks}
-        self.kw = KeywordIndex([c.chunk_id for c in chunks],
-                               [embed_text(c, self.titles[self.owner[c.chunk_id]]) for c in chunks],
-                               place_names(list(self.titles.values())))
+        self._chunks, self._kw = chunks, None
         self.vec = VectorSearch(drv)
         self.by_board: dict[str, list[Chunk]] = {}
         for c in chunks:
@@ -58,15 +56,26 @@ class Retriever:
         self.n_chunks = len(chunks)
         self.lock = threading.Lock()  # bm25s·Kiwi를 여러 스레드에서 동시에 부르지 않는다
 
+    @property
+    def kw(self) -> KeywordIndex:
+        """키워드(BM25) 색인. 처음 쓸 때 만든다. 질문하기 API와 그래프 경로(Runner)는 쓰지 않아 첫 질문 준비에서 뺀다."""
+        with self.lock:
+            if self._kw is None:
+                self._kw = KeywordIndex([c.chunk_id for c in self._chunks],
+                                        [embed_text(c, self.titles[self.owner[c.chunk_id]]) for c in self._chunks],
+                                        place_names(list(self.titles.values())))
+            return self._kw
+
     def search(self, method: str, query: str, hidden: list[str]) -> list[str]:
         exclude = frozenset(c.chunk_id for b in hidden for c in self.by_board.get(b, ()))
-        if method == "bm25":
-            with self.lock:
-                return [h.chunk_id for h in self.kw.search(query, K, exclude)]
         if method == "vector":
             return [h.chunk_id for h in self.vec.search(query, K, exclude)]
+        kw = self.kw
+        if method == "bm25":
+            with self.lock:
+                return [h.chunk_id for h in kw.search(query, K, exclude)]
         with self.lock:
-            bm = self.kw.search(query, CANDIDATES, exclude)
+            bm = kw.search(query, CANDIDATES, exclude)
         ve = self.vec.search(query, CANDIDATES, exclude)
         return [h.chunk_id for h in rrf(bm, ve, k=K)]
 

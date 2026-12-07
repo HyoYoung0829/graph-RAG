@@ -101,6 +101,7 @@ class Evidence:
     pages: str
     section: str
     text: str
+    report_no: str = ""   # 공식 보고서 번호('ARAIB/R 2024-8'). 조사보고서 조각에만 있다. board_id는 게시판 번호라 다르다
 
 
 def build(as_of: str, situation: str, history: list[tuple[str, str]], question: str,
@@ -108,7 +109,8 @@ def build(as_of: str, situation: str, history: list[tuple[str, str]], question: 
     """(시스템 프롬프트, 사용자 메시지). history는 같은 대화의 앞 (질문, 시스템 답) 목록."""
     blocks = []
     for i, e in enumerate(evidence, 1):
-        blocks.append(f"[{i}] 보고서 {e.board_id} 「{e.title}」 (공개일 {e.published_date or '미상'}) "
+        no = f" (보고서 번호 {e.report_no})" if e.report_no else ""
+        blocks.append(f"[{i}] 보고서 {e.board_id}{no} 「{e.title}」 (공개일 {e.published_date or '미상'}) "
                       f"{e.pages} · {e.section}\n{e.text}")
     turns = "\n".join(f"사용자: {q}\n도우미: {a}" for q, a in history) or "(없음)"
     user = (f"[사용자 상황]\n{situation}\n\n[앞 대화]\n{turns}\n\n[질문]\n{question}\n\n"
