@@ -23,7 +23,6 @@ git show cfae04f:frontend/src/domain/types.ts
 | 보류 항목 목록 | "아직 확인할 수 없는 내용"을 항목과 이유로 따로 보였다 | 상. 단정하면 안 되는 내용(이행 완료 여부 등)을 분리 | 답의 `note`(참고) 글 하나 | 답 생성이 보류 항목(내용, 이유)을 구조로 내게 함 | `features/ask/answer-panel.tsx`의 `unresolved` |
 | 중간→최종 보고서에서 바뀐 원인 | 조사 결과에 "최종 보고서에서 바뀜"을 표시하고 줄을 그었다 | 상. 중간 발표를 믿고 조치했다가 최종에서 원인이 바뀐 경우를 잡음 | 원인(`Cause`)은 보고서별로 따로 있고 서로 잇는 관계가 없음 | 같은 사고의 중간·최종 원인을 잇는 관계(예: `SUPERSEDES`)를 엔티티 해소 단계에 추가 | `features/knowledge/incident-detail.tsx`, `report-reader.tsx`의 `superseded` |
 | 관계 경로 그림 | 답이 거친 그래프 경로(사고→원인→권고→기관)를 그림과 목록으로 보이고, 관계마다 근거를 열었다 | 중상. 그래프 검색을 왜 쓰는지 보여 주는 설명 수단 | 고른 가지(`branches`)와 가지 메모(`branch_notes`), 그래프 근거 청크 | 가지(특히 seed·T2C)가 쓴 노드·관계 목록을 응답에 넣음 | `features/ask/path-diagram.tsx`, `graph-paths.tsx` |
-| 원문 PDF 열기 | 보고서마다 원문 주소(`originUrl`) | 중상. 청크가 아니라 원문 쪽을 직접 확인 | 그래프의 ReportVersion에 Storage 경로가 있으나 API로 내보내지 않음 | Storage 서명 URL을 만드는 엔드포인트 | `domain/types.ts`의 `SourceDocument.originUrl` |
 | 보고서 처리 상태 | 보고서마다 검색·그래프 반영/그래프 대기/실패와 오류, 추출 항목 수 | 중. 운영(인제스트 감시)에 필요 | 그래프에 들어간 보고서만 있고 실패 기록은 API에 없음 | 인제스트 실행 기록을 저장하고 내보냄 | `features/knowledge/report-list.tsx`, `report-reader.tsx`의 `processing` |
 | 기관 분류 | 운영 기관·시설 관리·차량 정비·안전 감독 | 중. 권고가 어느 성격의 기관에 몰리는지 분석 | 기관 이름만 | 기관에 분류 속성을 붙이는 작은 기준표(사람 검수) | `domain/labels.ts`의 `AGENCY_KIND_LABEL` |
 | 사고 요약 | 사고마다 한두 문장 요약 | 중. 목록을 훑을 때 | 제목만 | 보고서 개요 절에서 요약을 뽑아 Incident에 저장 | `domain/types.ts`의 `Incident.summary` |
@@ -45,6 +44,12 @@ git show cfae04f:frontend/src/domain/types.ts
 | 중간→최종 원인 변경 | 결정 보류 | 실제 중간 보고서 16건 중 원인이 추출된 것은 1건뿐이라 보여 줄 사례가 거의 없다 |
 
 순서: 외부 코드 검사(`astra/code-review` 브랜치, [검사 요청](../review/astra_prompt.md)) 피드백을 먼저 받고 세부를 정해 만든다.
+
+## 되살린 것
+
+| 기능 | 언제 | 지금 |
+|---|---|---|
+| 원문 PDF 열기 | 2026-12-07 (#76) | `GET /api/reports/{id}/pdf`가 비공개 Storage의 10분짜리 서명 URL을 준다. 보고서 열람 화면의 기본 탭이 원문 PDF(브라우저 내장 뷰어)이고, 원인·권고·청크를 누르면 그 쪽으로 이동한다. 청크 위치 형광 표시는 pdf.js가 필요해 하지 않았다 |
 
 ## 바꾼 것
 
