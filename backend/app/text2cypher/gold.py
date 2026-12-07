@@ -112,6 +112,23 @@ RETURN rep.report_id, x.rec_id, x.number, collect(o.name) AS orgs""",
      "note": "그래프에는 이행 기록이 없다. 269328 각주의 긴급권고 1건도 그래프에 없다(5단계 빈틈)."},
 ]
 
+# 날짜 경계·기관별 사고 집합·중복 제거·한 질문 속 두 집계 (2026-12-07). 시스템 코드와 결과를 보지 않은 별도 작성자가
+# 정답 Cypher와 함께 고정했다. parts가 있으면 질문이 묻는 수마다 정답 Cypher가 따로 있다(첫째 = 최상위 cypher).
+EDGE = DATASETS / "t2c_edge_dev.jsonl"
+# 위 질문으로 고친 뒤(slots-v6), 고친 것을 보지 않은 다른 작성자가 쓴 확인용 질문. expect가 refuse면 조회하지 않아야 맞다
+# (그래프에 없는 이름이 섞인 질문).
+HOLDOUT = DATASETS / "t2c_holdout_dev.jsonl"
+# 확인용 질문으로 프롬프트를 한 번 더 고친 뒤(없는 이름은 그대로 적기, 별개 두 집합) 다시 다른 작성자가 쓴 확인용 질문.
+HOLDOUT2 = DATASETS / "t2c_holdout2_dev.jsonl"
+WRITTEN = (EDGE, HOLDOUT, HOLDOUT2)
+
+
+def edge_items() -> list[dict]:
+    keep = ("id", "set", "kind", "match", "cypher", "note", "group", "parts", "expect")
+    return [{k: d[k] for k in keep if k in d} for f in WRITTEN if f.exists()
+            for d in map(json.loads, f.read_text(encoding="utf-8").splitlines()) if d]
+
+
 ID_COLUMN = {"reports": "report_id", "incidents": "incident_id", "causes": "cause_id", "recs": "rec_id"}
 
 
@@ -129,6 +146,12 @@ def questions() -> dict[str, dict]:
         if l.strip():
             d = json.loads(l)
             out[d["id"]] = {"question": d["question"], "as_of": d["as_of"], "context": "", "previous": []}
+    for f in (x for x in WRITTEN if x.exists()):
+        for l in f.read_text(encoding="utf-8").splitlines():
+            if l.strip():
+                d = json.loads(l)
+                out[d["id"]] = {"question": d["question"], "as_of": d.get("as_of"), "context": d.get("context") or "",
+                                "previous": d.get("previous") or []}
     ctx = json.loads((DATASETS / "rail_scenario_final_context.json").read_text(encoding="utf-8"))
     final = {json.loads(l)["id"]: json.loads(l) for l in
              (DATASETS / "rail_scenario_final.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()}
@@ -165,9 +188,12 @@ def main() -> None:
     rows = []
     try:
         with drv.session() as s:
-            for it in ITEMS:
-                res = s.run(it["cypher"]).data()
+            for it in ITEMS + edge_items():
+                res = s.run(it["cypher"]).data() if it.get("cypher") else []
                 exp = sorted(ids_in(res, it["kind"]))
+                if it.get("parts"):
+                    it = {**it, "parts": [{**pt, "expected_ids": sorted(ids_in(s.run(pt["cypher"]).data(), pt["kind"]))}
+                                          for pt in it["parts"]]}
                 rows.append({**it, **qs[it["id"]], "expected_ids": exp})
                 print(f"{it['id']:18} {it['kind']:9} {len(exp):3}  {exp[:6]}{' …' if len(exp) > 6 else ''}")
     finally:

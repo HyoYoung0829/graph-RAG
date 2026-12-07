@@ -75,6 +75,11 @@ def _parse(raw: str) -> dict | None:
     try:
         return json.loads(s[s.find("{"):s.rfind("}") + 1])
     except (ValueError, json.JSONDecodeError):
+        pass
+    try:   # 완전한 JSON 뒤에 글자가 더 붙은 응답(2026-12-07 hold-03: 끝에 '"}'가 더 붙음)은 앞의 객체 하나만 읽는다
+        obj, _ = json.JSONDecoder().raw_decode(s[s.find("{"):])
+        return obj if isinstance(obj, dict) else None
+    except (ValueError, json.JSONDecodeError):
         return None
 
 

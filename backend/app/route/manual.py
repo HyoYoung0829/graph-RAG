@@ -45,7 +45,7 @@ from ..text2cypher.schema import GLOSSARY, value_lists
 from ..verify.check import VERIFY_VERSION, verify_and_revise
 from .dialogue import DIALOGUE_VERSION, Gate
 from ..text2cypher.slots import CARRY_VERSION as T2C_VERSION, SLOT_ROWS, SYSTEM as T2C_SYSTEM, build_cypher, carry_view, \
-    catalog, check_and_retry, inherit_basis, unmatched, unmatched_note
+    catalog, check_and_retry, inherit_basis, run_subsets, subset_notes, unmatched, unmatched_note
 
 ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
 # v5: 날짜·보고서 번호로 출발 사고 고정(link-v3), 짚은 사고 기준 비슷한 사고, 권고 경로를 권고에서 끝냄, 다른 사고 조각 표시(검사 C).
@@ -114,7 +114,10 @@ class Runner:
         miss = unmatched(r["raw"], r["cond"])
         if miss:
             return {"status": "unmatched", "rows": [], "error": unmatched_note(miss), "truncated": False, **base}
-        return {**execute(self.drv, *build_cypher(r["cond"], item.get("as_of")), max_rows=SLOT_ROWS), **base}
+        out = {**execute(self.drv, *build_cypher(r["cond"], item.get("as_of")), max_rows=SLOT_ROWS), **base}
+        if r["cond"].get("subsets"):   # 한 질문의 둘째 수는 첫째 결과에서 옮기지 않고 따로 센다(slots-v6)
+            out["subsets"] = run_subsets(self.drv, r["cond"], item.get("as_of"), SLOT_ROWS)
+        return out
 
     def future_chunks(self, as_of: str) -> set[str]:
         """기준일에 볼 수 없는 사내 문서 조각. 날짜가 없는 문서도 볼 수 없다고 본다."""
@@ -187,6 +190,7 @@ class Runner:
             if cond.get("date_from") or cond.get("date_to"):   # 건수의 기준을 답 쓰기·검증이 알 수 있게 적는다(verify-v2에서 더함)
                 basis = {"accident": "사고 발생일", "published": "보고서 공개일"}.get(cond.get("date_basis"), "기준 미정")
                 notes.append(f"건수·기간 기준: {basis} {cond.get('date_from') or '처음'} ~ {cond.get('date_to') or '기준일'}")
+            notes += subset_notes(t.get("subsets"), target)   # 둘째 수: 따로 조회한 집합(첫째 수를 옮겨 쓰지 않음)
             if name == "aggregate":
                 reports = sorted(ids_in(t["rows"], "reports"))
                 trace["reports"] = reports

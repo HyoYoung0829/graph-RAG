@@ -107,9 +107,16 @@ def test_unmatched_names_stop_the_query():
     miss = unmatched(raw, c)
     assert c["places"] == [] and miss == {"places": ["없는역"]}
     assert "없는역" in unmatched_note(miss)
-    # 하나라도 남으면 남은 값으로 조회한다
+    # 일부만 남아도 조회하지 않는다: 남은 이름만 센 수가 두 곳의 수처럼 나가지 않게
     raw2 = {"target": "incidents", "places": ["용산역", "없는역"]}
-    assert unmatched(raw2, clean(raw2, cat)[0]) == {}
+    c2, _ = clean(raw2, cat)
+    assert c2["places"] == ["용산역"] and unmatched(raw2, c2) == {"places": ["없는역"]}
+    # 모두 그래프에 있으면 그대로 조회한다(정확 일치만 남기므로 남은 값은 댄 이름 그대로)
+    raw3 = {"target": "incidents", "places": ["용산역"], "lines": []}
+    assert unmatched(raw3, clean(raw3, cat)[0]) == {}
+    # 같은 이름을 두 번 적은 것은 버린 것이 아니다
+    raw4 = {"target": "incidents", "places": ["용산역", "용산역"]}
+    assert unmatched(raw4, clean(raw4, cat)[0]) == {}
     assert unmatched(None, None) == {}
 
 
@@ -164,3 +171,85 @@ def test_execute_reports_truncation_and_errors():
     d = _Drv(rows=1)
     execute(d, "MATCH (n) WHERE n.x = $x RETURN n", {"x": 1})
     assert d.params == {"x": 1}
+
+
+_CAT = {"places": {"용산역"}, "lines": set(), "rec_orgs": {"한국철도공사"}, "report_nos": set(), "accident_types": {"탈선"}}
+
+
+def test_subsets_narrow_the_first_set_with_their_own_date_basis():
+    """vd-17: 공개일 2025년 집합 안에서 발생일 2025년을 따로 센다. 첫째 칸의 기준을 바꿔 쓰지 않는다."""
+    from app.text2cypher.slots import build_cypher, clean
+    raw = {"target": "reports", "date_basis": "published", "date_from": "2025-01-01", "date_to": "2025-12-31",
+           "subsets": [{"label": "그중 2025년 발생", "within": True, "date_basis": "accident",
+                        "date_from": "2025-01-01", "date_to": "2025-12-31"}]}
+    c, _ = clean(raw, _CAT)
+    cy, params = build_cypher(c, "2026-01-15", c["subsets"][0])
+    assert "rep.published_date >= $date_from" in cy and "i.accident_date >= $date_from_s" in cy
+    assert params["date_from"] == params["date_from_s"] == "2025-01-01"
+    # 첫째 집합의 쿼리는 둘째 조건 없이 그대로
+    cy1, p1 = build_cypher(c, "2026-01-15")
+    assert "accident_date >=" not in cy1 and "date_from_s" not in p1
+
+
+def test_separate_subset_does_not_inherit_first_conditions():
+    from app.text2cypher.slots import build_cypher, clean
+    raw = {"target": "incidents", "freight": True, "subsets": [
+        {"label": "따로 2024년 발생", "within": False, "date_basis": "accident", "date_from": "2024-01-01", "date_to": "2024-12-31"}]}
+    c, _ = clean(raw, _CAT)
+    cy, params = build_cypher(c, None, c["subsets"][0])
+    assert "i.freight" not in cy and params == {"date_from_s": "2024-01-01", "date_to_s": "2024-12-31"}
+
+
+def test_subset_recs_filters_and_empty_subsets():
+    from app.text2cypher.slots import build_cypher, clean
+    raw = {"target": "recs", "rec_orgs": ["한국철도공사"], "subsets": [
+        {"label": "그중 긴급", "within": True, "urgent_only": True}, {"label": "조건 없음", "within": True}, "깨진 값"]}
+    c, notes = clean(raw, _CAT)
+    assert [s["label"] for s in c["subsets"]] == ["그중 긴급"] and any("조건 없음" in n for n in notes)
+    cy, params = build_cypher(c, None, c["subsets"][0])
+    assert "x.urgent = true" in cy and "$rec_orgs" in cy and params["rec_orgs"] == ["한국철도공사"]
+
+
+def test_subset_with_unknown_name_is_not_counted():
+    from app.text2cypher.slots import clean, run_subsets, subset_notes
+    raw = {"target": "incidents", "subsets": [{"label": "가상역", "within": True, "places": ["가상역"]}]}
+    c, _ = clean(raw, _CAT)
+    subs = run_subsets(None, c, None, 10)   # 조회하지 않으므로 드라이버가 필요 없다
+    assert subs[0]["status"] == "unmatched"
+    assert "알 수 없다" in subset_notes(subs, "incidents")[0]
+
+
+def test_subset_notes_count_distinct_incidents():
+    from app.text2cypher.slots import subset_notes
+    subs = [{"label": "그중 화물", "within": True, "conditions": {"freight": True}, "status": "ok", "truncated": False,
+             "rows": [{"incident_id": "I000001", "report_ids": ["000001", "000002"]}, {"incident_id": "I000003", "report_ids": ["000003"]}]},
+            {"label": "그중 2025년 발생", "within": True, "conditions": {}, "status": "ok", "truncated": False, "rows": []}]
+    a, b = subset_notes(subs, "incidents")
+    assert "사고 2건, 보고서 3건" in a and "0건" in b and "없다" in b
+
+
+def test_urgent_and_org_apply_to_incident_sets_and_recs_carry_incident_ids():
+    """edge-13: "긴급권고가 나온 사고"를 사고 집합으로 물어도 긴급권고 조건이 걸린다. 권고 결과에는 사고 ID가 실린다."""
+    from app.text2cypher.slots import build_cypher
+    cy, p = build_cypher({"target": "incidents", "urgent_only": True}, None)
+    assert "EXISTS { MATCH (rep)-[:ISSUED]->(:Recommendation {urgent: true}) }" in cy and p == {}
+    cy, p = build_cypher({"target": "incidents", "urgent_only": True, "rec_orgs": ["한국철도공사"]}, None)
+    assert cy.count("EXISTS") == 1 and "{urgent: true})-[:TO]->(o:Organization) WHERE o.name IN $rec_orgs" in cy
+    cy, _ = build_cypher({"target": "recs"}, None)
+    assert "i.incident_id AS incident_id" in cy
+
+
+def test_parse_reads_first_object_when_extra_text_follows():
+    from app.text2cypher.run import _parse
+    assert _parse('{"target": "incidents", "subsets": [{"label": "a"}]}"}') == {"target": "incidents", "subsets": [{"label": "a"}]}
+    assert _parse("형식 없음") is None
+
+
+def test_separate_subset_without_period_takes_first_period():
+    from app.text2cypher.slots import clean
+    raw = {"target": "incidents", "date_basis": "published", "date_from": "2020-01-01", "accident_type": "탈선",
+           "subsets": [{"label": "화물열차", "within": False, "freight": True},
+                       {"label": "2019년 발생", "within": False, "date_basis": "accident", "date_from": "2019-01-01", "date_to": "2019-12-31"}]}
+    c, notes = clean(raw, _CAT)
+    assert c["subsets"][0]["cond"] == {"freight": True, "date_basis": "published", "date_from": "2020-01-01"}
+    assert c["subsets"][1]["cond"]["date_basis"] == "accident" and any("이어받음" in n for n in notes)
