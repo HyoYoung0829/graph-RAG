@@ -85,9 +85,11 @@ export function ClaimList({ claims, onCite }: { claims: Claim[]; onCite: (n: num
 
 /** 근거로 단정할 수 없어 답에서 뗀 내용. 왜 안 되는지와 확인하려면 무엇이 필요한지를 함께 보인다. */
 export function PendingList({ items }: { items: Pending[] }) {
+  // 대화에 답이 여러 개라 제목 id가 겹치지 않게 한다.
+  const titleId = useId();
   return (
-    <section aria-labelledby="pending-title" className="rounded-xl bg-unresolved-soft/70 px-4 py-3.5 ring-1 ring-inset ring-unresolved-line">
-      <h3 id="pending-title" className="flex items-center gap-1.5 text-sm font-semibold text-unresolved">
+    <section aria-labelledby={titleId} className="rounded-xl bg-unresolved-soft/70 px-4 py-3.5 ring-1 ring-inset ring-unresolved-line">
+      <h3 id={titleId} className="flex items-center gap-1.5 text-sm font-semibold text-unresolved">
         <CircleDashed className="size-4" aria-hidden />
         확인할 수 없는 것 <span className="tabular font-normal">{items.length}</span>
       </h3>

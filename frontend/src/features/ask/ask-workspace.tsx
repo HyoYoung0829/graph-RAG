@@ -1,63 +1,97 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, FileStack, GitFork, Layers3, ListChecks } from "lucide-react";
+import { ArrowUpRight, BookOpen, CornerDownRight, GitFork, History, Layers3, ListChecks, MessageSquarePlus, X } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { Popover } from "radix-ui";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { api, unwrap, type AskRequest, type EvaluationQuestion } from "@/api/client";
+import { cn } from "@/components/ui/cn";
 import { useResource } from "@/components/use-resource";
 import { formatDate, today } from "@/domain/labels";
 
 import { AskForm, type AskDraft } from "./ask-form";
+import { BotMark } from "./bot-mark";
+import {
+  CONVERSATIONS_KEY,
+  LEGACY_QUESTIONS_KEY,
+  nextTurnId,
+  parseConversations,
+  storeConversations,
+  updateTurn,
+  upsertConversation,
+  type Conversation,
+} from "./conversations";
+import { EvidenceDrawer } from "./evidence-drawer";
 import { TurnView, type Turn } from "./turn-view";
 
 function emptyDraft(): AskDraft {
   return { question: "", as_of: today(), context: "", method: "graph_auto", verify: false };
 }
 
-/** 이 탭에서 물은 질문. 기준일과 상황까지 같이 남겨 누르면 같은 조건으로 다시 묻는다. */
-type RecentQuestion = { question: string; as_of: string; context: string };
-const HISTORY_KEY = "rail-search.questions";
+/* ───────── 빈 화면 ───────── */
 
-function readQuestions(): RecentQuestion[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const value = JSON.parse(sessionStorage.getItem(HISTORY_KEY) ?? "[]");
-    return Array.isArray(value)
-      ? value.filter((item) => typeof item?.question === "string" && typeof item.as_of === "string").map((item) => ({ ...item, context: typeof item.context === "string" ? item.context : "" })).slice(0, 6)
-      : [];
-  } catch {
-    return [];
-  }
-}
+const EXAMPLES_SHOWN = 6;
 
-function storeQuestions(items: RecentQuestion[]) {
-  try {
-    sessionStorage.setItem(HISTORY_KEY, JSON.stringify(items));
-  } catch {
-    /* 사생활 보호 모드에서는 저장소를 못 쓸 수 있다. */
-  }
-}
-
-function ExampleList({ questions, onPick }: { questions: EvaluationQuestion[]; onPick: (question: EvaluationQuestion) => void }) {
+function ExampleCards({ onPick }: { onPick: (question: EvaluationQuestion) => void }) {
+  const questions = useResource("eval-questions", (signal) => unwrap(api.GET("/api/evaluation/questions", { signal })));
+  const [all, setAll] = useState(false);
+  if (questions.resource.status === "loading") return <div className="grid gap-2 sm:grid-cols-2" aria-hidden>{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-20" />)}</div>;
+  if (questions.resource.status === "error") return <p className="text-sm text-danger">질문 예시를 불러오지 못했습니다: {questions.resource.message}</p>;
   // 앞 질문에 이어지는 질문(follows)은 혼자서는 뜻이 모자라 뺀다.
-  const items = questions.filter((question) => !question.follows);
+  const items = questions.resource.data.filter((question) => !question.follows);
+  const shown = all ? items : items.slice(0, EXAMPLES_SHOWN);
   return (
-    <ul className="question-grid">
-      {items.map((question) => (
-        <li key={question.question_id}>
-          <button type="button" onClick={() => onPick(question)} className="question-tile group" title={`기준일 ${formatDate(question.as_of)}${question.context ? ` · 상황: ${question.context}` : ""}`}>
-            <span className="question-type font-mono">{question.question_id}</span>
-            <span className="min-w-0 flex-1 text-sm font-medium">{question.question}</span>
-            <ArrowRight className="size-4 shrink-0 text-ink-subtle transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
-          </button>
-        </li>
-      ))}
-    </ul>
+    <div>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {shown.map((question) => (
+          <li key={question.question_id}>
+            <button
+              type="button"
+              onClick={() => onPick(question)}
+              className="flex h-full w-full flex-col gap-1.5 rounded-xl bg-surface px-3.5 py-3 text-left ring-1 ring-line transition-colors hover:bg-action-soft/60 hover:ring-action/30"
+            >
+              <span className="text-[0.875rem] font-medium leading-6">{question.question}</span>
+              <span className="mt-auto flex min-w-0 gap-2 text-[0.6875rem] text-ink-subtle">
+                <span className="tabular shrink-0">기준일 {formatDate(question.as_of)}</span>
+                {question.context && <span className="truncate" title={question.context}>상황: {question.context}</span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {items.length > EXAMPLES_SHOWN && (
+        <button type="button" onClick={() => setAll((value) => !value)} className="mt-2 text-xs font-semibold text-action hover:underline">
+          {all ? "접기" : `예시 ${items.length}개 모두 보기`}
+        </button>
+      )}
+    </div>
   );
 }
 
-function Collection() {
+function Welcome({ onPick }: { onPick: (question: EvaluationQuestion) => void }) {
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-6 pb-6 pt-4 sm:pt-10">
+      <div className="flex items-start gap-3">
+        <BotMark className="size-9" />
+        <div>
+          <h1 className="text-[1.375rem] font-bold tracking-[-0.03em] sm:text-2xl">무엇이 궁금하세요?</h1>
+          <p className="mt-1 text-sm leading-6 text-ink-muted">
+            철도사고 조사보고서와 사내 문서를 근거로 답하고, 문장마다 근거 번호를 붙입니다. 답을 받은 뒤 &ldquo;그중 화물열차는?&rdquo;처럼 이어서 물을 수 있습니다.
+          </p>
+        </div>
+      </div>
+      <section aria-labelledby="examples-heading" className="space-y-2">
+        <h2 id="examples-heading" className="text-xs font-semibold text-ink-subtle">이런 질문을 해 보세요 · 누르면 그 기준일과 상황으로 바로 묻습니다</h2>
+        <ExampleCards onPick={onPick} />
+      </section>
+      <Collection className="lg:hidden" />
+    </div>
+  );
+}
+
+/** 자료 보관함. 작게: 수 세 개와 최근 공개 보고서. */
+function Collection({ className }: { className?: string }) {
   const stats = useResource("stats", (signal) => unwrap(api.GET("/api/stats", { signal })));
   const recent = useResource("recent-reports", (signal) =>
     unwrap(api.GET("/api/reports", { params: { query: { sort: "published_date", order: "desc", page: 1, page_size: 3 } }, signal })),
@@ -65,141 +99,130 @@ function Collection() {
   const s = stats.resource.status === "ready" ? stats.resource.data : null;
   const count = (value: number | undefined) => (value === undefined ? "–" : value.toLocaleString("ko-KR"));
   return (
-    <aside className="collection">
-      <h2 className="desk-title">자료 보관함</h2>
-      {[
-        { label: "조사보고서", href: "/reports", count: s?.reports, icon: BookOpen },
-        { label: "사고", href: "/incidents", count: s?.incidents, icon: Layers3 },
-        { label: "안전권고", href: "/recommendations", count: s?.recommendations, icon: ListChecks },
-      ].map(({ label, href, count: n, icon: Icon }) => (
-        <Link key={href} href={href} className="collection-row">
-          <Icon size={19} aria-hidden />
-          <span>{label}</span>
-          <strong>{count(n)}</strong>
-          <ArrowUpRight size={13} aria-hidden />
-        </Link>
-      ))}
-      <Link href="/graph" className="graph-entry">
-        <GitFork size={18} aria-hidden /> 지식 그래프 탐색 <ArrowRight size={15} aria-hidden />
-      </Link>
-      <section className="recent-reports">
-        <h2 className="desk-title">최근 공개 보고서</h2>
-        {recent.resource.status === "loading" && <div className="skeleton h-40 w-full" aria-hidden />}
-        {recent.resource.status === "error" && <p className="text-xs text-danger">보고서를 불러오지 못했습니다.</p>}
-        {recent.resource.status === "ready" &&
-          recent.resource.data.items.map((report) => (
-            <Link key={report.report_id} href={`/reports/${encodeURIComponent(report.report_id)}`} className="report-preview">
-              <span className="document-icon" aria-hidden><span>보고서</span><i /><i /><i /></span>
-              <span>
-                <small className="report-ref">{report.report_no ?? report.report_id}</small>
-                <strong>{report.title}</strong>
-                <small>{formatDate(report.published_date)} · {report.report_kind === "중간" ? "중간 보고서" : report.report_kind === "최종" ? "최종 보고서" : (report.report_kind ?? "보고서")}</small>
-              </span>
-            </Link>
-          ))}
-      </section>
-    </aside>
+    <section aria-labelledby="collection-heading" className={cn("space-y-2 text-xs", className)}>
+      <h2 id="collection-heading" className="font-semibold text-ink-subtle">자료 보관함</h2>
+      <div className="flex flex-wrap gap-1.5">
+        {[
+          { label: "보고서", href: "/reports", n: s?.reports, icon: BookOpen },
+          { label: "사고", href: "/incidents", n: s?.incidents, icon: Layers3 },
+          { label: "권고", href: "/recommendations", n: s?.recommendations, icon: ListChecks },
+          { label: "그래프", href: "/graph", n: undefined, icon: GitFork },
+        ].map(({ label, href, n, icon: Icon }) => (
+          <Link key={href} href={href} className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-ink-muted ring-1 ring-line hover:text-action hover:ring-action/30">
+            <Icon className="size-3.5" aria-hidden />
+            {label}
+            {href !== "/graph" && <strong className="tabular font-semibold text-ink">{count(n)}</strong>}
+          </Link>
+        ))}
+      </div>
+      {recent.resource.status === "ready" && recent.resource.data.items.length > 0 && (
+        <div>
+          <p className="mb-1 text-ink-subtle">최근 공개 보고서{s ? ` · 마지막 공개 ${formatDate(s.latest_published)}` : ""}</p>
+          <ul className="space-y-0.5">
+            {recent.resource.data.items.map((report) => (
+              <li key={report.report_id}>
+                <Link href={`/reports/${encodeURIComponent(report.report_id)}`} className="group flex items-start gap-1 rounded-md py-1 text-ink-muted hover:text-action">
+                  <span className="line-clamp-2 min-w-0 flex-1 leading-5">{report.title}</span>
+                  <ArrowUpRight className="mt-0.5 size-3 shrink-0 opacity-50 group-hover:opacity-100" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }
 
-function AskEntry({
-  draft,
-  onDraft,
-  onAsk,
-  onPick,
-  pending,
-  recentQuestions,
-  onClearHistory,
-}: {
-  draft: AskDraft;
-  onDraft: (draft: AskDraft) => void;
-  onAsk: () => void;
-  onPick: (question: RecentQuestion) => void;
-  pending: boolean;
-  recentQuestions: RecentQuestion[];
-  onClearHistory: () => void;
-}) {
-  const [showRecent, setShowRecent] = useState(recentQuestions.length > 0);
-  const stats = useResource("stats", (signal) => unwrap(api.GET("/api/stats", { signal })));
-  const questions = useResource("eval-questions", (signal) => unwrap(api.GET("/api/evaluation/questions", { signal })));
-  const s = stats.resource.status === "ready" ? stats.resource.data : null;
+/* ───────── 지난 대화 목록 ───────── */
+
+function HistoryList({ conversations, activeId, onOpen, onClear }: { conversations: Conversation[]; activeId: string | null; onOpen: (id: string) => void; onClear: () => void }) {
+  if (conversations.length === 0) return <p className="px-2 text-xs leading-5 text-ink-subtle">이 탭에서 나눈 대화가 여기에 남습니다. 탭을 닫으면 사라집니다.</p>;
   return (
-    <div className="search-desk">
-      <section className="search-cover">
-        <div className="cover-heading">
-          <div>
-            <h1>조사보고서 검색</h1>
-            <p className="cover-description">사고 원인과 안전권고를 질문하면 기준일까지 공개된 조사보고서와 사내 문서로 답하고, 문장마다 근거 번호를 붙입니다.</p>
-          </div>
-        </div>
-        <AskForm draft={draft} onChange={onDraft} onSubmit={onAsk} pending={pending} inConversation={false} />
-        <p className="cover-count">
-          <FileStack size={14} aria-hidden /> 기준일 {formatDate(draft.as_of)}까지 공개된 보고서만 검색 · 보유 보고서 <strong>{s ? `${s.reports.toLocaleString("ko-KR")}건` : "–"}</strong>
-          {s && <> · 마지막 공개 {formatDate(s.latest_published)}</>}
-        </p>
-      </section>
-
-      <section className="desk-examples" aria-labelledby="examples-heading">
-        <div className="question-switcher">
-          <h2 id="examples-heading" className="sr-only">질문 목록</h2>
-          <button type="button" aria-pressed={!showRecent} onClick={() => setShowRecent(false)}>평가 질문</button>
-          <button type="button" aria-pressed={showRecent} onClick={() => setShowRecent(true)}>최근 질문 <span>{recentQuestions.length}</span></button>
-        </div>
-        {showRecent ? (
-          recentQuestions.length ? (
-            <>
-              <ul className="question-grid">
-                {recentQuestions.map((item) => (
-                  <li key={JSON.stringify([item.question, item.as_of, item.context])}>
-                    <button type="button" className="recent-question w-full text-left" onClick={() => onPick(item)}>
-                      <span>{item.question}</span>
-                      <small className="tabular">기준일 {formatDate(item.as_of)}</small>
-                      <ArrowUpRight size={15} aria-hidden />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <button className="history-clear" type="button" onClick={onClearHistory}>기록 지우기</button>
-            </>
-          ) : (
-            <p className="history-empty">이 탭에서 물은 질문이 여기에 표시됩니다.</p>
-          )
-        ) : (
-          <>
-            {questions.resource.status === "ready" && (
-              <ExampleList questions={questions.resource.data} onPick={(question) => onPick({ question: question.question, as_of: question.as_of, context: question.context })} />
-            )}
-            {questions.resource.status === "loading" && <div className="skeleton h-40 w-full" aria-hidden />}
-            {questions.resource.status === "error" && <p className="text-sm text-danger">평가 질문을 불러오지 못했습니다: {questions.resource.message}</p>}
-            <p className="desk-note mt-3">최종 평가에 쓴 질문입니다. 누르면 그 질문의 기준일과 사용자 상황으로 바로 묻습니다.</p>
-          </>
-        )}
-      </section>
-
-      <Collection />
+    <div className="space-y-1">
+      <ul className="space-y-0.5">
+        {conversations.map((conversation) => (
+          <li key={conversation.id}>
+            <button
+              type="button"
+              onClick={() => onOpen(conversation.id)}
+              aria-current={conversation.id === activeId ? "true" : undefined}
+              className={cn(
+                "w-full rounded-lg px-2.5 py-2 text-left text-[0.8125rem] leading-5 transition-colors",
+                conversation.id === activeId ? "bg-action-soft font-semibold text-action" : "text-ink-muted hover:bg-sunken hover:text-ink",
+              )}
+            >
+              <span className="line-clamp-2">{conversation.title}</span>
+              <span className="mt-0.5 block text-[0.6875rem] font-normal text-ink-subtle">
+                질문 {conversation.turns.length}개 · 기준일 {formatDate(conversation.turns[0].request.as_of)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={onClear} className="px-2.5 text-[0.6875rem] text-ink-subtle hover:text-ink">기록 지우기</button>
     </div>
   );
 }
 
-export function AskWorkspace() {
-  const [draft, setDraft] = useState<AskDraft>(emptyDraft);
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [recentQuestions, setRecentQuestions] = useState(readQuestions);
-  const nextId = useRef(1);
-  const pending = turns.some((turn) => turn.status === "pending");
+/* ───────── 작업 공간 ───────── */
 
-  const remember = (item: RecentQuestion) => {
-    const items = [item, ...recentQuestions.filter((old) => old.question !== item.question || old.as_of !== item.as_of || old.context !== item.context)].slice(0, 6);
-    setRecentQuestions(items);
-    storeQuestions(items);
-  };
+const subscribeNothing = () => () => {};
+
+/**
+ * 질문하기 화면. 저장된 대화를 sessionStorage에서 읽어야 해서 브라우저에서만 그린다(서버 렌더와 어긋나지 않게).
+ */
+export function AskWorkspace() {
+  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
+  if (!hydrated) return <div className="mx-auto max-w-3xl space-y-3 pt-10" aria-hidden><div className="skeleton h-8 w-1/2" /><div className="skeleton h-24" /></div>;
+  return <ChatWorkspace />;
+}
+
+function readStored(): Conversation[] {
+  try {
+    return parseConversations(sessionStorage.getItem(CONVERSATIONS_KEY));
+  } catch {
+    return [];
+  }
+}
+
+/** 이벤트 처리에서만 부르는 현재 시각. */
+function now() {
+  return Date.now();
+}
+
+type DrawerState = { turnId: number; selected: number | null; nonce: number };
+
+function ChatWorkspace() {
+  const [conversations, setConversations] = useState<Conversation[]>(readStored);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<AskDraft>(emptyDraft);
+  const [drawer, setDrawer] = useState<DrawerState | null>(null);
+  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const nextId = useRef(nextTurnId(conversations));
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  const active = conversations.find((conversation) => conversation.id === activeId) ?? null;
+  const turns = active?.turns ?? [];
+  // API 서버는 한 번에 하나씩 처리하므로, 어느 대화든 기다리는 질문이 있으면 새로 보내지 않는다.
+  const pending = conversations.some((conversation) => conversation.turns.some((turn) => turn.status === "pending"));
+
+  useEffect(() => {
+    storeConversations(sessionStorage, conversations);
+    try {
+      sessionStorage.removeItem(LEGACY_QUESTIONS_KEY);
+    } catch {
+      /* 저장소를 못 쓰면 지울 것도 없다. */
+    }
+  }, [conversations]);
 
   const run = (id: number, request: AskRequest) => {
     unwrap(api.POST("/api/ask", { body: request }))
-      .then((response) => setTurns((list) => list.map((turn) => (turn.id === id ? { ...turn, status: "done", response } : turn))))
+      .then((response) => setConversations((list) => updateTurn(list, id, (turn) => ({ ...turn, status: "done", response }))))
       .catch((error: unknown) => {
         const message = error instanceof Error ? error.message : "알 수 없는 오류";
-        setTurns((list) => list.map((turn) => (turn.id === id ? { ...turn, status: "error", message } : turn)));
+        setConversations((list) => updateTurn(list, id, (turn) => ({ id: turn.id, request: turn.request, startedAt: turn.startedAt, status: "error", message })));
       });
   };
 
@@ -212,69 +235,160 @@ export function AskWorkspace() {
     );
     const request: AskRequest = { question: input.question.trim(), as_of: input.as_of, context: input.context.trim(), history, method: input.method, verify: input.verify };
     const id = nextId.current++;
-    // 대화의 첫 질문만 최근 질문에 남긴다. 이어 묻는 질문은 앞 대화 없이는 뜻이 모자란다.
-    if (base.length === 0) remember({ question: request.question, as_of: request.as_of, context: request.context ?? "" });
-    setTurns([...base, { id, request, startedAt: Date.now(), status: "pending" }]);
+    const turn: Turn = { id, request, startedAt: now(), status: "pending" };
+    const conversation: Conversation =
+      base.length > 0 && active
+        ? { ...active, turns: [...base, turn], updatedAt: turn.startedAt }
+        : { id: `c${turn.startedAt.toString(36)}${id}`, title: request.question, updatedAt: turn.startedAt, turns: [turn] };
+    setConversations((list) => upsertConversation(list, conversation));
+    setActiveId(conversation.id);
     setDraft({ ...input, question: "" });
+    setReplyTo(null);
     run(id, request);
-    requestAnimationFrame(() => {
-      if (base.length === 0) window.scrollTo({ top: 0 });
-      else document.getElementById(`turn-${id}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
-    });
+    requestAnimationFrame(() => document.getElementById(`turn-${id}`)?.scrollIntoView({ block: "start", behavior: "smooth" }));
   };
 
   const retry = (turn: Turn) => {
-    setTurns((list) => list.map((item) => (item.id === turn.id ? { id: turn.id, request: turn.request, startedAt: Date.now(), status: "pending" } : item)));
+    setConversations((list) => updateTurn(list, turn.id, () => ({ id: turn.id, request: turn.request, startedAt: now(), status: "pending" })));
     run(turn.id, turn.request);
   };
 
-  const reset = () => {
-    setTurns([]);
+  const newConversation = () => {
+    setActiveId(null);
+    setDrawer(null);
+    setReplyTo(null);
     setDraft(emptyDraft());
+    requestAnimationFrame(() => inputRef.current?.focus());
   };
 
-  if (turns.length === 0) {
-    return (
-      <AskEntry
-        draft={draft}
-        onDraft={setDraft}
-        onAsk={() => send(draft, [])}
-        onPick={(item) => send({ ...item, method: draft.method, verify: draft.verify }, [])}
-        pending={pending}
-        recentQuestions={recentQuestions}
-        onClearHistory={() => {
-          setRecentQuestions([]);
-          storeQuestions([]);
-        }}
-      />
-    );
-  }
+  const openConversation = (id: string) => {
+    const conversation = conversations.find((item) => item.id === id);
+    setActiveId(id);
+    setHistoryOpen(false);
+    setDrawer(null);
+    setReplyTo(null);
+    // 이어 물을 때 같은 조건이 가도록 그 대화의 마지막 질문 조건을 입력창에 둔다.
+    const last = conversation?.turns.at(-1)?.request;
+    if (last) setDraft({ question: "", as_of: last.as_of, context: last.context ?? "", method: last.method ?? "graph_auto", verify: last.verify ?? false });
+    requestAnimationFrame(() => window.scrollTo({ top: 0 }));
+  };
+
+  const clearHistory = () => {
+    setConversations((list) => list.filter((conversation) => conversation.turns.some((turn) => turn.status === "pending")));
+    setActiveId((id) => (conversations.find((item) => item.id === id)?.turns.some((turn) => turn.status === "pending") ? id : null));
+    setDrawer(null);
+  };
+
+  const closeDrawer = useCallback(() => setDrawer(null), []);
+  const drawerTurn = drawer ? turns.find((turn) => turn.id === drawer.turnId) : undefined;
 
   // 대화 중에 기준일을 바꾸면 앞 답이 다른 시점의 정보라 새 대화로 시작한다.
   const conversationAsOf = turns.at(-1)?.request.as_of;
   const asOfChanged = Boolean(conversationAsOf && draft.as_of !== conversationAsOf);
+  const inConversation = turns.length > 0 && !asOfChanged;
+
+  const historyList = <HistoryList conversations={conversations} activeId={activeId} onOpen={openConversation} onClear={clearHistory} />;
+  const newButton = (
+    <button
+      type="button"
+      onClick={newConversation}
+      disabled={turns.length === 0}
+      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-surface px-3 text-[0.8125rem] font-semibold text-ink ring-1 ring-line hover:ring-line-strong disabled:opacity-50"
+    >
+      <MessageSquarePlus className="size-4" aria-hidden />새 대화
+    </button>
+  );
 
   return (
-    <div className="space-y-8">
-      <div className="result-navigation">
-        <button type="button" onClick={reset} disabled={pending} className="inline-flex items-center gap-1 hover:text-ink disabled:opacity-40">
-          <ArrowLeft className="size-3.5" aria-hidden />새 질문
-        </button>
-        <span>대화 {turns.length}개 · 다음 질문에는 앞 질문과 답이 함께 갑니다</span>
-      </div>
-      {turns.map((turn, index) => (
-        <div key={turn.id} id={`turn-${turn.id}`} className="scroll-mt-6 border-b border-line pb-10 last:border-b-0">
-          <TurnView turn={turn} first={index === 0} onRetry={() => retry(turn)} />
+    <div
+      className={cn(
+        "-mb-20 grid items-start gap-x-6 lg:grid-cols-[13.5rem_minmax(0,1fr)]",
+        drawerTurn?.status === "done" && "xl:grid-cols-[13.5rem_minmax(0,1fr)_24rem]",
+      )}
+    >
+      {/* 넓은 화면: 왼쪽 지난 대화 */}
+      <aside aria-label="지난 대화" className="sticky top-6 hidden max-h-[calc(100dvh-7rem)] flex-col gap-4 overflow-y-auto pb-6 lg:flex">
+        {newButton}
+        <div>
+          <h2 className="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-semibold text-ink-subtle"><History className="size-3.5" aria-hidden />지난 대화</h2>
+          {historyList}
         </div>
-      ))}
-      <div className="sticky bottom-4 z-10">
-        {asOfChanged && (
-          <p role="status" className="mb-2 rounded-lg bg-unresolved-soft px-3 py-2 text-xs leading-5 text-ink shadow-[var(--shadow-card)] ring-1 ring-line">
-            기준일을 {formatDate(conversationAsOf)}에서 {formatDate(draft.as_of)}(으)로 바꿨습니다. 앞 대화는 다른 시점의 정보라 이어받지 않고 새 대화로 시작합니다.
-          </p>
-        )}
-        <AskForm draft={draft} onChange={setDraft} onSubmit={() => send(draft, asOfChanged ? [] : turns)} pending={pending} inConversation compact />
-      </div>
+        <Collection className="mt-auto border-t border-line px-1 pt-4" />
+      </aside>
+
+      <section aria-label="대화" className="flex min-h-[calc(100dvh-13rem)] min-w-0 flex-col lg:min-h-[calc(100dvh-8rem)]">
+        {/* 좁은 화면: 위쪽 막대 */}
+        <div className="mb-3 flex items-center justify-between gap-2 lg:hidden">
+          <Popover.Root open={historyOpen} onOpenChange={setHistoryOpen}>
+            <Popover.Trigger className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] font-medium text-ink-muted ring-1 ring-line hover:text-ink">
+              <History className="size-4" aria-hidden />지난 대화 <span className="tabular text-ink-subtle">{conversations.length}</span>
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content align="start" sideOffset={6} collisionPadding={12} className="z-50 max-h-[60dvh] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl bg-surface p-2 shadow-[var(--shadow-float)] ring-1 ring-line outline-none">
+                {historyList}
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
+          {newButton}
+        </div>
+
+        <div className="flex-1">
+          {turns.length === 0 ? (
+            <Welcome onPick={(question) => send({ question: question.question, as_of: question.as_of, context: question.context, method: draft.method, verify: draft.verify }, [])} />
+          ) : (
+            <div className="mx-auto w-full max-w-3xl space-y-8 pb-8">
+              {turns.map((turn) => (
+                <div key={turn.id} id={`turn-${turn.id}`} className="scroll-mt-28 lg:scroll-mt-6">
+                  <TurnView
+                    turn={turn}
+                    onRetry={() => retry(turn)}
+                    onCite={(n) => setDrawer((old) => ({ turnId: turn.id, selected: n, nonce: (old?.nonce ?? 0) + 1 }))}
+                    onReply={(question) => {
+                      setReplyTo(question);
+                      inputRef.current?.focus();
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 입력창: 화면 아래 고정 */}
+        <div className="sticky bottom-0 z-20 -mx-1 bg-surface px-1 pb-3 pt-2 sm:pb-5">
+          <div className="mx-auto w-full max-w-3xl space-y-2">
+            {asOfChanged && (
+              <p role="status" className="rounded-lg bg-unresolved-soft px-3 py-2 text-xs leading-5 text-ink ring-1 ring-unresolved-line">
+                기준일을 {formatDate(conversationAsOf)}에서 {formatDate(draft.as_of)}(으)로 바꿨습니다. 앞 대화는 다른 시점의 정보라 이어받지 않고 새 대화로 시작합니다.
+              </p>
+            )}
+            {replyTo && !asOfChanged && (
+              <p className="flex items-start gap-1.5 rounded-lg bg-new-soft px-3 py-2 text-xs leading-5 text-ink ring-1 ring-new/20">
+                <CornerDownRight className="mt-0.5 size-3.5 shrink-0 text-new" aria-hidden />
+                <span className="min-w-0 flex-1"><span className="font-semibold text-new">되물음에 답하는 중</span> · {replyTo}</span>
+                <button type="button" onClick={() => setReplyTo(null)} aria-label="되물음 답하기 취소" className="text-ink-subtle hover:text-ink"><X className="size-3.5" aria-hidden /></button>
+              </p>
+            )}
+            <AskForm
+              ref={inputRef}
+              draft={draft}
+              onChange={setDraft}
+              onSubmit={() => send(draft, asOfChanged ? [] : turns)}
+              pending={pending}
+              inConversation={inConversation}
+              placeholder={replyTo && !asOfChanged ? "되물은 내용에 답하세요" : undefined}
+            />
+            {inConversation && <p className="hidden text-center sm:block text-[0.6875rem] text-ink-subtle">다음 질문에는 이 대화의 앞 질문 {turns.length}개와 답이 함께 갑니다.</p>}
+          </div>
+        </div>
+      </section>
+
+      {drawerTurn?.status === "done" && (
+        <EvidenceDrawer
+          target={{ turnId: drawerTurn.id, question: drawerTurn.request.question, response: drawerTurn.response, selected: drawer!.selected, nonce: drawer!.nonce }}
+          onClose={closeDrawer}
+        />
+      )}
     </div>
   );
 }
