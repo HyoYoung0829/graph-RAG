@@ -14,7 +14,7 @@ type NavItem = { href: string; label: string; icon: typeof Search; match: (path:
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "검색",
-    items: [{ href: "/", label: "문서에 질문", icon: MessageSquareText, match: (path) => path === "/" }],
+    items: [{ href: "/", label: "챗봇 에이전트", icon: MessageSquareText, match: (path) => path === "/" }],
   },
   {
     label: "지식 베이스",

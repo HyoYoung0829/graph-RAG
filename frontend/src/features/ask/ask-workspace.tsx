@@ -31,58 +31,72 @@ function emptyDraft(): AskDraft {
 
 /* ───────── 빈 화면 ───────── */
 
-const EXAMPLES_SHOWN = 6;
+/** 평가 질문지의 대표 상황 셋. 질문 ID 앞부분(s1·s2·s3)으로 나눈다. */
+const EXAMPLES_PER_SCENARIO = 4;
+const SCENARIOS: Record<string, string> = { s1: "새 사고 직후", s2: "신규 설비 도입 검토", s3: "안전회의 준비" };
+
+/** 예시는 상황 문장을 질문 앞에 붙여 한 문장으로 묻는다. 상황 칸을 따로 쓰지 않아도 된다는 것을 보여 준다. */
+function exampleText(question: EvaluationQuestion) {
+  return [question.context.trim(), question.question.trim()].filter(Boolean).join(" ");
+}
 
 function ExampleCards({ onPick }: { onPick: (question: EvaluationQuestion) => void }) {
   const questions = useResource("eval-questions", (signal) => unwrap(api.GET("/api/evaluation/questions", { signal })));
-  const [all, setAll] = useState(false);
-  if (questions.resource.status === "loading") return <div className="grid gap-2 sm:grid-cols-2" aria-hidden>{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-20" />)}</div>;
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  if (questions.resource.status === "loading") return <div className="grid gap-3 md:grid-cols-3" aria-hidden>{[0, 1, 2].map((i) => <div key={i} className="skeleton h-48" />)}</div>;
   if (questions.resource.status === "error") return <p className="text-sm text-danger">질문 예시를 불러오지 못했습니다: {questions.resource.message}</p>;
   // 앞 질문에 이어지는 질문(follows)은 혼자서는 뜻이 모자라 뺀다.
-  const items = questions.resource.data.filter((question) => !question.follows);
-  const shown = all ? items : items.slice(0, EXAMPLES_SHOWN);
+  const groups = new Map<string, EvaluationQuestion[]>();
+  for (const question of questions.resource.data.filter((item) => !item.follows)) {
+    const key = question.question_id.split("-")[0];
+    groups.set(key, [...(groups.get(key) ?? []), question]);
+  }
   return (
-    <div>
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {shown.map((question) => (
-          <li key={question.question_id}>
-            <button
-              type="button"
-              onClick={() => onPick(question)}
-              className="flex h-full w-full flex-col gap-1.5 rounded-xl bg-surface px-3.5 py-3 text-left ring-1 ring-line transition-colors hover:bg-action-soft/60 hover:ring-action/30"
-            >
-              <span className="text-[0.875rem] font-medium leading-6">{question.question}</span>
-              <span className="mt-auto flex min-w-0 gap-2 text-[0.6875rem] text-ink-subtle">
-                <span className="tabular shrink-0">기준일 {formatDate(question.as_of)}</span>
-                {question.context && <span className="truncate" title={question.context}>상황: {question.context}</span>}
-              </span>
+    <div className="grid gap-3 md:grid-cols-3">
+      {[...groups].map(([key, items]) => (
+        <section key={key} aria-label={SCENARIOS[key] ?? key} className="rounded-2xl bg-paper/60 p-3 ring-1 ring-line">
+          <h3 className="px-1 text-xs font-semibold text-ink-muted">{SCENARIOS[key] ?? key}</h3>
+          <ul className="mt-2 space-y-1.5">
+            {(open[key] ? items : items.slice(0, EXAMPLES_PER_SCENARIO)).map((question) => (
+              <li key={question.question_id}>
+                <button
+                  type="button"
+                  onClick={() => onPick(question)}
+                  title={`기준일 ${formatDate(question.as_of)}`}
+                  className="group flex w-full items-start gap-2 rounded-xl bg-surface px-3 py-2.5 text-left text-[0.8125rem] leading-5 shadow-[var(--shadow-card)] ring-1 ring-line transition-colors hover:bg-action-soft/60 hover:ring-action/30"
+                >
+                  <span className="min-w-0 flex-1">{exampleText(question)}</span>
+                  <ArrowUpRight className="mt-0.5 size-3.5 shrink-0 text-ink-subtle group-hover:text-action" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {items.length > EXAMPLES_PER_SCENARIO && (
+            <button type="button" onClick={() => setOpen((old) => ({ ...old, [key]: !old[key] }))} className="mt-2 px-1 text-xs font-semibold text-action hover:underline">
+              {open[key] ? "접기" : `${items.length - EXAMPLES_PER_SCENARIO}개 더 보기`}
             </button>
-          </li>
-        ))}
-      </ul>
-      {items.length > EXAMPLES_SHOWN && (
-        <button type="button" onClick={() => setAll((value) => !value)} className="mt-2 text-xs font-semibold text-action hover:underline">
-          {all ? "접기" : `예시 ${items.length}개 모두 보기`}
-        </button>
-      )}
+          )}
+        </section>
+      ))}
     </div>
   );
 }
 
-function Welcome({ onPick }: { onPick: (question: EvaluationQuestion) => void }) {
+function Welcome({ form, onPick }: { form: React.ReactNode; onPick: (question: EvaluationQuestion) => void }) {
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 pb-6 pt-4 sm:pt-10">
-      <div className="flex items-start gap-3">
-        <BotMark className="size-9" />
-        <div>
-          <h1 className="text-[1.375rem] font-bold tracking-[-0.03em] sm:text-2xl">무엇이 궁금하세요?</h1>
-          <p className="mt-1 text-sm leading-6 text-ink-muted">
-            철도사고 조사보고서와 사내 문서를 근거로 답하고, 문장마다 근거 번호를 붙입니다. 답을 받은 뒤 &ldquo;그중 화물열차는?&rdquo;처럼 이어서 물을 수 있습니다.
+    <div className="mx-auto w-full max-w-4xl space-y-10 pb-10 pt-6 sm:pt-[9vh]">
+      <div className="mx-auto max-w-3xl space-y-5">
+        <div className="text-center">
+          <BotMark className="mx-auto size-11" />
+          <h1 className="mt-3 text-[1.625rem] font-bold tracking-[-0.035em] sm:text-[1.875rem]">철도안전 챗봇 에이전트</h1>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-ink-muted">
+            철도사고 조사보고서와 사내 문서를 근거로 답하고, 문장마다 근거 번호를 붙입니다. 상황을 질문에 함께 적으면 더 정확하게 찾고, 답을 받은 뒤 &ldquo;그중 화물열차는?&rdquo;처럼 이어서 물을 수 있습니다.
           </p>
         </div>
+        {form}
       </div>
-      <section aria-labelledby="examples-heading" className="space-y-2">
-        <h2 id="examples-heading" className="text-xs font-semibold text-ink-subtle">이런 질문을 해 보세요 · 누르면 그 기준일과 상황으로 바로 묻습니다</h2>
+      <section aria-labelledby="examples-heading" className="space-y-3">
+        <h2 id="examples-heading" className="text-center text-xs font-semibold text-ink-subtle">이렇게 물어보세요 · 누르면 그 질문의 기준일로 바로 묻습니다</h2>
         <ExampleCards onPick={onPick} />
       </section>
       <Collection className="lg:hidden" />
@@ -170,7 +184,7 @@ function HistoryList({ conversations, activeId, onOpen, onClear }: { conversatio
 const subscribeNothing = () => () => {};
 
 /**
- * 질문하기 화면. 저장된 대화를 sessionStorage에서 읽어야 해서 브라우저에서만 그린다(서버 렌더와 어긋나지 않게).
+ * 챗봇 에이전트 화면. 저장된 대화를 sessionStorage에서 읽어야 해서 브라우저에서만 그린다(서버 렌더와 어긋나지 않게).
  */
 export function AskWorkspace() {
   const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
@@ -287,6 +301,18 @@ function ChatWorkspace() {
   const asOfChanged = Boolean(conversationAsOf && draft.as_of !== conversationAsOf);
   const inConversation = turns.length > 0 && !asOfChanged;
 
+  const form = (
+    <AskForm
+      ref={inputRef}
+      draft={draft}
+      onChange={setDraft}
+      onSubmit={() => send(draft, asOfChanged ? [] : turns)}
+      pending={pending}
+      inConversation={inConversation}
+      placeholder={replyTo && !asOfChanged ? "되물은 내용에 답하세요" : undefined}
+    />
+  );
+
   const historyList = <HistoryList conversations={conversations} activeId={activeId} onOpen={openConversation} onClear={clearHistory} />;
   const newButton = (
     <button
@@ -334,7 +360,7 @@ function ChatWorkspace() {
 
         <div className="flex-1">
           {turns.length === 0 ? (
-            <Welcome onPick={(question) => send({ question: question.question, as_of: question.as_of, context: question.context, method: draft.method, verify: draft.verify }, [])} />
+            <Welcome form={form} onPick={(question) => send({ question: exampleText(question), as_of: question.as_of, context: "", method: draft.method, verify: draft.verify }, [])} />
           ) : (
             <div className="mx-auto w-full max-w-3xl space-y-8 pb-8">
               {turns.map((turn) => (
@@ -354,33 +380,27 @@ function ChatWorkspace() {
           )}
         </div>
 
-        {/* 입력창: 화면 아래 고정 */}
-        <div className="sticky bottom-0 z-20 -mx-1 bg-surface px-1 pb-3 pt-2 sm:pb-5">
-          <div className="mx-auto w-full max-w-3xl space-y-2">
-            {asOfChanged && (
-              <p role="status" className="rounded-lg bg-unresolved-soft px-3 py-2 text-xs leading-5 text-ink ring-1 ring-unresolved-line">
-                기준일을 {formatDate(conversationAsOf)}에서 {formatDate(draft.as_of)}(으)로 바꿨습니다. 앞 대화는 다른 시점의 정보라 이어받지 않고 새 대화로 시작합니다.
-              </p>
-            )}
-            {replyTo && !asOfChanged && (
-              <p className="flex items-start gap-1.5 rounded-lg bg-new-soft px-3 py-2 text-xs leading-5 text-ink ring-1 ring-new/20">
-                <CornerDownRight className="mt-0.5 size-3.5 shrink-0 text-new" aria-hidden />
-                <span className="min-w-0 flex-1"><span className="font-semibold text-new">되물음에 답하는 중</span> · {replyTo}</span>
-                <button type="button" onClick={() => setReplyTo(null)} aria-label="되물음 답하기 취소" className="text-ink-subtle hover:text-ink"><X className="size-3.5" aria-hidden /></button>
-              </p>
-            )}
-            <AskForm
-              ref={inputRef}
-              draft={draft}
-              onChange={setDraft}
-              onSubmit={() => send(draft, asOfChanged ? [] : turns)}
-              pending={pending}
-              inConversation={inConversation}
-              placeholder={replyTo && !asOfChanged ? "되물은 내용에 답하세요" : undefined}
-            />
-            {inConversation && <p className="hidden text-center sm:block text-[0.6875rem] text-ink-subtle">다음 질문에는 이 대화의 앞 질문 {turns.length}개와 답이 함께 갑니다.</p>}
+        {/* 대화가 시작되면 입력창을 화면 아래에 고정한다 */}
+        {turns.length > 0 && (
+          <div className="sticky bottom-0 z-20 -mx-1 bg-surface px-1 pb-3 pt-2 sm:pb-5">
+            <div className="mx-auto w-full max-w-3xl space-y-2">
+              {asOfChanged && (
+                <p role="status" className="rounded-lg bg-unresolved-soft px-3 py-2 text-xs leading-5 text-ink ring-1 ring-unresolved-line">
+                  기준일을 {formatDate(conversationAsOf)}에서 {formatDate(draft.as_of)}(으)로 바꿨습니다. 앞 대화는 다른 시점의 정보라 이어받지 않고 새 대화로 시작합니다.
+                </p>
+              )}
+              {replyTo && !asOfChanged && (
+                <p className="flex items-start gap-1.5 rounded-lg bg-new-soft px-3 py-2 text-xs leading-5 text-ink ring-1 ring-new/20">
+                  <CornerDownRight className="mt-0.5 size-3.5 shrink-0 text-new" aria-hidden />
+                  <span className="min-w-0 flex-1"><span className="font-semibold text-new">되물음에 답하는 중</span> · {replyTo}</span>
+                  <button type="button" onClick={() => setReplyTo(null)} aria-label="되물음 답하기 취소" className="text-ink-subtle hover:text-ink"><X className="size-3.5" aria-hidden /></button>
+                </p>
+              )}
+              {form}
+              {inConversation && <p className="hidden text-center sm:block text-[0.6875rem] text-ink-subtle">다음 질문에는 이 대화의 앞 질문 {turns.length}개와 답이 함께 갑니다.</p>}
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
       {drawerTurn?.status === "done" && (
