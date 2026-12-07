@@ -399,3 +399,43 @@ def test_prompt_block_shows_official_report_number():
         P.Evidence("d1", "W-1", "사내 문서", "2026-01-01", "", "작업 일지 문서", "본문")])
     assert "[1] 보고서 258420 (보고서 번호 ARAIB/R 2024-1) 「북영천-금호 탈선」" in user
     assert "[2] 보고서 W-1 「사내 문서」" in user
+
+
+def test_link_internal_doc_numbers_and_strong_candidates():
+    from app.graph_search.link import strong
+    l = link("화차 정비·운행안전 개선계획(코레일-안전-2024-0706)과 철도공단-점검-2025-0526 이행 현황", CAT)
+    assert l.doc_nos == ["코레일-안전-2024-0706", "철도공단-점검-2025-0526"]
+    assert l.reports == [] and l.report_nos == []                    # 사내 문서 번호는 보고서 번호가 아니다
+    assert strong({"places": ["도담역"]}) and strong({"date_match": True}) and strong({"reports": ["268424"]})
+    assert not strong({"places": [], "orgs": ["한국철도공사"]}) and not strong(None)
+
+
+def test_pick_doc_needs_similarity_and_margin_over_other_incidents():
+    from app.graph_search.link import pick_doc
+    chain = [{"doc_no": "P", "sim": 0.75, "incidents": ["I1"]}, {"doc_no": "W", "sim": 0.74, "incidents": ["I1"]}]
+    assert pick_doc(chain + [{"doc_no": "X", "sim": 0.70, "incidents": ["I2"]}])["doc_no"] == "P"   # 같은 연쇄는 경쟁 안 함
+    assert pick_doc(chain + [{"doc_no": "X", "sim": 0.73, "incidents": ["I2"]}]) is None            # 다른 사고와 너무 가깝다
+    assert pick_doc([{"doc_no": "P", "sim": 0.65, "incidents": ["I1"]}]) is None                     # 유사도가 낮다
+    assert pick_doc([]) is None
+
+
+def test_keep_deciding_keeps_work_log_before_deciding_inspection():
+    from app.answer import prompt as P
+    from app.graph_search.result import BranchResult, Candidate
+    from app.route.manual import Runner, evidence
+    r = Runner.__new__(Runner)
+    plan, work, insp = [f"p{i}" for i in range(8)], [f"w{i}" for i in range(3)], [f"i{i}" for i in range(6)]
+    r.internal = {**{c: {"doc_no": "PLAN-1", "date": "2026-07-01"} for c in plan},
+                  **{c: {"doc_no": "WORK-1", "date": "2026-08-01"} for c in work},
+                  **{c: {"doc_no": "INSP-1", "date": "2026-09-01"} for c in insp}}
+    r.report_incident, r.report_no = {}, {}
+    r.ret = type("R", (), {"owner": {}})()
+    r.chunk_evidence = lambda ids, published: [P.Evidence(c, "x", c, "2026-01-01", "", "", "") for c in ids]
+    tl = [{"date": "2026-07-01", "kind": "plan", "doc_no": "PLAN-1", "verdict": None},
+          {"date": "2026-08-01", "kind": "maintenance", "doc_no": "WORK-1", "verdict": None},
+          {"date": "2026-09-01", "kind": "inspection", "doc_no": "INSP-1", "verdict": "미흡"}]
+    rec = Candidate("temporal", "Recommendation", "100:R1", 1, start="100", evidence=plan + work + insp,
+                    data={"status": "미흡 판정", "number": "1", "text": "t", "timeline": tl})
+    ids = [e.chunk_id for e in evidence(r, [BranchResult("temporal", [rec])], "2026-10-01", {})][1:]
+    assert len(ids) == 10 and {"w0", "w1"} <= set(ids) and sum(c.startswith("i") for c in ids) == 5
+    assert ids == [c for c in plan + work + insp if c in ids]                                       # 원래 순서

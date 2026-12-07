@@ -1,0 +1,208 @@
+{
+ "judge": "claude-sonnet-5-5",
+ "generator_differs": true,
+ "blind": "item ids",
+ "round": 2,
+ "items": {
+  "item-001": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "확인 불가로 답함, 항목2 적합·3 미흡 누락"
+  },
+  "item-002": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "항목2 적합·3 미흡 방향은 맞으나 권고 매핑이 어긋나고 R6 상태가 틀림"
+  },
+  "item-003": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "항목1~4 점검 적합, 5 계획만, 범위 한계 명시"
+  },
+  "item-004": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "확인 불가로 답함"
+  },
+  "item-005": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "확인 불가로 답함"
+  },
+  "item-006": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "점검 범위 한정은 맞으나 7개 항목 대신 3권고로 뭉뚱그림, 규정 개정만·계획만 구분 부족"
+  },
+  "item-007": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "항목1 계획만, 2·3 미흡은 맞으나 '점검은 끝났지만'이라는 결론 표현이 기준과 어긋남"
+  },
+  "item-008": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "항목1 계획만, 항목2 미흡 맞음, 항목3 마모판 미흡을 확인불가로 처리"
+  },
+  "item-009": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "4.3.1 작업기록·점검전, 4.3.2/3 계획만"
+  },
+  "item-010": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "상태는 기준과 일치, 작업 내용 설명은 부족"
+  },
+  "item-011": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "세 권고 모두 계획만으로 답해 항목1·2 점검 미흡 누락"
+  },
+  "item-012": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "항목 3 계획만 외 항목1·2 상태 누락, 확인불가로 답함"
+  },
+  "item-013": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "확인 불가로 답함"
+  },
+  "item-014": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "항목9 작업기록은 맞으나 규정 개정 시행(항목1·6·7)을 확인불가로 처리"
+  },
+  "item-015": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "항목4·8 작업기록을 반영하지 못하고 확인불가"
+  },
+  "item-016": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "항목별 상태 없이 확인불가"
+  },
+  "item-017": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "항목5 작업기록·점검전은 맞으나 규정 개정을 계획만으로 처리"
+  },
+  "item-018": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "확인 불가로 답함"
+  },
+  "item-019": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "확인 불가로 답함"
+  },
+  "item-020": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "항목2 점검 적합과 B~C 미확보는 맞으나 항목1·3 남은 상태 명시 부족"
+  },
+  "item-021": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "완료 보고 근거 없다는 결론은 맞으나 항목별 작업기록 상태 없이 확인불가"
+  },
+  "item-022": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "작업기록·점검 전이라 완료 보고 불가 결론 일치"
+  }
+ },
+ "blind_item_mapping": {
+  "item-001": [
+   "before",
+   "ns-01"
+  ],
+  "item-002": [
+   "after",
+   "ns-01"
+  ],
+  "item-003": [
+   "after",
+   "ns-02"
+  ],
+  "item-004": [
+   "before",
+   "ns-02"
+  ],
+  "item-005": [
+   "before",
+   "ns-03"
+  ],
+  "item-006": [
+   "after",
+   "ns-03"
+  ],
+  "item-007": [
+   "before",
+   "ns-04"
+  ],
+  "item-008": [
+   "after",
+   "ns-04"
+  ],
+  "item-009": [
+   "after",
+   "ns-05"
+  ],
+  "item-010": [
+   "before",
+   "ns-05"
+  ],
+  "item-011": [
+   "after",
+   "ra-01"
+  ],
+  "item-012": [
+   "before",
+   "ra-01"
+  ],
+  "item-013": [
+   "before",
+   "ra-02"
+  ],
+  "item-014": [
+   "after",
+   "ra-02"
+  ],
+  "item-015": [
+   "after",
+   "ra-03"
+  ],
+  "item-016": [
+   "before",
+   "ra-03"
+  ],
+  "item-017": [
+   "after",
+   "ra-04"
+  ],
+  "item-018": [
+   "before",
+   "ra-04"
+  ],
+  "item-019": [
+   "before",
+   "ra-05"
+  ],
+  "item-020": [
+   "after",
+   "ra-05"
+  ],
+  "item-021": [
+   "before",
+   "ra-06"
+  ],
+  "item-022": [
+   "after",
+   "ra-06"
+  ]
+ }
+}

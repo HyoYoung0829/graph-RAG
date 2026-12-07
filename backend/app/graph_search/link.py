@@ -33,6 +33,8 @@ ORG_ALIASES: dict[str, str] = {
 }
 
 REPORT_NO = re.compile(r"(?<![\d-])(20\d\d)-(\d{1,3})(?![\d-])")
+# 사내 문서 번호: "코레일-안전-2024-0706", "철도공단-점검-2025-0526"(기관-종류-연도-번호). 조사보고서 번호와 겹치지 않는다
+DOC_NO = re.compile(r"[가-힣A-Za-z]+-(?:안전|정비|점검|규정)-20\d\d-\d{3,4}")
 
 
 @dataclass
@@ -57,6 +59,7 @@ class Linked:
     months: list[str] = field(default_factory=list)  # 사고 발생 연월(YYYY-MM). "작년 8월 ~ 사고"를 기준일로 풀어 쓴 것
     pub_months: list[str] = field(default_factory=list)   # 보고서 공개 연월(YYYY-MM). "작년 8월에 발표된 보고서"
     report_nos: list[str] = field(default_factory=list)   # 글에 적힌 보고서 번호('ARAIB/R 2024-8'). 그래프에 없어도 남긴다
+    doc_nos: list[str] = field(default_factory=list)      # 글에 적힌 사내 문서 번호('코레일-안전-2024-0706')
 
     def empty(self) -> bool:
         return not (self.places or self.orgs or self.lines or self.classes or self.reports)
@@ -180,6 +183,7 @@ def link(text: str, cat: Catalog, as_of: str | None = None) -> Linked:
         if any(w in text for w in words):
             out.accident_types.append(t)
     out.freight = any(w in text for w in FREIGHT_WORDS)
+    out.doc_nos = list(dict.fromkeys(DOC_NO.findall(text)))
     dates, out.months, out.pub_months = resolve_dates(text, as_of)
     out.dates = sorted(set(re.findall(r"20\d\d-\d\d-\d\d", text)) | set(dates))
     return out
@@ -245,6 +249,14 @@ def pinned(c: dict | None) -> bool:
     return bool(c and (c.get("date_match") or c.get("pub_match") or c.get("reports")))
 
 
+def strong(c: dict | None) -> bool:
+    """후보가 사고를 직접 가리키는 말(날짜·보고서 번호·장소)로 잡힌 사고인가. 기관·노선·종류만 맞은 후보는 약하다(link-v5).
+
+    "코레일 화차 베어링 개선계획"처럼 사고 대신 계획 이름으로 물으면 기관·화물만 맞은 엉뚱한 사고가 1순위가 된다(ns-01~03).
+    """
+    return bool(c and (pinned(c) or c.get("places")))
+
+
 def target_missing(linked: Linked, candidates: list[dict]) -> bool:
     """글이 날짜·연월·보고서 번호로 사고를 가리키는데 그와 맞는 후보가 없다(기준일에 아직 보고서가 없음 등).
 
@@ -282,3 +294,77 @@ def break_ties(drv, cands: list[dict], query: str, embed, as_of: str | None = No
         c["tie_sim"] = round(float(sim), 4)
     top.sort(key=lambda c: -c["tie_sim"])
     return top + cands[len(top):]
+
+
+# --- 사내 문서에서 출발하기 (link-v5, 2026-12-08) ---
+# 질문이 사고 대신 사내 계획 이름·문서 번호로 권고를 가리키면(vd-12, ns-01~03) 사고 후보로는 출발점을 못 찾는다.
+# 사내 문서(InternalDoc)는 자기가 다룬 권고에 ADDRESSES_REC로 이어져 있으므로 문서 → (앞 문서들) → 권고로 거슬러 올라간다.
+ANCHOR_SOURCE = "synthetic-v0"
+ANCHOR_MIN_SIM = 0.70     # 질문과 문서 조각의 가장 높은 코사인 유사도. 개발용 24문항 + ns 5개에서 정했다
+ANCHOR_MARGIN = 0.04      # 다른 사고의 문서와 이만큼은 벌어져야 한다(비슷한 화차 베어링 계획 셋이 0.01 안에 몰림)
+
+CHAIN_RECS = """
+MATCH (d:InternalDoc) WHERE d.doc_no IN $nos AND d.source = $source AND d.date <= $as_of
+MATCH (d)-[:FOLLOWS*0..8]->(a:InternalDoc) WHERE a.date <= $as_of
+MATCH (a)-[e:ADDRESSES_REC]->(x:Recommendation)<-[:ISSUED]-(r:Report)-[:ABOUT]->(i:Incident)
+WHERE coalesce(e.how, 'direct') <> 'inherited' AND r.published_date <= $as_of
+WITH d, collect(DISTINCT x.rec_id) AS recs, collect(DISTINCT i.incident_id) AS incidents
+RETURN d.doc_no AS doc_no, d.date AS date, d.kind AS kind, d.title AS title, recs, incidents
+ORDER BY doc_no
+"""
+
+DOC_SIM = """
+MATCH (d:InternalDoc)-[:HAS_CHUNK]->(c:Chunk) WHERE d.source = $source AND d.date <= $as_of
+WITH d, max(vector.similarity.cosine(c.embedding, $qv)) AS sim
+MATCH (d)-[e:ADDRESSES_REC]->(:Recommendation)<-[:ISSUED]-(r:Report)-[:ABOUT]->(i:Incident)
+WHERE coalesce(e.how, 'direct') <> 'inherited' AND r.published_date <= $as_of
+RETURN d.doc_no AS doc_no, sim, collect(DISTINCT i.incident_id) AS incidents
+ORDER BY sim DESC LIMIT 30
+"""
+
+
+def pick_doc(rows: list[dict], min_sim: float = ANCHOR_MIN_SIM, margin: float = ANCHOR_MARGIN) -> dict | None:
+    """유사도 순 문서 목록 → 출발 문서. 1위가 min_sim 이상이고, 1위와 사고가 겹치지 않는 문서 중 최고보다 margin 이상 높을 때만.
+
+    같은 연쇄(계획 → 일지 → 점검표)는 같은 사고라 서로 경쟁하지 않는다. 순수 함수라 그래프 없이 시험한다.
+    """
+    if not rows or rows[0]["sim"] < min_sim:
+        return None
+    top = set(rows[0]["incidents"])
+    rival = next((r["sim"] for r in rows[1:] if not top & set(r["incidents"])), 0.0)
+    return rows[0] if rows[0]["sim"] - rival >= margin else None
+
+
+def doc_anchor(drv, as_of: str, doc_nos: list[str] | None = None, query: str | None = None, embed=None) -> dict | None:
+    """질문의 사내 문서 번호(먼저) 또는 질문과 가장 가까운 사내 문서 → 그 문서와 앞 문서들이 다룬 권고.
+
+    반환: {how: 'doc_no'|'similar', docs: [{doc_no, date, kind, title}], recs, incidents, sim?} 또는 None.
+    기준일 뒤 문서는 번호가 적혀 있어도 쓰지 않는다(missing_docs로 따로 낸다).
+    """
+    with drv.session() as s:
+        if doc_nos:
+            rows = s.run(CHAIN_RECS, nos=doc_nos, source=ANCHOR_SOURCE, as_of=as_of).data()
+            if rows:
+                return {"how": "doc_no", "docs": [{k: r[k] for k in ("doc_no", "date", "kind", "title")} for r in rows],
+                        "recs": sorted({x for r in rows for x in r["recs"]}),
+                        "incidents": sorted({x for r in rows for x in r["incidents"]})}
+        if not (query and embed):
+            return None
+        qv = embed([query], "query")[0]
+        top = pick_doc(s.run(DOC_SIM, qv=qv, source=ANCHOR_SOURCE, as_of=as_of).data())
+        if not top:
+            return None
+        rows = s.run(CHAIN_RECS, nos=[top["doc_no"]], source=ANCHOR_SOURCE, as_of=as_of).data()
+    if not rows:
+        return None
+    r = rows[0]
+    return {"how": "similar", "docs": [{k: r[k] for k in ("doc_no", "date", "kind", "title")}], "recs": r["recs"],
+            "incidents": r["incidents"], "sim": round(top["sim"], 3)}
+
+
+def anchor_note(anchor: dict) -> str:
+    docs = ", ".join(f"{d['doc_no']}({d['date']} 「{d['title']}」)" for d in anchor["docs"])
+    if anchor["how"] == "doc_no":
+        return f"질문에 적힌 사내 문서 {docs}와 그 앞 문서들이 다룬 권고에서 출발했다"
+    return (f"질문이 사고를 특정하지 않아, 질문과 가장 가까운 사내 문서 {docs}와 그 앞 문서들이 다룬 권고에서 출발했다"
+            f"(유사도 {anchor['sim']}). 질문이 가리킨 계획이 이 문서가 아니면 이 결과는 해당하지 않는다")
