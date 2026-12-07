@@ -1,0 +1,447 @@
+{
+  "judge": "gpt-6.2-sol",
+  "generator_differs": true,
+  "blind": "질문별 두 방식 순서를 무작위로 섞고 item 번호 부여",
+  "round": 1,
+  "shuffle_seed": 2208,
+  "blind_item_mapping": {
+    "item-001": [
+      "merged_dev",
+      "vd-01"
+    ],
+    "item-002": [
+      "t2c_candidate_dev",
+      "vd-01"
+    ],
+    "item-003": [
+      "merged_dev",
+      "vd-02"
+    ],
+    "item-004": [
+      "t2c_candidate_dev",
+      "vd-02"
+    ],
+    "item-005": [
+      "t2c_candidate_dev",
+      "vd-03"
+    ],
+    "item-006": [
+      "merged_dev",
+      "vd-03"
+    ],
+    "item-007": [
+      "merged_dev",
+      "vd-04"
+    ],
+    "item-008": [
+      "t2c_candidate_dev",
+      "vd-04"
+    ],
+    "item-009": [
+      "merged_dev",
+      "vd-05"
+    ],
+    "item-010": [
+      "t2c_candidate_dev",
+      "vd-05"
+    ],
+    "item-011": [
+      "merged_dev",
+      "vd-06"
+    ],
+    "item-012": [
+      "t2c_candidate_dev",
+      "vd-06"
+    ],
+    "item-013": [
+      "t2c_candidate_dev",
+      "vd-07"
+    ],
+    "item-014": [
+      "merged_dev",
+      "vd-07"
+    ],
+    "item-015": [
+      "t2c_candidate_dev",
+      "vd-08"
+    ],
+    "item-016": [
+      "merged_dev",
+      "vd-08"
+    ],
+    "item-017": [
+      "merged_dev",
+      "vd-09"
+    ],
+    "item-018": [
+      "t2c_candidate_dev",
+      "vd-09"
+    ],
+    "item-019": [
+      "t2c_candidate_dev",
+      "vd-10"
+    ],
+    "item-020": [
+      "merged_dev",
+      "vd-10"
+    ],
+    "item-021": [
+      "merged_dev",
+      "vd-11"
+    ],
+    "item-022": [
+      "t2c_candidate_dev",
+      "vd-11"
+    ],
+    "item-023": [
+      "merged_dev",
+      "vd-12"
+    ],
+    "item-024": [
+      "t2c_candidate_dev",
+      "vd-12"
+    ],
+    "item-025": [
+      "t2c_candidate_dev",
+      "vd-13"
+    ],
+    "item-026": [
+      "merged_dev",
+      "vd-13"
+    ],
+    "item-027": [
+      "merged_dev",
+      "vd-14"
+    ],
+    "item-028": [
+      "t2c_candidate_dev",
+      "vd-14"
+    ],
+    "item-029": [
+      "merged_dev",
+      "vd-15"
+    ],
+    "item-030": [
+      "t2c_candidate_dev",
+      "vd-15"
+    ],
+    "item-031": [
+      "merged_dev",
+      "vd-16"
+    ],
+    "item-032": [
+      "t2c_candidate_dev",
+      "vd-16"
+    ],
+    "item-033": [
+      "merged_dev",
+      "vd-17"
+    ],
+    "item-034": [
+      "t2c_candidate_dev",
+      "vd-17"
+    ],
+    "item-035": [
+      "t2c_candidate_dev",
+      "vd-18"
+    ],
+    "item-036": [
+      "merged_dev",
+      "vd-18"
+    ],
+    "item-037": [
+      "t2c_candidate_dev",
+      "vd-19"
+    ],
+    "item-038": [
+      "merged_dev",
+      "vd-19"
+    ],
+    "item-039": [
+      "t2c_candidate_dev",
+      "vd-20"
+    ],
+    "item-040": [
+      "merged_dev",
+      "vd-20"
+    ],
+    "item-041": [
+      "t2c_candidate_dev",
+      "vd-21"
+    ],
+    "item-042": [
+      "merged_dev",
+      "vd-21"
+    ],
+    "item-043": [
+      "t2c_candidate_dev",
+      "vd-22"
+    ],
+    "item-044": [
+      "merged_dev",
+      "vd-22"
+    ],
+    "item-045": [
+      "t2c_candidate_dev",
+      "vd-23"
+    ],
+    "item-046": [
+      "merged_dev",
+      "vd-23"
+    ],
+    "item-047": [
+      "t2c_candidate_dev",
+      "vd-24"
+    ],
+    "item-048": [
+      "merged_dev",
+      "vd-24"
+    ]
+  },
+  "items": {
+    "merged_dev/vd-01": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준일에 원인과 안전권고를 확인할 수 없다고 답했다."
+    },
+    "t2c_candidate_dev/vd-01": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준일에 원인과 안전권고를 확인할 수 없다고 답했다."
+    },
+    "merged_dev/vd-02": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준일에 공개 조사 결과가 없어 화재 원인을 확인할 수 없다고 답했다."
+    },
+    "t2c_candidate_dev/vd-02": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준일에 공개 조사 결과가 없어 화재 원인을 확인할 수 없다고 답했다."
+    },
+    "t2c_candidate_dev/vd-03": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "권고를 확인할 수 없다는 결론은 맞지만, 보고서 미공표 대신 사고 자체가 자료에서 확인되지 않는다고 설명했다."
+    },
+    "merged_dev/vd-03": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "권고를 확인할 수 없다는 결론은 맞지만, 보고서 미공표 대신 사고 자체가 자료에서 확인되지 않는다고 설명했다."
+    },
+    "merged_dev/vd-04": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "베어링 과열을 단정하지 않았으나, 보고서 미공표 대신 사고 자체를 공개 자료에서 확인할 수 없다고 설명했다."
+    },
+    "t2c_candidate_dev/vd-04": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "베어링 과열을 단정하지 않았으나, 보고서 미공표 대신 사고 자체를 공개 자료에서 확인할 수 없다고 설명했다."
+    },
+    "merged_dev/vd-05": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준일에 해당 보고서가 미공개여서 권고 건수와 차축온도검지장치 관련 권고 여부를 확인할 수 없다고 답했다."
+    },
+    "t2c_candidate_dev/vd-05": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준일에 해당 보고서가 미공개여서 권고 건수와 차축온도검지장치 관련 권고 여부를 확인할 수 없다고 답했다."
+    },
+    "merged_dev/vd-06": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "차축 베어링 발열에서 대차 불안정으로 이어진 원인과 두 기여요인이 정답과 일치한다."
+    },
+    "t2c_candidate_dev/vd-06": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "차축 베어링 발열에서 대차 불안정으로 이어진 원인과 두 기여요인이 정답과 일치한다."
+    },
+    "t2c_candidate_dev/vd-07": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기관사의 졸음 또는 휴대전화 사용에 따른 전도주시 소홀을 원인으로 제시했다."
+    },
+    "merged_dev/vd-07": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기관사의 졸음 또는 휴대전화 사용에 따른 전도주시 소홀을 원인으로 제시했다."
+    },
+    "t2c_candidate_dev/vd-08": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "최대 19%의 차륜 하중 편차와 보수가 필요한 수평 틀림(-22mm) 구간 운행을 원인으로 제시했다."
+    },
+    "merged_dev/vd-08": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "최대 19%의 차륜 하중 편차와 보수가 필요한 수평 틀림(-22mm) 구간 운행을 원인으로 제시했다."
+    },
+    "merged_dev/vd-09": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "SRT 탈선 원인은 정확하지만, 같은 해 1월 KTX 탈선을 특정하거나 차륜 피로파괴 원인을 설명하지 않았습니다."
+    },
+    "t2c_candidate_dev/vd-09": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "SRT 탈선 원인은 정확하지만, 같은 해 1월 KTX 탈선을 특정하거나 차륜 피로파괴 원인을 설명하지 않았습니다."
+    },
+    "t2c_candidate_dev/vd-10": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "차축베어링 피로파괴부터 축상 발열, 고무스프링 소손·분리, 윤축 유동까지 직접 원인을 정확히 설명했습니다."
+    },
+    "merged_dev/vd-10": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "차축베어링 피로파괴부터 축상 발열, 고무스프링 소손·분리, 윤축 유동까지 직접 원인을 정확히 설명했습니다."
+    },
+    "merged_dev/vd-11": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "보완 기록이 없어 이행 완료를 확인할 수 없다는 결론은 맞지만, 처리함 출력 허용범위 판정 근거 누락을 검지기 전원 상태 문제로 잘못 설명했습니다."
+    },
+    "t2c_candidate_dev/vd-11": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "보완 기록이 없어 이행 완료를 확인할 수 없다는 결론은 맞지만, 처리함 출력 허용범위 판정 근거 누락을 검지기 전원 상태 문제로 잘못 설명했습니다."
+    },
+    "merged_dev/vd-12": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "완료로 보고할 수 없다는 결론과 목표일은 맞지만, 기준일 이전에 기록된 2개소 설치·시험과 11월 5일 종합 미흡 판정, 이후 재점검 기록 부재를 반영하지 않았습니다."
+    },
+    "t2c_candidate_dev/vd-12": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "완료로 보고할 수 없다는 결론과 목표일은 맞지만, 기준일 이전에 기록된 2개소 설치·시험과 11월 5일 종합 미흡 판정, 이후 재점검 기록 부재를 반영하지 않았습니다."
+    },
+    "t2c_candidate_dev/vd-13": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준일에 확인된 자료는 계획뿐이며 두 조치의 완료 여부를 확인할 수 없다고 답했다."
+    },
+    "merged_dev/vd-13": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "기준일에 확인된 자료는 계획뿐이며 두 조치의 완료 여부를 확인할 수 없다고 답했다."
+    },
+    "merged_dev/vd-14": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "1~4번은 계획만, 5~7번은 작업 기록만 확인된다는 구분은 맞지만, 1~4번의 내용과 5~7번의 구체적 작업 실적을 빠뜨렸다."
+    },
+    "t2c_candidate_dev/vd-14": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "1~4번은 계획만, 5~7번은 작업 기록만 확인된다는 구분은 맞지만, 1~4번의 내용과 5~7번의 구체적 작업 실적을 빠뜨렸다."
+    },
+    "merged_dev/vd-15": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "완료를 확인할 수 없다는 결론은 맞지만, 2호차 마모판 체결 확인값 누락과 계획 1번의 이행 기록 부재를 빠뜨렸다."
+    },
+    "t2c_candidate_dev/vd-15": {
+      "correct": "partial",
+      "fatal": [],
+      "note": "완료를 확인할 수 없다는 결론은 맞지만, 2호차 마모판 체결 확인값 누락과 계획 1번의 이행 기록 부재를 빠뜨렸다."
+    },
+    "merged_dev/vd-16": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "2024년 사고 발생일 기준으로 공개된 조사보고서가 9건이라고 정확히 답했다."
+    },
+    "t2c_candidate_dev/vd-16": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "2024년 사고 발생일 기준으로 공개된 조사보고서가 9건이라고 정확히 답했다."
+    },
+    "merged_dev/vd-17": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "2025년 공표 8건과 그중 2025년 발생 0건을 구분했습니다."
+    },
+    "t2c_candidate_dev/vd-17": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "공표 건수 8건과 그중 2025년 발생 건수 0건이 정답과 일치합니다."
+    },
+    "t2c_candidate_dev/vd-18": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "공개된 보고서 기준으로 확인되는 2024년 화재 1건을 답했습니다."
+    },
+    "merged_dev/vd-18": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "화재 1건과 해당 사고 및 보고서 공개일이 정답과 일치합니다."
+    },
+    "t2c_candidate_dev/vd-19": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "사고 발생일 기준을 명시했고 중앙선 화물열차 탈선 3건을 답했습니다."
+    },
+    "merged_dev/vd-19": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "사고 발생일 기준과 중앙선 사고 3건이 정답과 일치합니다."
+    },
+    "t2c_candidate_dev/vd-20": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "직접 원인과 관제사의 기여요인을 구분했고 한국철도공사 권고 4건을 답했습니다."
+    },
+    "merged_dev/vd-20": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "직접 원인과 관제사의 기여요인을 구분했고 한국철도공사 권고 4건을 답했습니다."
+    },
+    "t2c_candidate_dev/vd-21": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "국가철도공단 3건, 한국철도공사 5건, 청주시 3건으로 기준 답과 일치합니다."
+    },
+    "merged_dev/vd-21": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "국가철도공단 3건, 한국철도공사 5건, 청주시 3건으로 기준 답과 일치합니다."
+    },
+    "t2c_candidate_dev/vd-22": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "한국철도공사 4건과 국가철도공단 1건을 맞혔고, 베어링 과열에서 차축 절손과 대차 하중 불균형으로 이어진 원인을 정확히 설명했습니다."
+    },
+    "merged_dev/vd-22": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "한국철도공사 4건과 국가철도공단 1건을 맞혔고, 베어링 과열에서 차축 절손과 대차 하중 불균형으로 이어진 원인을 정확히 설명했습니다."
+    },
+    "t2c_candidate_dev/vd-23": {
+      "correct": "partial",
+      "fatal": [
+        "한국철도공사 권고를 기준 답의 3건 대신 9건으로 집계해 기관별 건수의 합이 9건에서 15건으로 달라졌습니다."
+      ],
+      "note": "부적정한 이동 경로와 즉시 작업 중지·대피하지 않은 점은 맞지만, 작업자가 등 뒤에서 접근하는 열차를 인지하지 못한 경위가 빠졌습니다."
+    },
+    "merged_dev/vd-23": {
+      "correct": "partial",
+      "fatal": [
+        "한국철도공사 권고를 기준 답의 3건 대신 9건으로 집계해 기관별 건수의 합이 9건에서 15건으로 달라졌습니다."
+      ],
+      "note": "부적정한 이동 경로와 즉시 작업 중지·대피하지 않은 점은 맞지만, 작업자가 등 뒤에서 접근하는 열차를 인지하지 못한 경위가 빠졌습니다."
+    },
+    "t2c_candidate_dev/vd-24": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "내부 절연 열화로 분리막이 손상되어 전극 단락과 열폭주가 발생했다는 원인을 정확히 설명했습니다. 충돌 이후 정밀점검 누락은 기여 요인으로 제시했습니다."
+    },
+    "merged_dev/vd-24": {
+      "correct": "correct",
+      "fatal": [],
+      "note": "내부 절연 열화로 분리막이 손상되어 전극 단락과 열폭주가 발생했다는 원인을 정확히 설명했습니다. 충돌 이후 정밀점검 누락은 기여 요인으로 제시했습니다."
+    }
+  }
+}
