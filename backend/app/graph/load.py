@@ -11,6 +11,7 @@
     (:Report)-[:INVOLVED]->(:Vehicle)-[:EVIDENCE]->(:Chunk)   차량(Luna, facts.py)
     (:Vehicle)-[:OF_CLASS]->(:VehicleClass)         차량 계열(규칙)
     (:Cause)-[:OF_TYPE {rank}]->(:CauseType)        원인 유형(Luna, 정해진 목록)
+원인·권고의 short_name은 화면 표시용 한 줄 요약(summary.py, Luna)이다. 검색·답변에는 쓰지 않는다.
 Report에는 공개일·발생일·보고서 종류를, Incident에는 발생일·종류·화물 여부·노선·장소를 둔다.
 
 같은 입력으로 다시 돌리면 그래프가 바뀌지 않는다. 보고서마다 이전 원인·권고를 지우고 다시 만든다.
@@ -26,7 +27,7 @@ import sys
 
 from ..ingest.config import ROOT
 from ..ingest.stages.load import driver
-from . import meta, orgs, places
+from . import meta, orgs, places, summary
 from .extract import EXTRACTED, PROMPT_VERSION
 from .facts import FACTS, PROMPT_VERSION as FACTS_VERSION
 
@@ -138,6 +139,8 @@ def main() -> None:
                 n_rec, n_cause, n_link = n_rec + len(recs), n_cause + len(causes), n_link + len(links)
             s.run("MATCH (o:Organization) WHERE NOT (o)<-[:TO|OPERATED_BY]-() DETACH DELETE o")
             s.run("MATCH (n) WHERE (n:VehicleClass OR n:CauseType OR n:Place OR n:Line) AND NOT (n)<--() DETACH DELETE n")
+            n_short = summary.apply(s)  # 원인·권고를 다시 만들었으니 화면용 요약(summary.py 출력)을 다시 붙인다
+        print(f"화면용 요약 {n_short}개")
         print(f"사고 {len(incidents)} · 보고서 {len(reports)} · 원인 {n_cause} · 권고 {n_rec} · 권고→원인 {n_link}")
     finally:
         drv.close()

@@ -11,6 +11,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { Graph as ApiGraph, NodeLabel } from "@/api/client";
 import { NODE_COLOR } from "@/domain/labels";
 
+import { canvasLabel } from "./node-props";
+
 type NodeAttributes = { x: number; y: number; size: number; color: string; label: string; nodeType: NodeLabel };
 type EdgeAttributes = { color: string; size: number };
 
@@ -29,7 +31,7 @@ function buildGraph(subgraph: ApiGraph) {
   for (const node of subgraph.nodes) {
     const hub = node.label === "Organization" || node.label === "CauseType" || node.label === "Line";
     const extra = hub ? Math.sqrt(degree.get(node.id) ?? 0) * 1.4 : Math.sqrt(degree.get(node.id) ?? 0) * 0.4;
-    graph.addNode(node.id, { x: 0, y: 0, size: (BASE_SIZE[node.label] ?? 3) + extra, color: NODE_COLOR[node.label], label: node.name, nodeType: node.label });
+    graph.addNode(node.id, { x: 0, y: 0, size: (BASE_SIZE[node.label] ?? 3) + extra, color: NODE_COLOR[node.label], label: canvasLabel(node.name), nodeType: node.label });
   }
   for (const edge of subgraph.edges) {
     if (!graph.hasEdge(edge.source, edge.target)) graph.addEdge(edge.source, edge.target, { color: EDGE, size: 0.8 });
