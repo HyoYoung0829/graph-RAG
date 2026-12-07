@@ -170,6 +170,38 @@ def parse(path: Path, source: str) -> SynDoc:
     return doc
 
 
+def _verdict(cell: str) -> str | None:
+    return "미흡" if "미흡" in cell or "부적합" in cell else "적합" if "적합" in cell else None
+
+
+def inspection_rows(text: str) -> list[dict]:
+    """점검표 표에서 항목 행마다 {item, row, verdict}. 머리행에 '판정' 칸이 있는 표만 읽는다(규칙, LLM 없음).
+
+    종합 판정은 항목 판정을 모은 것이라, 권고마다 그 권고를 점검한 행의 판정을 따로 쓰려고 둔다(261009: 교육 항목은
+    적합인데 종합 미흡이 모든 권고에 퍼졌다).
+    """
+    rows = []
+    cells = lambda ln: [c.strip() for c in ln.strip().strip("|").split("|")]
+    lines = [ln for ln in text.splitlines() if "|" in ln]
+    head = None
+    for ln in lines:
+        cs = cells(ln)
+        if head is None:
+            if "판정" in cs:
+                head = cs
+            continue
+        if re.fullmatch(r"[\s:\-|]+", ln):
+            continue
+        if len(cs) != len(head) or "판정" in cs:
+            head = cs if "판정" in cs else None
+            continue
+        v = _verdict(cs[head.index("판정")])
+        item_col = head.index("점검 항목") if "점검 항목" in head else 0
+        if v:
+            rows.append({"item": cs[item_col], "row": " | ".join(cs), "verdict": v})
+    return rows
+
+
 def load_all(sources: tuple[str, ...] = tuple(SOURCES)) -> list[SynDoc]:
     return [parse(p, s) for s in sources for p in sorted(SOURCES[s].glob("*.md"))]
 

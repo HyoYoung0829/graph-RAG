@@ -8,6 +8,14 @@ link.py(followup-link-v1)는 문서마다 그 기관의 권고 후보 최대 수
 - 검사: 후보 밖 rec_id는 버리고, quote가 본문에 글자 그대로 없으면 버린다(근거 없는 선택 차단).
 - 아무것도 못 고르면 빈 목록이다. link.scoped가 그 문서를 '범위 미확인'(inherited)으로 표시한다.
 
+followup-scope-v2 (2026-12-08):
+- 앞 문서는 parent.py(followup-parent-v1)가 고른 것을 쓴다. 섞인 일지(0752)는 앞 문서가 둘이라 두 계획의 권고가 모두 후보다.
+- 권고마다 인용을 여러 개(quotes) 받는다. 하나라도 본문에 있으면 남긴다.
+- 점검표는 권고를 점검한 표의 행을 인용하게 하고, 인용이 든 행의 판정으로 권고별 판정(verdict)을 정한다(규칙).
+  행 하나라도 미흡이면 미흡, 모두 적합이면 적합, 행을 못 찾으면 문서의 종합 판정. 미흡 행이 어느 권고에도
+  배정되지 않았으면 나누지 않고 모든 권고에 종합 판정(진행돼 보이는 쪽 오류를 막는 보수 규칙). 종합 '미흡'이 그 점검표의 모든
+  권고에 퍼지던 문제(261009: 교육 항목 적합인데 미흡)를 막는다.
+
 생성 설정(정답)과 파일 이름은 쓰지 않는다. 정답 대조는 check.py(rec_scope)가 한다.
 
 실행 (저장소 루트):
@@ -27,22 +35,25 @@ from ..answer.generate import CodexGenerator
 from ..ingest.cache import write_text_atomic
 from ..ingest.config import ROOT
 from ..ingest.stages.load import driver
-from .docs import SynDoc, load_all
-from .link import CACHE, LINKS, body, recommendations
+from .docs import SynDoc, inspection_rows, load_all
+from .link import CACHE, body, recommendations
+from .parent import raw_links
 
-PROMPT_VERSION = "followup-scope-v1"
+PROMPT_VERSION = "followup-scope-v2"
 SCOPES = ROOT / "evaluation/results" / f"followup_scope_{PROMPT_VERSION}.jsonl"
+SCOPES_V1 = ROOT / "evaluation/results" / "followup_scope_followup-scope-v1.jsonl"   # 비교용(앞 문서 link-v1)
 
 SYSTEM = """너는 철도 운영기관의 사내 후속 문서가 안전권고 가운데 어느 것을 실제로 다뤘는지 가리는 작업자다.
 [문서]는 앞선 계획서나 작업 일지를 이어받은 문서(정비 작업 일지, 점검표, 규정 개정 공문)다. [후보 권고]는 앞 문서가 다룬 권고다.
 
 1. 문서의 작업·점검·개정 내용이 직접 다룬 권고만 고른다. 앞 문서가 다룬 권고라고 해서 이 문서도 다뤘다고 보지 않는다.
 2. 문서에 적힌 권고 번호는 틀리거나 빠져 있을 수 있으니 내용으로 판단한다.
-3. 고른 권고마다 그 권고를 다뤘다는 문서 속 구절을 quote에 글자 그대로 옮긴다(20~80자, 표의 한 칸이나 한 문장 일부).
+3. 고른 권고마다 그 권고를 다뤘다는 문서 속 구절을 quotes에 글자 그대로 옮긴다(구절마다 20~80자, 표의 한 칸이나 한 문장 일부).
+   점검표면 그 권고를 점검한 표의 행마다 한 구절씩(점검 항목 칸이나 결과 칸에서) 모두 옮긴다.
 4. 어느 권고도 다뤘다고 판단할 수 없으면 빈 목록.
 
 JSON 하나만 출력한다:
-{"recs": [{"rec_id": "...", "quote": "...", "basis": "한 문장"}]}"""
+{"recs": [{"rec_id": "...", "quotes": ["...", "..."], "basis": "한 문장"}]}"""
 
 
 def build_user(doc: SynDoc, cands: list[dict]) -> str:
@@ -60,12 +71,31 @@ def _norm(s: str) -> str:
 def verify(out: dict, doc: SynDoc, cands: list[dict]) -> tuple[list[dict], list[dict]]:
     ids = {r["rec_id"] for r in cands}
     text = _norm(doc.text)
-    keep, dropped = [], []
+    rows = [{**r, "n": _norm(r["row"])} for r in inspection_rows(doc.text)] if doc.kind == "inspection" else []
+    keep, dropped = {}, []
     for r in out.get("recs") or []:
-        q = str(r.get("quote") or "")
-        ok = r.get("rec_id") in ids and len(_norm(q)) >= 6 and _norm(q) in text
-        (keep if ok else dropped).append(r)
-    return list({r["rec_id"]: r for r in keep}.values()), dropped
+        qs = r.get("quotes") or ([r["quote"]] if r.get("quote") else [])
+        good = [q for q in map(str, qs) if len(_norm(q)) >= 6 and _norm(q) in text]
+        if r.get("rec_id") not in ids or not good:
+            dropped.append(r)
+            continue
+        x = {"rec_id": r["rec_id"], "quote": good[0], "quotes": good, "basis": r.get("basis", "")}
+        if doc.kind == "inspection":
+            hit = [w for w in rows if any(_norm(q) in w["n"] for q in good)]
+            x["items"] = [w["item"] for w in hit]
+            x["verdict"] = ("미흡" if any(w["verdict"] == "미흡" for w in hit) else "적합") if hit else doc.verdict
+        if r["rec_id"] in keep:   # 같은 권고가 두 번 나오면 인용을 합친다
+            keep[r["rec_id"]]["quotes"] += good
+        else:
+            keep[r["rec_id"]] = x
+    if rows:
+        # 미흡 행이 어느 권고에도 배정되지 않았으면 그 미흡이 어느 권고 것인지 모른다. 나누지 않고 종합 판정을 쓴다
+        # (268424 점검표: '계량기 교정 이력' 미흡 행을 Luna가 중량분포 권고 인용에서 빠뜨려 그 권고가 적합으로 보였다).
+        claimed = {i for x in keep.values() for i in x["items"]}
+        if any(w["verdict"] == "미흡" and w["item"] not in claimed for w in rows):
+            for x in keep.values():
+                x["verdict"], x["verdict_rule"] = doc.verdict, "미흡 항목이 권고에 배정되지 않아 종합 판정"
+    return list(keep.values()), dropped
 
 
 def _call(gen, user: str) -> dict:
@@ -86,7 +116,7 @@ def main() -> None:
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     docs = {d.doc_id: d for d in load_all(("synthetic-v0",))}
-    links = {json.loads(l)["doc_id"]: json.loads(l) for l in LINKS.read_text(encoding="utf-8").splitlines() if l}
+    links = raw_links()
     drv = driver()
     try:
         recs = {r["rec_id"]: r for r in recommendations(drv)}

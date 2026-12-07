@@ -26,7 +26,8 @@ from ..ingest.config import ROOT
 from ..ingest.stages.load import driver
 from .docs import load_all
 from .link import LINKS, effective, scoped
-from .scope import SCOPES
+from .parent import load_parents, raw_links
+from .scope import SCOPES, SCOPES_V1
 from .orgchart import build, unit_name
 
 SYN = ROOT / "evaluation/synthetic"
@@ -45,8 +46,8 @@ def v0_gold() -> tuple[dict, dict]:
     return reports, chain_of
 
 
-def check_v0(drv) -> list[str]:
-    out = ["[v0 후속 조치 문서]"]
+def check_v0(drv, parents: bool = True) -> list[str]:
+    out = ["[v0 후속 조치 문서]" + (" 앞 문서: parent-v1" if parents and load_parents() else " 앞 문서: link-v1")]
     docs = {d.file: d for d in load_all(("synthetic-v0",))}
     c = json.loads((SYN / "v0/config.json").read_text(encoding="utf-8"))
     g = {x["doc_id"] + ".md": x for ch in c["chains"] for x in ch["docs"]}
@@ -55,7 +56,7 @@ def check_v0(drv) -> list[str]:
     out.append(f"머리 정보(번호·날짜·종류·판정) {len(docs) - len(head_bad)}/{len(docs)}" + (f" 틀림 {head_bad}" if head_bad else ""))
     if not LINKS.exists():
         return out + ["연결 결과 없음 (link.py를 먼저 돌린다)"]
-    raw = {json.loads(l)["file"]: json.loads(l) for l in LINKS.read_text(encoding="utf-8").splitlines() if l}
+    raw = {v["file"]: v for v in raw_links(parents).values()}
     gold0, _ = v0_gold()
     raw_wrong = sum(bool({r["rec_id"].split(":")[0] for r in raw[f]["recs"]} - gold0[f]) for f in raw)
     out.append(f"Luna가 고른 그대로: 권고 연결이 정답 밖 보고서를 포함한 문서 {raw_wrong}/{len(raw)}")
@@ -134,9 +135,8 @@ def check_rec_scope() -> list[str]:
     out = ["[v0 권고 범위: 앞 문서가 있는 문서가 다룬 권고]"]
     docs = {d.doc_id: d for d in load_all(("synthetic-v0",))}
     kinds = {k: d.kind for k, d in docs.items()}
-    raw = {json.loads(l)["doc_id"]: json.loads(l) for l in LINKS.read_text(encoding="utf-8").splitlines() if l}
-    picked = ({json.loads(l)["doc_id"]: json.loads(l)["recs"] for l in SCOPES.read_text(encoding="utf-8").splitlines() if l}
-              if SCOPES.exists() else None)
+    raw = raw_links(parents=False)
+    picked = _picked(SCOPES_V1)
     gold = rec_scope_gold()
 
     def r2(k: str, seen: tuple = ()) -> set[str]:
@@ -151,6 +151,10 @@ def check_rec_scope() -> list[str]:
     if b:
         methods["r3 좁힌 후보(scope-v1)"] = lambda k: {x["rec_id"] for x in b[k]["recs"] if x["how"] != "inherited"}
         methods["r3 좁힌 후보 + 범위 미확인 포함"] = lambda k: {x["rec_id"] for x in b[k]["recs"]}
+    nw = new_links(kinds)
+    if nw:
+        methods["r3 앞 문서 parent-v1 + scope-v2"] = lambda k: {x["rec_id"] for x in nw[k]["recs"] if x["how"] != "inherited"}
+        methods["r3 parent-v1 + scope-v2 + 범위 미확인 포함"] = lambda k: {x["rec_id"] for x in nw[k]["recs"]}
     for kind_set in (("maintenance", "inspection", "regulation"), ("maintenance",), ("inspection",), ("regulation",)):
         out.append("- " + "/".join(kind_set))
         for name, fn in methods.items():
@@ -164,7 +168,78 @@ def check_rec_scope() -> list[str]:
             out.append(f"  {name}: 문서 {n}, 정확히 같음 {ex}, 정밀도 {tp / (tp + fp or 1):.2f}, "
                        f"재현율 {tp / (tp + fn_ or 1):.2f} (맞음 {tp}, 넘침 {fp}, 빠짐 {fn_})")
     if b:
-        out.append(f"범위 미확인(inherited) 문서 {sum(any(x['how'] == 'inherited' for x in v['recs']) for v in b.values())}")
+        out.append(f"범위 미확인(inherited) 문서 scope-v1 {sum(any(x['how'] == 'inherited' for x in v['recs']) for v in b.values())}")
+    if nw:
+        inh = [docs[k].doc_no for k, v in nw.items() if any(x['how'] == 'inherited' for x in v['recs'])]
+        out.append(f"범위 미확인(inherited) 문서 parent-v1+scope-v2 {len(inh)} {inh}")
+    return out
+
+
+def _picked(path) -> dict[str, list[dict]] | None:
+    if not path.exists():
+        return None
+    return {r["doc_id"]: r["recs"] for r in map(json.loads, path.read_text(encoding="utf-8").splitlines()) if r}
+
+
+def new_links(kinds: dict[str, str]) -> dict[str, dict] | None:
+    """적재 기준(parent-v1 앞 문서 + scope-v2 권고). 둘 중 하나라도 없으면 None."""
+    picked = _picked(SCOPES)
+    if picked is None or load_parents() is None:
+        return None
+    return scoped(raw_links(), kinds, picked)
+
+
+STATUS_RANK = {"기록 없음": 0, "계획만 있음": 1, "작업 기록, 점검 전": 2, "미흡 판정": 3, "재조치 중": 4,
+               "점검 적합(점검 범위만 확인)": 5}
+
+
+def check_rec_status() -> list[str]:
+    """권고마다 이행 상태(temporal.status, 기준일 없음)를 정답 범위로 계산한 상태와 비교한다.
+
+    정답 상태: 정답 범위(rec_scope_gold)에 그 권고가 든 문서들, 점검표 판정은 생성 기록의 문서 판정.
+    '진행돼 보임'은 상태 순서(기록 없음 < 계획만 < 작업 기록 < 미흡 < 재조치 < 점검 적합)에서 정답보다 앞선 것.
+    정답 판정은 문서 단위라, 권고별 판정(scope-v2)이 문서 판정과 달라 갈린 것은 따로 센다(원문 표의 항목 판정이 근거).
+    """
+    from ..graph_search.temporal import status
+    out = ["[권고별 이행 상태: 정답 범위로 계산한 상태와 비교]"]
+    docs = {d.doc_id: d for d in load_all(("synthetic-v0",))}
+    by_file = {d.file: d for d in docs.values()}
+    kinds = {k: d.kind for k, d in docs.items()}
+    gold = rec_scope_gold()
+    c = json.loads((SYN / "v0/config.json").read_text(encoding="utf-8"))
+    gv = {d["doc_id"] + ".md": d.get("verdict") for ch in c["chains"] for d in ch["docs"]}
+    recs = sorted(r for r in set().union(*gold.values()) if not r.startswith("?"))
+
+    def tl(rows):
+        return sorted(rows, key=lambda x: (x["date"], x["doc_no"]))
+
+    truth = {r: status(tl([{"date": d.date, "doc_no": d.doc_no, "kind": d.kind, "verdict": gv[f]}
+                           for f, d in by_file.items() if r in gold[f]])) for r in recs}
+    old = scoped(raw_links(parents=False), kinds, _picked(SCOPES_V1))
+    variants = {"scope-v1 (앞 문서 link-v1, 문서 판정)": (old, False)}
+    n = new_links(kinds)
+    if n:
+        variants["parent-v1 + scope-v2, 문서 판정"] = (n, False)
+        variants["parent-v1 + scope-v2, 권고별 판정 (적재 기준)"] = (n, True)
+    for name, (links, per_rec) in variants.items():
+        same = ahead = behind = 0
+        diff = []
+        for r in recs:
+            rows = [{"date": docs[k].date, "doc_no": docs[k].doc_no, "kind": docs[k].kind,
+                     "verdict": (x.get("verdict") if per_rec and x.get("verdict") else docs[k].verdict)}
+                    for k, v in links.items() for x in v["recs"] if x["rec_id"] == r and x["how"] != "inherited"]
+            p, g = status(tl(rows)), truth[r]
+            same += p == g
+            ahead += STATUS_RANK[p] > STATUS_RANK[g]
+            behind += STATUS_RANK[p] < STATUS_RANK[g]
+            if p != g:
+                diff.append(f"    {r}: 정답 {g} / 계산 {p}")
+        out.append(f"- {name}: 권고 {len(recs)}, 같음 {same}, 진행돼 보임 {ahead}, 덜 진행돼 보임 {behind}")
+        out += diff
+    if n:
+        split = [(docs[k].doc_no, x["rec_id"], x["verdict"], docs[k].verdict) for k, v in n.items() for x in v["recs"]
+                 if x.get("verdict") and x["verdict"] != docs[k].verdict]
+        out.append(f"권고별 판정이 문서 종합 판정과 다른 연결 {len(split)}: " + ", ".join(f"{a} {b} {c}(문서 {d})" for a, b, c, d in split))
     return out
 
 
@@ -218,7 +293,8 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     drv = driver()
     try:
-        lines = check_v0(drv) + [""] + check_rec_scope() + [""] + check_v1(drv)
+        lines = (check_v0(drv, parents=False) + [""] + check_v0(drv) + [""] + check_rec_scope() + [""]
+                 + check_rec_status() + [""] + check_v1(drv))
     finally:
         drv.close()
     print("\n".join(lines))

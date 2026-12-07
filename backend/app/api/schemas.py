@@ -153,7 +153,8 @@ class TimelineDoc(BaseModel):
     date: str | None
     kind: str | None = Field(description="plan, regulation, maintenance, inspection")
     doc_no: str | None
-    verdict: str | None = Field(description="점검표 종합 판정: 적합, 미흡")
+    verdict: str | None = Field(description="점검표 판정: 적합, 미흡. 이 권고를 점검한 항목의 판정(없으면 종합 판정)")
+    doc_verdict: str | None = Field(None, description="점검표 문서의 종합 판정")
     scope: str | None = Field(description="점검표의 점검 대상(범위)")
     title: str | None
     uncertain: bool = Field(False, description="계획을 이어받았지만 어느 권고를 다뤘는지 확인되지 않은 문서. 상태 판단에 넣지 않는다")

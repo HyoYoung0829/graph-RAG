@@ -323,6 +323,8 @@ def facts(res: BranchResult, report_no: dict[str, str] | None = None) -> str:
         elif c.branch == "temporal" and c.kind == "Recommendation":
             tl = " → ".join(f"{t['date']} {t['kind']}{'(' + t['verdict'] + ')' if t['verdict'] else ''} {t['doc_no']}"
                             + (" [권고별 범위 미확인]" if t.get("uncertain") else "")
+                            + (f" [이 권고 항목 판정, 문서 종합 판정은 {t['doc_verdict']}]"
+                               if t.get("doc_verdict") and t["doc_verdict"] != t["verdict"] else "")
                             + (f" [점검 대상: {t['scope'][:60]}]" if t.get("scope") else "")
                             for t in d["timeline"]) or "사내 문서 없음"
             lines.append(f"- 권고 {c.key} ({d['number'] or '번호 없음'}, 보고서 {c.start}{no(c.start)} {d.get('report_title') or ''}) "
