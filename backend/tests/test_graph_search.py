@@ -399,3 +399,70 @@ def test_prompt_block_shows_official_report_number():
         P.Evidence("d1", "W-1", "사내 문서", "2026-01-01", "", "작업 일지 문서", "본문")])
     assert "[1] 보고서 258420 (보고서 번호 ARAIB/R 2024-1) 「북영천-금호 탈선」" in user
     assert "[2] 보고서 W-1 「사내 문서」" in user
+
+
+INSPECTION = """점검일　2025-02-06
+| 점검 항목 | 기준 | 확인 방법 | 결과 | 판정 | 미흡 시 조치 요구 |
+|---|---|---|---|---|---|
+| 화차 기본정비·출발검사 교육 | 단독 수행 | 교육 기록 대조 | A·B 각 10개 항목 충족 | 적합 | — |
+| 검지기 설치 및 전원 확인 | 출력 허용 범위 | 전압 기록 확인 | 허용 범위 기록 없음 | 미흡 | 사양서 대조 |
+| 모의 경보 통보 및 감시 복귀 | 복창 확인 | 수신 결과 확인 | 2회 모두 수신 | 적합 | — |
+
+종합 판정　미흡 (전체 3개 항목 중 미흡 1개)
+"""
+
+
+def test_inspection_rows_read_item_verdicts():
+    from app.followup.docs import inspection_rows
+    rows = inspection_rows(INSPECTION)
+    assert [(r["item"], r["verdict"]) for r in rows] == [
+        ("화차 기본정비·출발검사 교육", "적합"), ("검지기 설치 및 전원 확인", "미흡"), ("모의 경보 통보 및 감시 복귀", "적합")]
+
+
+def test_scope_verify_gives_each_rec_its_own_inspection_verdict():
+    """261009: 종합 판정 미흡이 교육 권고(항목 적합)까지 퍼지지 않게, 권고를 점검한 행의 판정을 쓴다."""
+    from app.followup.docs import SynDoc
+    from app.followup.scope import verify
+    doc = SynDoc(doc_id="d", file="f", source="synthetic-v0", text=INSPECTION, kind="inspection", verdict="미흡")
+    cands = [{"rec_id": "A:R4"}, {"rec_id": "A:R5"}]
+    keep, _ = verify({"recs": [
+        {"rec_id": "A:R4", "quotes": ["화차 기본정비·출발검사 교육"]},
+        {"rec_id": "A:R5", "quotes": ["검지기 설치 및 전원 확인", "모의 경보 통보 및 감시 복귀"]}]}, doc, cands)
+    got = {r["rec_id"]: r["verdict"] for r in keep}
+    assert got == {"A:R4": "적합", "A:R5": "미흡"}
+
+
+def test_parent_verify_needs_both_quotes_and_one_parent_per_passage():
+    """앞 문서는 현재·앞 문서 양쪽 구절이 원문에 있어야 하고, 같은 현재 구절에 두 계획이 걸리면 대응이 큰 하나만 남긴다."""
+    from app.followup.docs import SynDoc
+    from app.followup.parent import verify
+    doc = SynDoc(doc_id="d", file="f", source="synthetic-v0", date="2025-01-10", kind="maintenance",
+                 text="구매검사 기준에 제조 로트별 표본 식별 및 유격 실측값 기록 항목을 반영했다. 분당선 케이블헤드 체결부를 점검했다.")
+    right = SynDoc(doc_id="p1", file="f1", source="synthetic-v0", date="2024-11-18", doc_no="A-안전-2024-0716",
+                   text="분석 결과에 따라 구매검사 기준과 화차 정비지침의 검사·교체 기준을 개정한다.")
+    similar = SynDoc(doc_id="p2", file="f2", source="synthetic-v0", date="2024-08-11", doc_no="A-안전-2024-0649",
+                     text="화차 정비지침에 차축 베어링의 회전 소음·진동 점검 방법을 반영한다.")
+    other = SynDoc(doc_id="p3", file="f3", source="synthetic-v0", date="2024-09-12", doc_no="A-안전-2025-1154",
+                   text="케이블헤드 체결부를 개정 기준에 따라 점검한다.")
+    late = SynDoc(doc_id="p4", file="f4", source="synthetic-v0", date="2025-02-01", doc_no="A-안전-2025-0100",
+                  text="케이블헤드 체결부를 개정 기준에 따라 점검한다.")
+    cur = "구매검사 기준에 제조 로트별 표본 식별 및 유격 실측값 기록 항목을 반영했다"
+    out = {"follows": [
+        {"doc_no": "A-안전-2024-0716", "current_quote": cur, "prior_quote": "구매검사 기준과 화차 정비지침의 검사·교체 기준을 개정한다"},
+        {"doc_no": "A-안전-2024-0649", "current_quote": cur, "prior_quote": "화차 정비지침에 차축 베어링의 회전 소음·진동 점검 방법"},
+        {"doc_no": "A-안전-2025-1154", "current_quote": "분당선 케이블헤드 체결부를 점검했다", "prior_quote": "케이블헤드 체결부를 개정 기준에 따라 점검한다"},
+        {"doc_no": "A-안전-2025-0100", "current_quote": "분당선 케이블헤드 체결부를 점검했다", "prior_quote": "케이블헤드 체결부를 개정 기준에 따라 점검한다"},
+        {"doc_no": "A-안전-2024-0716", "current_quote": "원문에 없는 구절입니다 정말로", "prior_quote": "구매검사 기준과 화차 정비지침"},
+    ]}
+    keep, dropped = verify(out, doc, [right, similar, other, late])
+    assert sorted(f["doc_no"] for f in keep) == ["A-안전-2024-0716", "A-안전-2025-1154"]
+    assert len(dropped) == 3
+
+
+def test_scope_verify_keeps_document_verdict_when_a_failed_item_is_unclaimed():
+    """미흡 행을 어느 권고에도 배정하지 않았으면 나누지 않는다(빠뜨린 미흡 때문에 적합으로 보이지 않게)."""
+    from app.followup.docs import SynDoc
+    from app.followup.scope import verify
+    doc = SynDoc(doc_id="d", file="f", source="synthetic-v0", text=INSPECTION, kind="inspection", verdict="미흡")
+    keep, _ = verify({"recs": [{"rec_id": "A:R4", "quotes": ["화차 기본정비·출발검사 교육"]}]}, doc, [{"rec_id": "A:R4"}])
+    assert keep[0]["verdict"] == "미흡"

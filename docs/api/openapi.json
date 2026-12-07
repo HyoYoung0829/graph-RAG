@@ -3132,7 +3132,19 @@
        }
       ],
       "title": "Verdict",
-      "description": "점검표 종합 판정: 적합, 미흡"
+      "description": "점검표 판정: 적합, 미흡. 이 권고를 점검한 항목의 판정(없으면 종합 판정)"
+     },
+     "doc_verdict": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Doc Verdict",
+      "description": "점검표 문서의 종합 판정"
      },
      "scope": {
       "anyOf": [

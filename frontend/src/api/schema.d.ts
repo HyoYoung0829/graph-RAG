@@ -1025,9 +1025,14 @@ export interface components {
             doc_no: string | null;
             /**
              * Verdict
-             * @description 점검표 종합 판정: 적합, 미흡
+             * @description 점검표 판정: 적합, 미흡. 이 권고를 점검한 항목의 판정(없으면 종합 판정)
              */
             verdict: string | null;
+            /**
+             * Doc Verdict
+             * @description 점검표 문서의 종합 판정
+             */
+            doc_verdict?: string | null;
             /**
              * Scope
              * @description 점검표의 점검 대상(범위)

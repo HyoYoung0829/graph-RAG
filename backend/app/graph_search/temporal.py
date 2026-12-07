@@ -6,6 +6,7 @@
    상태를 정한다. 2026-12-07(규칙 r3)부터 정비 일지·점검표도 자기가 다룬 권고에 직접 이어져 있어 FOLLOWS를 따라가지
    않는다. 예전에는 계획서에서 FOLLOWS로 내려가, 권고 일부만 다룬 일지가 계획의 모든 권고에 퍼졌다(vd-14).
    연결의 how가 inherited(권고별 범위 미확인)인 문서는 타임라인에 표시만 하고 상태 계산에는 넣지 않는다.
+   점검표의 판정은 연결의 verdict(그 권고를 점검한 표 행의 판정, 2026-12-08)를 먼저 쓰고, 없으면 문서의 종합 판정을 쓴다.
    - 기록 없음: 권고를 다룬 사내 문서가 없다. 이행 여부를 알 수 없다.
    - 계획만 있음: 계획서·규정 공문만 있고 작업·점검 기록이 없다.
    - 작업 기록, 점검 전: 작업 일지는 있지만 그 뒤 점검표가 없다.
@@ -33,7 +34,7 @@ OPTIONAL MATCH (x)<-[e:ADDRESSES_REC]-(d:InternalDoc)
 WHERE d.source IN $sources AND ($as_of IS NULL OR d.date <= $as_of)
 WITH rep, x, d, e, [(d)-[:HAS_CHUNK]->(c) | {id: c.chunk_id, order: c.order, text: c.text}] AS chunks
 WITH rep, x, collect(CASE WHEN d IS NULL THEN NULL ELSE
-       {doc_id: d.doc_id, doc_no: d.doc_no, date: d.date, kind: d.kind, verdict: d.verdict, scope: d.scope, title: d.title,
+       {doc_id: d.doc_id, doc_no: d.doc_no, date: d.date, kind: d.kind, verdict: coalesce(e.verdict, d.verdict), doc_verdict: d.verdict, scope: d.scope, title: d.title,
         uncertain: coalesce(e.how = 'inherited', false), chunks: chunks} END) AS docs
 RETURN rep.report_id AS report, rep.report_no AS report_no, rep.title AS report_title, x.rec_id AS rec, x.number AS number, x.text AS text,
        docs
@@ -88,7 +89,7 @@ def rec_status(drv, recs: list[str] | None = None, reports: list[str] | None = N
             evidence=ev,
             data={"status": st, "number": r["number"], "text": r["text"], "report_title": r["report_title"],
                   "timeline": [{**{k: d[k] for k in ("date", "kind", "doc_no", "verdict", "scope", "title")},
-                                "uncertain": bool(d.get("uncertain"))} for d in tl]}))
+                                "doc_verdict": d.get("doc_verdict"), "uncertain": bool(d.get("uncertain"))} for d in tl]}))
     notes = []
     if as_of:
         notes.append(f"{as_of}까지 작성된 사내 문서만 썼다")

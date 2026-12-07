@@ -3,9 +3,10 @@
 스키마 (합성 문서는 모두 source = 'synthetic-v0' 또는 'synthetic-v1')
     (:InternalDoc {doc_id, doc_no, date, kind, title, verdict, scope, org, source, file})-[:HAS_CHUNK]->(:Chunk {source})
     (:InternalDoc)-[:BY]->(:Organization)
-    v0  (:InternalDoc)-[:ADDRESSES_REC {basis, how}]->(:Recommendation) link.py(Luna)가 고르고 규칙 r3(link.scoped)로 좁힌 연결.
+    v0  (:InternalDoc)-[:ADDRESSES_REC {basis, how, verdict}]->(:Recommendation) link.py(Luna)가 고르고 규칙 r3(link.scoped)로 좁힌 연결.
         how: direct | scoped(앞 문서의 권고 범위 안) | inherited(앞 문서 범위를 물려받음, 권고별 범위 미확인)
-        (:InternalDoc)-[:FOLLOWS {basis}]->(:InternalDoc)              앞 문서를 이어받음
+        verdict: 점검표만. 그 권고를 점검한 표 행의 판정(scope.py). 없으면 문서의 종합 판정을 쓴다
+        (:InternalDoc)-[:FOLLOWS {basis}]->(:InternalDoc)              앞 문서를 이어받음(parent.py, 여럿일 수 있음)
     v1  (:Unit {unit_key, org, hq, name})-[:PART_OF]->(:Organization)
         (:Unit)-[:COVERS {date, doc_id}]->(:Place)
         (:Person {person_key, name, org})-[:ASSIGNED {role, title, date, doc_id, chunk_id, office, mobile, email}]->(:Unit)
@@ -15,7 +16,7 @@
 
 실행 (저장소 루트):
     cd backend && uv run --env-file ../.env python -m app.followup.load
-    cd backend && uv run --env-file ../.env python -m app.followup.load --links-only   # 문서→권고 연결만 다시 넣는다
+    cd backend && uv run --env-file ../.env python -m app.followup.load --links-only   # 문서→권고·앞 문서 연결만 다시 넣는다
 """
 from __future__ import annotations
 
@@ -25,34 +26,41 @@ import sys
 
 from ..ingest.stages.load import driver
 from .docs import embed_text, load_all
-from .link import LINKS, Vectors, scoped
+from .link import Vectors, scoped
+from .parent import raw_links
 from .scope import SCOPES
 from .orgchart import build
 
 
 REC_LINKS = """UNWIND $lk AS l MATCH (d:InternalDoc {doc_id: l.doc_id})
                      UNWIND l.recs AS r MATCH (x:Recommendation {rec_id: r.rec_id})
-                     MERGE (d)-[e:ADDRESSES_REC]->(x) SET e.basis = r.basis, e.how = r.how"""
+                     MERGE (d)-[e:ADDRESSES_REC]->(x) SET e.basis = r.basis, e.how = r.how, e.verdict = r.verdict"""
+FOLLOWS = """UNWIND $lk AS l MATCH (d:InternalDoc {doc_id: l.doc_id})
+                     UNWIND l.follows AS f MATCH (p:InternalDoc {doc_id: f.doc_id})
+                     MERGE (d)-[e:FOLLOWS]->(p) SET e.basis = f.basis"""
 
 
 def links_for(docs) -> dict[str, dict]:
     kinds = {d.doc_id: d.kind for d in docs}
-    raw = {json.loads(l)["doc_id"]: json.loads(l) for l in LINKS.read_text(encoding="utf-8").splitlines() if l}
+    raw = raw_links()
     picked = ({json.loads(l)["doc_id"]: json.loads(l)["recs"] for l in SCOPES.read_text(encoding="utf-8").splitlines() if l}
               if SCOPES.exists() else None)
     return scoped(raw, kinds, picked)
 
 
 def relink() -> None:
-    """노드·청크는 그대로 두고 v0 문서→권고 연결만 지우고 다시 넣는다(한 트랜잭션)."""
+    """노드·청크는 그대로 두고 v0 문서→권고(ADDRESSES_REC)와 문서→앞 문서(FOLLOWS) 연결만 지우고 다시 넣는다(한 트랜잭션)."""
     links = links_for(load_all(("synthetic-v0",)))
-    lk = [{"doc_id": k, "recs": v["recs"]} for k, v in links.items()]
+    lk = [{"doc_id": k, "recs": v["recs"], "follows": v["follows"]} for k, v in links.items()]
     drv = driver()
     try:
         with drv.session() as s:
             def tx(t):
                 t.run("MATCH (d:InternalDoc {source: 'synthetic-v0'})-[e:ADDRESSES_REC]->() DELETE e")
                 t.run(REC_LINKS, lk=lk)
+                t.run("MATCH (d:InternalDoc {source: 'synthetic-v0'})-[e:FOLLOWS]->(:InternalDoc {source: 'synthetic-v0'}) DELETE e")
+                t.run(FOLLOWS, lk=lk)
+                print("FOLLOWS", t.run("MATCH (:InternalDoc {source: 'synthetic-v0'})-[e:FOLLOWS]->() RETURN count(e) AS n").single()["n"])
                 return t.run("""MATCH (:InternalDoc {source: 'synthetic-v0'})-[e:ADDRESSES_REC]->()
                                  RETURN e.how AS how, count(*) AS n ORDER BY how""").data()
             for r in s.execute_write(tx):
@@ -104,9 +112,7 @@ def main() -> None:
                   rows=rows)
             lk = [{"doc_id": k, "recs": v["recs"], "follows": v["follows"]} for k, v in links.items()]
             s.run(REC_LINKS, lk=lk)
-            s.run("""UNWIND $lk AS l MATCH (d:InternalDoc {doc_id: l.doc_id})
-                     UNWIND l.follows AS f MATCH (p:InternalDoc {doc_id: f.doc_id})
-                     MERGE (d)-[e:FOLLOWS]->(p) SET e.basis = f.basis""", lk=lk)
+            s.run(FOLLOWS, lk=lk)
             s.run("""UNWIND $us AS u
                      CREATE (n:Unit {unit_key: u.key, org: u.org, hq: u.hq, name: u.name, source: 'synthetic-v1'})
                      WITH n, u OPTIONAL MATCH (o:Organization {name: u.org})
