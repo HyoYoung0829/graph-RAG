@@ -25,7 +25,7 @@ def _name(label: str, p: dict) -> str:
         return p.get("report_no") or p.get("title") or p.get("report_id")
     if label in ("Cause", "Recommendation"):
         head = p.get("number") + " " if label == "Recommendation" and p.get("number") else ""
-        return head + (p.get("text") or "")[:40]
+        return head + (p.get("short_name") or (p.get("text") or "")[:40])  # short_name: 화면용 한 줄 요약(graph/summary.py)
     if label == "Vehicle":
         return " ".join(x for x in (p.get("train_no"), p.get("role")) if x) or p.get("vehicle_id")
     if label == "InternalDoc":

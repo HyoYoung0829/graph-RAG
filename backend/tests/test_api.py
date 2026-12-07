@@ -23,6 +23,8 @@ def test_graph_node_ids_and_names():
     assert "embedding" not in n.props
     r = graph.node("Recommendation", {"rec_id": "1:R1", "number": "4.2.1", "text": "가" * 60})
     assert r.name.startswith("4.2.1 ") and len(r.name) == 6 + 40
+    c = graph.node("Cause", {"cause_id": "1:C1", "text": "가" * 60, "short_name": "진로 취소 후 미재설정"})
+    assert c.name == "진로 취소 후 미재설정"
     assert graph.parse_id("Organization:한국철도공사") == ("Organization", "한국철도공사")
     for bad in ("bad", "Chunk:1", "Incident:"):
         try:

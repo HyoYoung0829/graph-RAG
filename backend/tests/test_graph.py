@@ -1,6 +1,7 @@
 from app.graph.extract import Piece, verify
 from app.graph.meta import accident_date_from_text, places
 from app.graph.orgs import normalize
+from app.graph.summary import problems
 
 
 def test_places_cuts_glued_words_and_skips_derail():
@@ -135,3 +136,16 @@ def test_group_reports_merges_interim_and_final_only():
     # 묶인 보고서끼리 속성이 다르면 경고
     g = group_reports([_rep("1", "중간", "2021-05-01", ["발산역"], line="중앙선"), _rep("2", "최종", "2021-05-01", ["발산역"], line="경의중앙선")])
     assert mismatches(g) == ["1·2의 line가 다르다: ['경의중앙선', '중앙선']"]
+
+
+def test_summary_problems_flag_facts_not_in_source():
+    src = "관제사가 미전신호소 N21호 분기기를 경부선방면으로 전환하지 않은 상태에서 차단작업을 승인한 것."
+    assert problems("N21호 분기기 미전환 상태 차단작업 승인", src) == []
+    assert problems("", src) == ["빈 값"]
+    assert any("숫자" in p for p in problems("N22호 분기기 미전환", src))
+    assert any("영문" in p for p in problems("ATS 미확인", src))
+    assert any("기관" in p for p in problems("한국철도공사 관제사 승인 잘못", src))
+    assert problems("배수시설 공사 위험성 평가 미흡", "배수시설 설치공사의 위험성 평가가 미흡") == []  # 건설 공사는 기관 아님
+    assert problems("횡단 공사 시 담당자 입회", "횡단 시설물 시공 시 담당자가 입회") == []
+    assert any("기관" in p for p in problems("국가철도공단 감독 강화", "시공사 감독을 강화할 것"))
+    assert any("길이" in p for p in problems("가" * 31, src))

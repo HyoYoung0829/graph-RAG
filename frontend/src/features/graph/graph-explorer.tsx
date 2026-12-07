@@ -14,6 +14,8 @@ import { StateMessage } from "@/components/ui/state-message";
 import { useResource } from "@/components/use-resource";
 import { NODE_COLOR, NODE_LABEL_DESCRIPTION, NODE_LABEL_NAME, NODE_LABEL_ORDER, relationName } from "@/domain/labels";
 
+import { visibleProps } from "./node-props";
+
 const GraphCanvas = dynamic(() => import("./graph-canvas"), {
   ssr: false,
   loading: () => <div className="skeleton h-full w-full" aria-hidden />,
@@ -58,7 +60,9 @@ function NodePanel({
   const groups = new Map<string, typeof connections>();
   for (const item of connections) groups.set(item.edge.type, [...(groups.get(item.edge.type) ?? []), item]);
   const href = entityHref(node);
-  const props = Object.entries(node.props).filter(([, value]) => value !== null && value !== "");
+  const props = visibleProps(node.props, node.name);
+  // 원인·권고는 제목이 한 줄 요약이라 원문 전체를 제목 아래 따로 보인다.
+  const original = typeof node.props.text === "string" && node.props.text !== node.name ? node.props.text : null;
 
   return (
     <div className="flex h-full flex-col">
@@ -70,6 +74,11 @@ function NodePanel({
           </button>
         </div>
         <h2 className="mt-1 text-lg font-bold leading-snug tracking-[-0.02em]">{node.name}</h2>
+        {original && (
+          <p className="mt-1.5 whitespace-pre-wrap break-words text-[0.8125rem] leading-5 text-ink-muted">
+            <span className="mr-1 text-[0.6875rem] font-semibold text-ink-subtle">원문</span>{original}
+          </p>
+        )}
         <div className="mt-2 flex flex-wrap gap-3 text-xs font-semibold">
           <button type="button" onClick={() => onExpand(node.id)} className="inline-flex items-center gap-1 text-action hover:underline">
             <Network className="size-3.5" aria-hidden />주변만 보기
@@ -81,9 +90,9 @@ function NodePanel({
         {props.length > 0 && (
           <dl className="space-y-1 text-xs">
             {props.map(([key, value]) => (
-              <div key={key} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-2">
-                <dt className="truncate font-mono text-ink-subtle" title={key}>{key}</dt>
-                <dd className="break-words">{String(value)}</dd>
+              <div key={key} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-2">
+                <dt className="truncate text-ink-subtle" title={key}>{key}</dt>
+                <dd className="break-words">{value}</dd>
               </div>
             ))}
           </dl>
