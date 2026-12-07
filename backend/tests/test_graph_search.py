@@ -270,7 +270,10 @@ def test_evidence_marks_chunks_of_other_incidents():
     assert ev[2].title.startswith("[질문의 사고와 다른 사고 I2]") and ev[0].title == "보고서 a"
     assert [e.chunk_id for e in evidence(r, [vec], "2025-06-30", published)] == ["b", "a", "c"]   # 출발 사고 없으면 그대로
     traces = [{"branch": "vector"}, {"branch": "recs_seed", "seeds": ["I1", "I9"], "missing": False}]
-    assert start_incident(traces) == "I1"
+    assert start_incident(traces) == ["I1"]
+    assert start_incident([{"branch": "metapath:causes", "seeds": ["I1", "I2"], "missing": False, "by_report": True}]) == ["I1", "I2"]
+    assert start_incident([{"branch": "vector", "seeds": ["I2"], "missing": False, "by_report": True}]) == ["I2"]
+    assert start_incident([{"branch": "vector", "seeds": ["I2"], "missing": False}]) is None
     assert start_incident([{"branch": "metapath:causes", "seeds": ["I1"], "missing": True}]) is None
     assert start_incident([{"branch": "similar", "seeds": ["I1"], "missing": False}]) is None
 
@@ -309,3 +312,90 @@ def test_rec_status_ignores_uncertain_docs():
     tl = [{"date": "2026-01-01", "kind": "plan", "verdict": None, "uncertain": False},
           {"date": "2026-02-01", "kind": "inspection", "verdict": "적합", "uncertain": True}]
     assert status([d for d in tl if not d["uncertain"]]) == "계획만 있음"
+
+def test_relative_month_resolves_against_as_of_and_splits_published():
+    from app.graph_search.link import resolve_dates
+    # 작년 8월 사고 = 기준일 연도 - 1. 연도 없는 달은 기준일까지 가장 가까운 그 달
+    assert resolve_dates("작년 8월 남성현-청도 사이 작업자 사망사고", "2026-03-10") == ([], ["2025-08"], [])
+    assert resolve_dates("8월에 도담역 구내에서 화물열차 탈선한 건", "2025-12-01") == ([], ["2025-08"], [])
+    assert resolve_dates("8월에 도담역 구내에서 화물열차 탈선한 건", "2026-03-01") == ([], ["2025-08"], [])
+    assert resolve_dates("2024년 4월 18일 서울역 충돌사고", None) == (["2024-04-18"], [], [])
+    # 공개·발표 날짜는 사고 날짜가 아니다
+    assert resolve_dates("작년 8월에 발표된 탈선사고 보고서", "2026-03-10") == ([], [], ["2025-08"])
+    # 점검·회의 날짜, 사고 말이 없는 날짜는 버린다
+    assert resolve_dates("도담역 탈선 권고, 올해 9월 점검에서 미흡이었어?", "2026-10-01") == ([], [], [])
+    assert resolve_dates("다음 달 3월 회의 자료", "2026-02-01") == ([], [], [])
+    # 기준일보다 뒤의 달은 버린다, 기준일이 없으면 상대 날짜를 풀지 않는다
+    assert resolve_dates("올해 11월 탈선사고", "2026-03-10") == ([], [], [])
+    assert resolve_dates("작년 8월 탈선사고", None) == ([], [], [])
+
+
+def test_link_months_and_report_numbers_make_target_missing():
+    from app.graph_search.link import date_match, pinned
+    l = link("작년 8월 도담역 탈선사고", CAT, "2026-03-10")
+    assert l.months == ["2025-08"] and date_match("2025-08-19", l) and not date_match("2024-08-19", l)
+    assert target_missing(l, [{"date_match": False, "reports": []}])      # 같은 역 다른 사고로 대신하지 않는다
+    assert not target_missing(l, [{"date_match": True, "reports": []}])
+    r = link("2024-8 보고서 권고", CAT)                                      # 그래프 목록에 없는 번호도 남긴다
+    assert r.report_nos == ["ARAIB/R 2024-8"] and r.reports == []
+    assert target_missing(r, [])
+    assert target_missing(link("2024-1 보고서", CAT), [{"date_match": False, "reports": []}])
+    assert not target_missing(link("2024-1 보고서", CAT), [{"date_match": False, "reports": ["258420"]}])
+    assert pinned({"pub_match": True}) and not target_missing(link("작년 8월 발표된 보고서", CAT, "2026-03-10"),
+                                                               [{"pub_match": True}])
+
+
+def test_facts_report_number_and_cut_mark():
+    from app.graph_search.result import BranchResult, Candidate
+    from app.route.manual import MAX_FACTS_CHARS, facts
+    rec = Candidate("temporal", "Recommendation", "258420:R1", 1, start="258420",
+                    data={"status": "기록 없음", "number": "4.1", "text": "권고", "report_title": "북영천-금호", "timeline": []})
+    path = Candidate("metapath", "Cause", "c1", 2, path=[{"label": "Incident", "key": "I1", "show": "사고"},
+                                                        {"label": "Report", "key": "258420", "show": "북영천-금호"}])
+    text = facts(BranchResult("temporal", [rec, path]), {"258420": "ARAIB/R 2024-1"})
+    assert "보고서 258420 보고서 번호 ARAIB/R 2024-1 북영천-금호" in text and "Report 북영천-금호 (보고서 번호 ARAIB/R 2024-1)" in text
+    many = BranchResult("metapath", [Candidate("metapath", "Cause", f"c{i}", i, path=[{"label": "Cause", "key": "x" * 70}])
+                                     for i in range(200)])
+    cut = facts(many)
+    assert len(cut) <= MAX_FACTS_CHARS and cut.endswith("빠진 줄의 사고·권고는 이 결과로 알 수 없다)")
+    assert "200줄 중" in cut and "결과 일부만" not in facts(BranchResult("metapath", many.candidates[:3]))
+
+
+def test_evidence_keeps_deciding_inspection_without_pushing_out_reports():
+    from app.answer import prompt as P
+    from app.graph_search.result import BranchResult, Candidate
+    from app.route.manual import Runner, evidence
+    r = Runner.__new__(Runner)
+    plan, work, insp = [f"p{i}" for i in range(2)], [f"w{i}" for i in range(8)], [f"i{i}" for i in range(3)]
+    r.internal = {**{c: {"doc_no": "PLAN-1", "date": "2026-07-01"} for c in plan},
+                  **{c: {"doc_no": "WORK-1", "date": "2026-08-01"} for c in work},
+                  **{c: {"doc_no": "INSP-1", "date": "2026-09-01"} for c in insp}}
+    r.report_incident, r.report_no = {"100": "I1"}, {"100": "ARAIB/R 2024-1"}
+    r.ret = type("R", (), {"owner": {"a": "100", "b": "100"}})()
+    r.chunk_evidence = lambda ids, published: [P.Evidence(c, "x", c, "2026-01-01", "", "", "") for c in ids]
+    tl = [{"date": "2026-07-01", "kind": "plan", "doc_no": "PLAN-1", "verdict": None},
+          {"date": "2026-08-01", "kind": "maintenance", "doc_no": "WORK-1", "verdict": None},
+          {"date": "2026-09-01", "kind": "inspection", "doc_no": "INSP-1", "verdict": "미흡"}]
+    rec = Candidate("temporal", "Recommendation", "100:R1", 1, start="100", evidence=plan + work + insp,
+                    data={"status": "미흡 판정", "number": "1", "text": "t", "timeline": tl})
+    published = {"100": "2026-01-01"}
+    ids = [e.chunk_id for e in evidence(r, [BranchResult("temporal", [rec])], "2026-10-01", published)][1:]
+    assert len(ids) == 10 and set(insp) <= set(ids) and ids == [c for c in plan + work + insp if c in ids]   # 원래 순서
+    # 보고서 원문 조각은 자리를 잃지 않는다: 사내 문서끼리만 바뀐다
+    vec = BranchResult("vector", [Candidate("vector", "chunk", c, i + 1, evidence=[c]) for i, c in enumerate("ab")])
+    ids = [e.chunk_id for e in evidence(r, [vec, BranchResult("temporal", [rec])], "2026-10-01", published)][1:]
+    assert ids[:2] == ["a", "b"] and len(ids) == 10 and "i0" in ids
+    # 상태가 점검으로 정해지지 않았으면(작업 기록, 점검 전) 순서 그대로
+    rec2 = Candidate("temporal", "Recommendation", "100:R2", 1, start="100", evidence=plan + work + insp,
+                     data={"status": "작업 기록, 점검 전", "number": "2", "text": "t", "timeline": tl[:2]})
+    ids = [e.chunk_id for e in evidence(r, [BranchResult("temporal", [rec2])], "2026-10-01", published)][1:]
+    assert ids == (plan + work)[:10]
+
+
+def test_prompt_block_shows_official_report_number():
+    from app.answer import prompt as P
+    _, user = P.build("2026-12-05", "상황", [], "2024-1 보고서 원인", [
+        P.Evidence("c1", "258420", "북영천-금호 탈선", "2024-03-20", "p.3", "원인", "본문", "ARAIB/R 2024-1"),
+        P.Evidence("d1", "W-1", "사내 문서", "2026-01-01", "", "작업 일지 문서", "본문")])
+    assert "[1] 보고서 258420 (보고서 번호 ARAIB/R 2024-1) 「북영천-금호 탈선」" in user
+    assert "[2] 보고서 W-1 「사내 문서」" in user

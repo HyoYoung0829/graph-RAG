@@ -48,9 +48,11 @@ from ..text2cypher.slots import CARRY_VERSION as T2C_VERSION, SLOT_ROWS, SYSTEM 
     catalog, check_and_retry, inherit_basis, unmatched, unmatched_note
 
 ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
+# v6: 상대 날짜(작년 8월)·보고서 번호가 가리킨 사고가 기준일에 없으면 대신하지 않음(link-v4), 번호로 짚은 보고서 조각·번호를
+#     근거에 싣기, 상태를 정한 점검표 조각을 근거 K개 안에 남기기, 그래프 결과 잘림 표시 (docs/research/chatbot_fix_2026-12-07.md)
 # v5: 날짜·보고서 번호로 출발 사고 고정(link-v3), 짚은 사고 기준 비슷한 사고, 권고 경로를 권고에서 끝냄, 다른 사고 조각 표시(검사 C).
 # v4: 모르는 이름이면 조회 안 함, 조회 실패·잘림 표시, 원인 종류 전달(검사 B).
-ROUTE_VERSION = "route-manual-v5"   # v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
+ROUTE_VERSION = "route-manual-v6"   # v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
 
 # 질문 → 가지. 가지 이름: vector, metapath:<종류>, similar, aggregate, recs_t2c(가지 3, Text2Cypher 집합의 권고 상태),
 # recs_seed(가지 3, 출발 사고 보고서의 권고 상태), responsible(가지 3, 장소의 그날 담당자)
@@ -91,16 +93,69 @@ class Runner:
                           d.kind AS kind, d.source AS source""").data()}
             self.reports = {r["rep"]: r for r in s.run(
                 "MATCH (r:Report)-[:ABOUT]->(i:Incident) RETURN r.report_id AS rep, i.incident_id AS inc, "
-                "r.report_kind AS kind").data()}
+                "r.report_kind AS kind, r.report_no AS no, r.published_date AS pub, r.title AS title").data()}
             self.report_incident = {k: r["inc"] for k, r in self.reports.items()}
+            self.report_no = {k: r["no"] for k, r in self.reports.items() if r["no"]}
 
     # --- 가지 입력 ---
     def seed(self, text: str, as_of: str) -> tuple[lk.Linked, list[dict], bool]:
-        linked = lk.link(text, self.cat)
+        linked = lk.link(text, self.cat, as_of)
         cands = lk.candidate_incidents(self.drv, linked, as_of)
         missing = lk.target_missing(linked, cands)
         cands = lk.break_ties(self.drv, cands, text, self.vec.embedder, as_of)
         return linked, cands, missing
+
+    def report_check(self, linked: lk.Linked, as_of: str) -> tuple[list[str], list[str]]:
+        """글에 적힌 공식 보고서 번호 → (기준일까지 공개된 보고서 ID, 근거 메모).
+
+        번호에 맞는 보고서가 기준일까지 없으면 그렇다고 적는다. 그 번호를 다른 보고서로 대신하지 않게 하려는 메모다.
+        공개 전 보고서의 제목·날짜는 적지 않는다(기준일 뒤 정보).
+        """
+        found, notes = [], []
+        for no in linked.report_nos:
+            rid = self.cat.report_nos.get(no)
+            rep = self.reports.get(rid or "")
+            if rep and rep["pub"] and rep["pub"] <= as_of:
+                found.append(rid)
+                notes.append(f"질문의 보고서 번호 {no} = 보고서 {rid} 「{rep['title']}」(공개일 {rep['pub']})")
+            else:
+                notes.append(f"질문의 보고서 번호 {no}는 기준일({as_of})까지 공개된 조사보고서에 없다. "
+                             "다른 번호의 보고서는 이 보고서가 아니다")
+        return found, notes
+
+    def date_check(self, linked: lk.Linked, as_of: str) -> list[str]:
+        """문서 검색 가지용: 글이 날짜·연월로 사고를 가리키는데 기준일까지 공개된 사고 중 맞는 것이 없으면 그렇다고 적는다.
+
+        그래프 가지는 이때 "대상 사고 없음"을 낸다(target_missing). 문서 검색은 같은 장소의 다른 사고 조각을 그대로 가져오므로,
+        답 쓰기가 그 사고로 대신하지 않게 메모를 붙인다(vd-03). 사고 이름·장소는 글에 있는 것만 적는다.
+        """
+        if not (linked.dates or linked.months or linked.pub_months):
+            return []
+        dateless = lk.Linked(**{**linked.__dict__, "report_nos": []})
+        if not lk.target_missing(dateless, lk.candidate_incidents(self.drv, dateless, as_of)):
+            return []
+        when = ", ".join([*linked.dates, *(f"{m} 발생" for m in linked.months), *(f"{m} 공개" for m in linked.pub_months)])
+        where = ", ".join(linked.places)
+        return [f"질문이 가리킨 사고({when}{' · ' + where if where else ''})는 기준일({as_of})까지 조사보고서가 공개된 "
+                "사고 중에 없다. 날짜가 다른 사고의 보고서는 이 사고가 아니다"]
+
+    def report_hits(self, query: str, reports: list[str], k: int, exclude: frozenset[str]):
+        """질문이 번호로 짚은 보고서 안에서만 질문과 가까운 조각 k개(보고서마다 나눠). 벡터 색인은 번호를 못 찾는다
+        (4단계 표기형 질문 1/8: 번호가 머리글에만 있음). 그 보고서의 조각끼리만 비교하므로 다른 보고서는 끼지 않는다."""
+        from ..retrieval.keyword import Hit
+        if not reports or k < 1:
+            return []
+        qv = self.vec.embedder([query], "query")[0]
+        each = max(1, k // len(reports))
+        hits = []
+        with self.drv.session() as s:
+            for rid in reports:
+                ids = [c.chunk_id for c in self.ret.by_board.get(rid, ()) if c.chunk_id not in exclude]
+                rows = s.run("""MATCH (c:Chunk) WHERE c.chunk_id IN $ids
+                                RETURN c.chunk_id AS id, vector.similarity.cosine(c.embedding, $qv) AS score
+                                ORDER BY score DESC LIMIT $k""", ids=ids, qv=qv, k=each).data()
+                hits += [Hit(r["id"], r["score"], len(hits) + i + 1) for i, r in enumerate(rows)]
+        return hits[:k]
 
     def t2c(self, item: dict) -> dict:
         """Text2Cypher 조건 → 집합. status: ok | unmatched(이름이 값 목록에 없어 조회 안 함) | error | blocked | 형식 깨짐."""
@@ -135,13 +190,29 @@ class Runner:
         as_of = row["as_of"]
         trace: dict = {"branch": name}
         if name == "vector":
-            hidden = {c.chunk_id for b in row["unavailable_board_ids"] for c in self.ret.by_board.get(b, ())}
-            hits = self.vec.search(query, k, frozenset(hidden | self.future_chunks(as_of)))
-            return from_hits(hits, "vector"), trace
+            hidden = frozenset({c.chunk_id for b in row["unavailable_board_ids"] for c in self.ret.by_board.get(b, ())}
+                               | self.future_chunks(as_of))
+            # 질문이 공식 보고서 번호를 적었으면 그 보고서 안의 가까운 조각을 앞에 둔다(절반까지). 나머지는 그대로 벡터 검색.
+            linked = lk.link(query, self.cat, as_of)
+            named, notes = self.report_check(linked, as_of)
+            notes += self.date_check(linked, as_of)
+            first = [h for h in self.report_hits(query, named, k // 2, hidden) if h.chunk_id not in hidden]
+            rest = [h for h in self.vec.search(query, k, hidden | {h.chunk_id for h in first})][:k - len(first)]
+            hits = [replace(h, rank=i + 1) for i, h in enumerate(first + rest)]
+            if named:   # 번호로 짚은 보고서의 사고가 출발 사고다(다른 사고 조각 표시에 쓴다)
+                trace.update(seeds=list(dict.fromkeys(self.report_incident[r] for r in named)), missing=False,
+                             by_report=True)
+            res = from_hits(hits, "vector")
+            res.notes = notes
+            return res, trace
         if name in ("similar", "responsible") or name.startswith("metapath") or name == "recs_seed":
             linked, cands, missing = self.seed(query, as_of)
+            # 보고서 번호를 여럿 적었으면 번호로 짚힌 사고 모두에서 출발한다(rn-04: 두 보고서 비교에서 하나만 봄)
+            by_report = [c["incident"] for c in cands if c.get("reports")] if not missing else []
             trace.update(linked={k2: v for k2, v in linked.__dict__.items() if v}, missing=missing,
-                         seeds=[c["incident"] for c in cands[:3]])
+                         seeds=by_report if len(by_report) > 1 else [c["incident"] for c in cands[:3]],
+                         **({"by_report": True} if len(by_report) > 1 else {}))
+            report_notes = self.report_check(linked, as_of)[1]
             if name == "similar":
                 if not missing and lk.pinned(cands[0] if cands else None):
                     # 글이 날짜·보고서 번호로 그래프에 있는 사고를 짚었다: 그 사고의 속성(차량·원인 유형 포함)으로 찾고 그 사고는 뺀다.
@@ -151,6 +222,7 @@ class Runner:
                     res = from_similar(similar_to_incident(self.drv, start, as_of=as_of, k=5), start=start)
                     res.notes.append(f"출발 사고 {start}({cands[0]['date']} {cands[0]['title']})와 속성을 함께 가진 "
                                      "다른 사고를 찾았다(출발 사고 제외)")
+                    res.notes += report_notes
                     return res, trace
                 types = linked.accident_types
                 res = from_similar(similar_to_features(self.drv, linked.places, types, linked.freight,
@@ -158,17 +230,21 @@ class Runner:
                 res.notes.append(f"질문에서 찾은 속성: 장소 {linked.places}, 종류 {types}, 화물 {linked.freight}")
                 if missing:
                     res.notes.append("질문의 사고는 기준일에 조사보고서가 없어 그래프에 없다. 비슷한 과거 사고만 찾았다")
+                res.notes += report_notes
                 return res, trace
             if name == "responsible":
                 return responsible(self.drv, linked.places, as_of=as_of), trace
             if missing or not cands:
-                return BranchResult(name, [], ["질문의 사고는 기준일에 그래프에 없다(대상 사고 없음)"]), trace
-            start = [cands[0]["incident"]]
+                return BranchResult(name, [], ["질문의 사고는 기준일에 그래프에 없다(대상 사고 없음)"] + report_notes), trace
+            start = by_report if len(by_report) > 1 else [cands[0]["incident"]]
             if name == "recs_seed":
                 recs = sorted({p["path"][2]["key"] for p in expand(self.drv, start, "recs", as_of)})
                 trace["recs"] = recs
-                return rec_status(self.drv, recs=recs or ["-"], as_of=as_of), trace
-            return from_paths(expand(self.drv, start, name.split(":")[1], as_of)), trace
+                res = rec_status(self.drv, recs=recs or ["-"], as_of=as_of)
+            else:
+                res = from_paths(expand(self.drv, start, name.split(":")[1], as_of))
+            res.notes += report_notes
+            return res, trace
         if name in ("aggregate", "recs_t2c"):
             t = self.t2c(item)
             cond = t.get("conditions") or {}
@@ -210,7 +286,7 @@ class Runner:
     # --- 근거로 옮기기 ---
     def chunk_evidence(self, ids: list[str], published: dict) -> list[P.Evidence]:
         real = [c for c in ids if c in self.ret.by_id]
-        ev = {e.chunk_id: e for e in _evidence(self.ret, real, published)}
+        ev = {e.chunk_id: replace(e, report_no=self.report_no.get(e.board_id, "")) for e in _evidence(self.ret, real, published)}
         for c in ids:
             if c in self.internal:
                 r = self.internal[c]
@@ -219,8 +295,20 @@ class Runner:
         return [ev[c] for c in ids if c in ev]
 
 
-def facts(res: BranchResult) -> str:
-    """가지 결과 중 원문 조각이 아닌 것(관계 경로, 건수, 상태, 담당자)을 근거 조각 하나로 적는다."""
+CUT_MARK = "- (결과 일부만: 그래프 조회 결과가 길어 {}줄 중 {}줄만 실었다. 빠진 줄의 사고·권고는 이 결과로 알 수 없다)"
+
+
+def facts(res: BranchResult, report_no: dict[str, str] | None = None) -> str:
+    """가지 결과 중 원문 조각이 아닌 것(관계 경로, 건수, 상태, 담당자)을 근거 조각 하나로 적는다.
+
+    report_no(보고서 ID → 공식 보고서 번호)를 주면 보고서 옆에 번호를 적는다. MAX_FACTS_CHARS를 넘으면 줄 단위로 자르고
+    잘렸다는 줄을 끝에 단다(예전에는 글자 수로 말없이 잘랐다).
+    """
+    report_no = report_no or {}
+
+    def no(rep) -> str:
+        return f" 보고서 번호 {report_no[rep]}" if rep in report_no else ""
+
     lines = [f"- {n}" for n in res.notes]
     for c in res.candidates:
         d = c.data
@@ -233,47 +321,106 @@ def facts(res: BranchResult) -> str:
                             + (" [권고별 범위 미확인]" if t.get("uncertain") else "")
                             + (f" [점검 대상: {t['scope'][:60]}]" if t.get("scope") else "")
                             for t in d["timeline"]) or "사내 문서 없음"
-            lines.append(f"- 권고 {c.key} ({d['number'] or '번호 없음'}, 보고서 {c.start} {d.get('report_title') or ''}) "
+            lines.append(f"- 권고 {c.key} ({d['number'] or '번호 없음'}, 보고서 {c.start}{no(c.start)} {d.get('report_title') or ''}) "
                          f"상태: {d['status']} | {tl} | 권고 내용: {d['text'][:120]}")
         elif c.branch == "temporal" and c.kind == "Person":
             contact = ", ".join(x for x in (d.get("office"), d.get("mobile"), d.get("email")) if x)
             lines.append(f"- {c.start} 관할 {d['org']} {d['hq']} {d['unit']} {d['title']} {d['name']} "
                          f"({'책임자' if d['role'] == 'head' else '담당자'}, 배치 기록 {d['since']}) {contact}")
         elif c.path:
-            lines.append("- " + " → ".join(f"{n['label']} {str(n.get('show') or n['key'])[:80]}" for n in c.path)
+            lines.append("- " + " → ".join(f"{n['label']} {str(n.get('show') or n['key'])[:80]}"
+                                           + (f" ({no(n['key']).strip()})" if n["label"] == "Report" and no(n["key"]) else "")
+                                           for n in c.path)
                          + (f" (받은 기관: {', '.join(d['orgs']) or '기록 없음'})" if "orgs" in d else ""))
-    return "\n".join(lines)[:MAX_FACTS_CHARS]
+    text = "\n".join(lines)
+    if len(text) <= MAX_FACTS_CHARS:
+        return text
+    kept, size = [], 0
+    for ln in lines:   # 자름 줄이 들어갈 자리를 남기고 줄 단위로 담는다
+        if size + len(ln) + 1 > MAX_FACTS_CHARS - 120:
+            break
+        kept.append(ln)
+        size += len(ln) + 1
+    if not kept:   # 첫 줄 하나가 너무 길면 그 줄을 글자로 자른다
+        kept = [lines[0][:MAX_FACTS_CHARS - 120]]
+    return "\n".join(kept + [CUT_MARK.format(len(lines), len(kept))])
 
 
 OTHER_INCIDENT = "[질문의 사고와 다른 사고 {}] "
 
 
-def start_incident(traces: list[dict]) -> str | None:
-    """한 사고에서 출발하는 가지(관계 경로, 출발 사고의 권고)가 고른 출발 사고. 대상 사고가 없으면 None."""
+def start_incident(traces: list[dict]) -> list[str] | None:
+    """한 사고에서 출발하는 가지(관계 경로, 출발 사고의 권고)가 고른 출발 사고. 대상 사고가 없으면 None.
+
+    보고서 번호를 여럿 적어 번호로 짚힌 사고가 여럿이거나, 문서 검색 가지가 번호로 보고서를 짚었으면(by_report)
+    그 사고들 모두가 출발 사고다. 그 밖에는 1순위 하나.
+    """
     for tr in traces:
         b = tr.get("branch", "")
-        if (b.startswith("metapath") or b == "recs_seed") and tr.get("seeds") and not tr.get("missing"):
-            return tr["seeds"][0]
+        if (b.startswith("metapath") or b == "recs_seed" or (b == "vector" and tr.get("by_report")))                 and tr.get("seeds") and not tr.get("missing"):
+            return list(tr["seeds"]) if tr.get("by_report") else tr["seeds"][:1]
     return None
 
 
+DECIDED = ("미흡 판정", "재조치 중", "점검 적합")   # 점검표가 상태를 정한 경우(temporal.status)
+
+
+def deciding_docs(results_b: list[BranchResult]) -> list[str]:
+    """권고 상태를 정한 점검표의 문서 번호(권고 순서대로). 상태가 점검 결과로 정해진 권고의 마지막 점검표다."""
+    out: list[str] = []
+    for res in results_b:
+        for c in res.candidates:
+            if c.branch == "temporal" and c.kind == "Recommendation" and str(c.data.get("status", "")).startswith(DECIDED):
+                insp = [t["doc_no"] for t in c.data.get("timeline", []) if t["kind"] == "inspection" and t.get("doc_no")]
+                if insp and insp[-1] not in out:
+                    out.append(insp[-1])
+    return out
+
+
+def keep_deciding(runner: Runner, chunk_ids: list[str], docs: list[str], k: int) -> list[str]:
+    """근거 K개를 고를 때 상태를 정한 점검표 조각이 사내 문서 자리 밖으로 밀리지 않게 한다(vd-15).
+
+    - 보고서 원문 조각의 자리는 건드리지 않는다: 앞 K개 안의 보고서 조각은 그대로 남고, 사내 문서끼리만 자리를 바꾼다.
+    - 앞 K개 안의 사내 문서 자리 중 절반(올림)까지만 점검표 조각에 내준다. 나머지는 원래 순서(계획 → 작업 → 점검)대로.
+    - 고른 뒤에는 원래 순서로 늘어놓는다(날짜 흐름을 그대로 읽게).
+    """
+    top = chunk_ids[:k]
+    slots = sum(c in runner.internal for c in top)
+    if not docs or not slots:
+        return top
+    rank = {d: i for i, d in enumerate(docs)}
+    internal = [c for c in chunk_ids if c in runner.internal]
+    key = sorted((c for c in internal if runner.internal[c]["doc_no"] in rank),
+                 key=lambda c: rank[runner.internal[c]["doc_no"]])[:(slots + 1) // 2]
+    keep = set(key)
+    for c in internal:
+        if len(keep) >= slots:
+            break
+        keep.add(c)
+    return [c for c in chunk_ids if (c in keep if c in runner.internal else c in top)]
+
+
 def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, published: dict,
-             start: str | None = None) -> list[P.Evidence]:
+             start: str | list[str] | None = None) -> list[P.Evidence]:
     """가지 결과 → 답 쓰기 근거. 그래프 사실(관계·건수·상태)을 가지마다 한 조각으로, 그 뒤에 원문 조각(합쳐서 K개).
 
     출발 사고(start)가 있으면 그 사고의 조각을 앞에 두고, 다른 사고의 보고서 조각은 제목 앞에 표시한다. 같은 역 다른 사고의
     조각이 섞여도 답 쓰기·검증이 구분할 수 있게 한다(검사 C, s1-8과 같은 문제). 사내 문서 조각은 사고에 바로 붙지 않아 두지 않는다.
+    권고 상태를 정한 점검표 조각은 K개 안에 남긴다(keep_deciding). 문서 검색 가지는 메모(보고서 번호 확인)가 있을 때만 조각을 낸다.
     """
     chunk_ids = [c for c in merge(results_b)["chunks"] if runner.visible(c, as_of, published)]
     other = {}
-    if start:
+    starts = {start} if isinstance(start, str) else set(start or ())
+    if starts:
         other = {c: inc for c in chunk_ids
-                 if (inc := runner.report_incident.get(runner.ret.owner.get(c, ""))) and inc != start}
+                 if (inc := runner.report_incident.get(runner.ret.owner.get(c, ""))) and inc not in starts}
         chunk_ids.sort(key=lambda c: c in other)   # 안정 정렬: 같은 사고 조각이 앞, 나머지 순서는 그대로
-    chunk_ids = chunk_ids[:K]
-    ev = [P.Evidence(f"graph:{g.branch}:{i}", "그래프", f"그래프 조회 결과({g.branch})", as_of, "", "가지 결과",
-                     facts(g) or "(결과 없음)")
-          for i, g in enumerate(x for x in results_b if x.branch != "vector")]
+    chunk_ids = keep_deciding(runner, chunk_ids, deciding_docs(results_b), K)
+    no = getattr(runner, "report_no", {})
+    ev = [P.Evidence(f"graph:{g.branch}:{i}", "그래프",
+                     "보고서 번호 확인" if g.branch == "vector" else f"그래프 조회 결과({g.branch})", as_of, "", "가지 결과",
+                     facts(g, no) or "(결과 없음)")
+          for i, g in enumerate(x for x in results_b if x.branch != "vector" or x.notes)]
     chunks = [replace(e, title=OTHER_INCIDENT.format(other[e.chunk_id]) + e.title) if e.chunk_id in other else e
               for e in runner.chunk_evidence(chunk_ids, published)]
     return ev + chunks

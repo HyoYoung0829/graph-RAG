@@ -54,6 +54,9 @@ class Linked:
     accident_types: list[str] = field(default_factory=list)
     freight: bool = False
     dates: list[str] = field(default_factory=list)   # 글에 적힌 날짜(YYYY-MM-DD). 사고 발생일과 맞춰 본다
+    months: list[str] = field(default_factory=list)  # 사고 발생 연월(YYYY-MM). "작년 8월 ~ 사고"를 기준일로 풀어 쓴 것
+    pub_months: list[str] = field(default_factory=list)   # 보고서 공개 연월(YYYY-MM). "작년 8월에 발표된 보고서"
+    report_nos: list[str] = field(default_factory=list)   # 글에 적힌 보고서 번호('ARAIB/R 2024-8'). 그래프에 없어도 남긴다
 
     def empty(self) -> bool:
         return not (self.places or self.orgs or self.lines or self.classes or self.reports)
@@ -94,7 +97,64 @@ def _surface_forms(cat: Catalog) -> list[tuple[str, str, str]]:
     return sorted(forms, key=lambda f: -len(f[0]))
 
 
-def link(text: str, cat: Catalog) -> Linked:
+YEAR_WORDS = {"재작년": 2, "지난해": 1, "작년": 1, "올해": 0, "금년": 0}
+# (연도 말)? M월 (D일)? — 연도 말은 "2025년" 또는 YEAR_WORDS. 앞뒤가 숫자면 받지 않는다("12개월", "2025-08").
+MONTH = re.compile(r"(?:(20\d\d)년|(재작년|지난해|작년|올해|금년))?\s*(?<!\d)(\d{1,2})월(?:\s*(\d{1,2})일)?")
+# 날짜 말 바로 뒤에 오면 그 날짜는 보고서가 나온 날이다(사고 날짜가 아니다). "작년 8월에 발표된", "올해 3월 공개한"
+PUB_AFTER = re.compile(r"^\s*(?:에|중에|쯤|경)?\s*(?:공개|발표|공표|발간|발행|게시|나온|나왔)")
+# 날짜 말 뒤 같은 문장 안에 사고를 뜻하는 말이 다른 일(점검·회의 등)보다 먼저 와야 사고 날짜로 본다.
+# "올해 9월 점검에서 미흡"의 9월은 사고 날짜가 아니다.
+ACCIDENT_AFTER = re.compile("사고|탈선|충돌|추돌|화재|사상|사망|부상|치인|치여|단전|폭발|불이 나|선로를 벗어|났|발생")
+OTHER_EVENT = re.compile("점검|회의|계획|발령|공문|이행|조치|교육|훈련|개정|시행|정비|인사")
+WINDOW = 30
+
+
+def _accident_date_phrase(after: str) -> bool:
+    after = re.split(r"[.?!\n]", after, maxsplit=1)[0][:WINDOW]
+    acc, other = ACCIDENT_AFTER.search(after), OTHER_EVENT.search(after)
+    return bool(acc) and not (other and other.start() < acc.start())
+
+
+def resolve_dates(text: str, as_of: str | None) -> tuple[list[str], list[str], list[str]]:
+    """글의 연월 말을 기준일로 풀어 (사고 날짜, 사고 연월, 공개 연월)로 나눈다(link-v4).
+
+    - "작년 8월" = 기준일 연도 - 1의 8월. "8월"처럼 연도가 없으면 기준일까지 가장 가까운 8월(기준일이 3월이면 작년 8월).
+    - 일까지 있으면 날짜(YYYY-MM-DD)로, 없으면 연월(YYYY-MM)로 낸다.
+    - 바로 뒤에 공개·발표·공표가 오면 공개 연월로 따로 낸다. 사고 발생일과 맞춰 보지 않는다.
+    - 그 밖에는 같은 문장에서 뒤따르는 말이 사고일 때만 사고 날짜로 낸다(점검·회의 날짜는 버린다).
+    기준일이 없으면 연도를 적은 말("2025년 8월")만 푼다.
+    """
+    dates, months, pubs = [], [], []
+    for m in MONTH.finditer(text):
+        year, word, mon, day = m.groups()
+        mon = int(mon)
+        if not 1 <= mon <= 12:
+            continue
+        if year:
+            y = int(year)
+        elif word:
+            if not as_of:
+                continue
+            y = int(as_of[:4]) - YEAR_WORDS[word]
+        else:
+            if not as_of:
+                continue
+            y = int(as_of[:4]) - (mon > int(as_of[5:7]))
+        ym = f"{y:04d}-{mon:02d}"
+        if as_of and ym > as_of[:7]:   # 기준일보다 뒤의 달은 지나간 사고를 가리킬 수 없다
+            continue
+        if PUB_AFTER.match(text[m.end():]):
+            pubs.append(ym)
+        elif not _accident_date_phrase(text[m.end():]):
+            continue
+        elif day and 1 <= int(day) <= 31:
+            dates.append(f"{ym}-{int(day):02d}")
+        else:
+            months.append(ym)
+    return sorted(set(dates)), sorted(set(months)), sorted(set(pubs))
+
+
+def link(text: str, cat: Catalog, as_of: str | None = None) -> Linked:
     out = Linked()
     taken: list[tuple[int, int]] = []
     for surface, kind, value in _surface_forms(cat):
@@ -110,22 +170,27 @@ def link(text: str, cat: Catalog) -> Linked:
                 bucket.append(value)
     if "ARAIB" in text or "보고서" in text:
         for y, n in REPORT_NO.findall(text):
-            rid = cat.report_nos.get(f"ARAIB/R {y}-{int(n)}")
+            no = f"ARAIB/R {y}-{int(n)}"
+            if no not in out.report_nos:
+                out.report_nos.append(no)
+            rid = cat.report_nos.get(no)
             if rid and rid not in out.reports:
                 out.reports.append(rid)
     for t, words in TYPE_WORDS.items():
         if any(w in text for w in words):
             out.accident_types.append(t)
     out.freight = any(w in text for w in FREIGHT_WORDS)
-    out.dates = sorted(set(re.findall(r"20\d\d-\d\d-\d\d", text)))
+    dates, out.months, out.pub_months = resolve_dates(text, as_of)
+    out.dates = sorted(set(re.findall(r"20\d\d-\d\d-\d\d", text)) | set(dates))
     return out
 
 
 def candidate_incidents(drv, linked: Linked, as_of: str | None = None, limit: int = 10) -> list[dict]:
     """연결한 값으로 후보 사고를 고른다. 장소·보고서·기관 중 하나는 맞아야 후보가 된다.
 
-    점수: 맞은 장소 수 2점씩, 보고서 번호 3점, 발생일 3점, 기관 1점, 노선 1점, 사고 종류 1점, 화물 여부 1점.
-    글에 날짜가 있는데 발생일이 맞는 후보가 없으면, 그 사고는 기준일에 그래프로 알 수 없는 사고다(target_missing).
+    점수: 맞은 장소 수 2점씩, 보고서 번호 3점, 발생일(날짜 또는 연월) 3점, 공개 연월 3점, 기관 1점, 노선 1점,
+    사고 종류 1점, 화물 여부 1점.
+    글에 날짜·보고서 번호가 있는데 맞는 후보가 없으면, 그 사고는 기준일에 그래프로 알 수 없는 사고다(target_missing).
     """
     if linked.empty():
         return []
@@ -145,16 +210,24 @@ def candidate_incidents(drv, linked: Linked, as_of: str | None = None, limit: in
             OPTIONAL MATCH (i)-[:ON_LINE]->(l:Line) WHERE l.line_id IN $lines
             WITH i, places, reports, orgs, collect(DISTINCT l.line_id) AS lines
             WHERE size(places) + size(reports) + size(orgs) + size(lines) > 0
+            OPTIONAL MATCH (r3:Report)-[:ABOUT]->(i) WHERE $as_of IS NULL OR r3.published_date <= $as_of
             RETURN i.incident_id AS incident, i.title AS title, i.accident_date AS date,
-                   i.accident_type AS type, i.freight AS freight, places, reports, orgs, lines""",
+                   i.accident_type AS type, i.freight AS freight, places, reports, orgs, lines,
+                   collect(DISTINCT r3.published_date) AS published""",
                      places=linked.places, reports=linked.reports, orgs=linked.orgs, lines=linked.lines,
                      as_of=as_of).data()
     for r in rows:
         type_hit = bool(r["type"]) and any(t in r["type"] for t in linked.accident_types)
-        r["date_match"] = r["date"] in linked.dates
-        r["score"] = (2 * len(r["places"]) + 3 * r["date_match"] + 3 * len(r["reports"]) + len(r["orgs"]) + len(r["lines"])
-                      + type_hit + (linked.freight and bool(r["freight"])))
+        r["date_match"] = date_match(r["date"], linked)
+        r["pub_match"] = any(p and p[:7] in linked.pub_months for p in r.pop("published", None) or [])
+        r["score"] = (2 * len(r["places"]) + 3 * r["date_match"] + 3 * r["pub_match"] + 3 * len(r["reports"])
+                      + len(r["orgs"]) + len(r["lines"]) + type_hit + (linked.freight and bool(r["freight"])))
     return pin(rows)[:limit]
+
+
+def date_match(accident_date: str | None, linked: Linked) -> bool:
+    """사고 발생일이 글의 날짜와 같거나 글의 연월 안에 든다."""
+    return bool(accident_date) and (accident_date in linked.dates or accident_date[:7] in linked.months)
 
 
 def pin(rows: list[dict]) -> list[dict]:
@@ -163,18 +236,22 @@ def pin(rows: list[dict]) -> list[dict]:
     점수만 더하면 같은 역의 다른 사고가 장소·기관·노선 점수를 더 받아 날짜가 맞는 사고를 앞지를 수 있다.
     날짜·보고서 번호는 사고 하나를 가리키는 말이라 다른 속성보다 앞선다. 맞는 후보가 없으면 그대로 둔다(target_missing이 판단).
     """
-    hit = [r for r in rows if r.get("date_match") or r.get("reports")]
+    hit = [r for r in rows if pinned(r)]
     return sorted(hit or rows, key=lambda r: (-r["score"], r["date"] or ""))
 
 
 def pinned(c: dict | None) -> bool:
-    """후보가 날짜나 보고서 번호로 짚힌 사고인가."""
-    return bool(c and (c.get("date_match") or c.get("reports")))
+    """후보가 날짜(발생일·공개 연월)나 보고서 번호로 짚힌 사고인가."""
+    return bool(c and (c.get("date_match") or c.get("pub_match") or c.get("reports")))
 
 
 def target_missing(linked: Linked, candidates: list[dict]) -> bool:
-    """글이 특정 날짜의 사고를 가리키는데 그 사고가 후보에 없다(기준일에 아직 보고서가 없음 등)."""
-    return bool(linked.dates) and not any(c["date_match"] for c in candidates)
+    """글이 날짜·연월·보고서 번호로 사고를 가리키는데 그와 맞는 후보가 없다(기준일에 아직 보고서가 없음 등).
+
+    이때 장소·기관만 맞는 다른 사고를 출발점으로 삼지 않는다(link-v4). 가리키는 말이 여럿이면 하나라도 맞으면 된다.
+    """
+    asked = bool(linked.dates or linked.months or linked.pub_months or linked.report_nos)
+    return asked and not any(pinned(c) for c in candidates)
 
 
 TIE_TEXT = """
