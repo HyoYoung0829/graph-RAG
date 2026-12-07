@@ -140,6 +140,12 @@ class ReportDetail(BaseModel):
     vehicles: list[Vehicle]
 
 
+class ReportPdf(BaseModel):
+    url: str = Field(description="원문 PDF 서명 URL. expires_at이 지나면 다시 받는다")
+    expires_at: str = Field(description="서명 만료 시각(ISO 8601, UTC)")
+    page_count: int | None
+
+
 RecStatus = Literal["기록 없음", "계획만 있음", "작업 기록, 점검 전", "미흡 판정", "재조치 중", "점검 적합(점검 범위만 확인)"]
 
 
