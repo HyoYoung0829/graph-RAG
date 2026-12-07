@@ -127,8 +127,8 @@
 - [x] 실제 자료에 사내 후속 기록이 없어 많은 질문이 "확인할 수 없다"만 재게 되므로 합성 후속 문서를 만든다. 2024년 이후 최종 보고서 24건의 권고로 연쇄 41개, 문서 105건. [실험 계획](SYNTHETIC_FOLLOWUP_PLAN.md) · [생성 프롬프트](../evaluation/synthetic/prompts/README.md)
 - [x] 합성 문서까지 넣었을 때의 정답 21개를 쓰고 검수해 따로 기록한다(`evaluation/datasets/rail_scenario_final_synthetic_v0.jsonl`, 확인 상태는 `review.status`). [검수 결과](SYNTHETIC_FOLLOWUP_PLAN.md#05-정답-작성-2026-12-05)
 - [x] v1 조직 기본 정보(업무분장표·비상연락망·인사발령 71건)를 다 만들고 검사한다. 71/71 생성·검사 통과(한도로 43건 뒤 멈췄다가 같은 설정으로 이어서). [v1 계획](SYNTHETIC_FOLLOWUP_PLAN.md#v1-조직-기본-정보-2026-12-05)
-- [ ] v1까지 넣었을 때의 정답(s1-6 등)을 쓴다. 〔Codex〕
-- [ ] AI가 고친 정답 9개, s1-7, s2-8을 사람이 질문 의도·읽기 쉬움·업무에 쓸 만한지로 확인한다. 검수 페이지: `python evaluation/synthetic/scripts/make_final_review.py` → `evaluation/synthetic/v0/review_final.html`(경계 판정 3개 포함). 〔사람〕
+- [x] v1까지 넣었을 때의 정답을 쓴다. 바뀐 질문은 s1-6 하나(용산역 관할 4개 단위의 담당자·연락처, 답 방식 C→B), 나머지 20개는 v1에 해당 내용이 없다. 서브에이전트 둘이 원문 대조와 독립 재작성으로 검수해 고칠 곳 0. [기록](SYNTHETIC_FOLLOWUP_PLAN.md#v1-정답-작성-2026-12-06--12-07)
+- [ ] AI가 고친 정답 9개, s1-7, s2-8, v1 정답 s1-6을 사람이 질문 의도·읽기 쉬움·업무에 쓸 만한지로 확인한다. 검수 페이지: `python evaluation/synthetic/scripts/make_final_review.py` → `evaluation/synthetic/v0/review_final.html`(경계 판정 3개 포함). 〔사람〕
 - [ ] 기준선 채점의 경계 판정 3개(rrf s1-2·s2-6, vector s1-5)를 사람이 확인한다. 〔사람〕
 
 ### 비교와 마무리

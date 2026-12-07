@@ -4,6 +4,7 @@
 대상
 - 정답 11개: AI가 검수 메모를 반영해 다시 쓴 9개(s1-4·s1-6·s1-8·s2-1·s2-2·s2-3·s2-7·s3-4·s3-5),
   AI만 확인한 s1-7, 사람과 AI 판정이 갈린 s2-8. s3-1은 사람이 이미 확인했으므로 넣지 않는다.
+- 조직 정보 v1까지 넣어 바뀐 정답 1개(s1-6, 2026-12-07 추가).
 - 기준선 채점의 경계 판정 3개(rrf s1-2·s2-6, vector s1-5): 채점이 맞는지.
 
 사용: python evaluation/synthetic/scripts/make_final_review.py
@@ -18,6 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 V0 = ROOT / "evaluation/synthetic/v0"
 RESULTS = ROOT / "evaluation/results"
+V1 = ROOT / "evaluation/synthetic/v1"
+V1_IDS = ["s1-6"]
 GOLD_IDS = ["s1-4", "s1-6", "s1-7", "s1-8", "s2-1", "s2-2", "s2-3", "s2-7", "s2-8", "s3-4", "s3-5"]
 BOUNDARY = [("rrf", "s1-2"), ("rrf", "s2-6"), ("vector", "s1-5")]
 VERDICT_NAME = {"correct": "정답", "partial": "부분 정답", "wrong": "오답"}
@@ -97,7 +100,30 @@ def main():
   </div>
 </section>""")
 
-    for n, (method, qid) in enumerate(BOUNDARY, len(GOLD_IDS) + 1):
+    # v1(조직 기본 정보)까지 넣어 답이 바뀐 질문. 근거 대조는 AI 둘이 했다(v1/checks/v1_answer_crosscheck.json).
+    v1 = {r["id"]: r for r in jl(ROOT / "evaluation/datasets/rail_scenario_final_synthetic_v1.jsonl")}
+    v1_cross = json.load(open(V1 / "checks/v1_answer_crosscheck.json", encoding="utf-8"))
+    for n, qid in enumerate(V1_IDS, len(GOLD_IDS) + 1):
+        g, key = v1[qid], f"v1-{qid}"
+        diffs = "".join(f"<li>{esc(d['point'])}</li>" for d in v1_cross["disagreements"] if d["id"] == qid)
+        cards.append(f"""
+<section class="card" data-id="{key}" data-kind="gold-v1">
+  <h2><span class="num">{n}</span> {qid} (조직 정보 v1까지) · {esc(g["question"])}</h2>
+  <p class="why">업무분장표·비상연락망·인사발령(합성 v1)을 넣으면 답이 바뀝니다. 이름·연락처·날짜는 AI 둘이 원문과 대조했습니다(고칠 곳 0).</p>
+  <dl class="meta"><dt>기준일</dt><dd>{esc(g["as_of"])}</dd><dt>상황</dt><dd>{esc(g["scenario"])}</dd></dl>
+  <div class="answer"><b>지금 정답</b>{para(g["answer"])}</div>
+  <details><summary>v1 넣기 전(v0) 정답 보기</summary>{para(g.get("v0_answer"))}</details>
+  {f'<div class="box ai"><b>AI 사이 의견 차이</b><ul>{diffs}</ul></div>' if diffs else ''}
+  <div class="ask">
+    <div><span>질문 의도에 맞나</span>{radio(key + "-intent", ["맞음", "조금 어긋남", "틀림"])}</div>
+    <div><span>읽기 쉬운가</span>{radio(key + "-read", ["쉬움", "보통", "어려움"])}</div>
+    <div><span>업무에 쓸 만한가</span>{radio(key + "-use", ["쓸 만함", "보통", "못 씀"])}</div>
+    <div><span>이 정답을</span>{radio(key + "-verdict", ["그대로 씀", "고쳐서 씀", "버림"])}</div>
+    <textarea name="{key}-note" placeholder="고칠 점이나 의견(선택)"></textarea>
+  </div>
+</section>""")
+
+    for n, (method, qid) in enumerate(BOUNDARY, len(GOLD_IDS) + len(V1_IDS) + 1):
         g, run, j = gold[qid], runs[(method, qid)], judged[f"{method}/{qid}"]
         key = f"{method}-{qid}"
         real = next(x for x in jl(ROOT / "evaluation/datasets/rail_scenario_final.jsonl") if x["id"] == qid)
@@ -135,7 +161,7 @@ details{{font-size:13.5px;margin:8px 0;color:#555}} summary{{cursor:pointer}}
 .ask div{{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:4px 0}} .ask span{{min-width:130px;font-weight:600}}
 .opt{{cursor:pointer}} textarea{{width:100%;min-height:52px;margin-top:6px;font:inherit;font-size:13.5px;border:1px solid #ddd;border-radius:8px;padding:6px 8px;box-sizing:border-box}}
 </style>
-<header><h1>남은 사람 확인 · 정답 {len(GOLD_IDS)}개 + 채점 {len(BOUNDARY)}개</h1><span class="prog" id="prog"></span><button id="dl">결과 내려받기</button></header>
+<header><h1>남은 사람 확인 · 정답 {len(GOLD_IDS)}개 + v1 정답 {len(V1_IDS)}개 + 채점 {len(BOUNDARY)}개</h1><span class="prog" id="prog"></span><button id="dl">결과 내려받기</button></header>
 <main>
 <div class="intro"><p><b>보실 것은 세 가지뿐입니다.</b> 질문 의도에 맞나, 읽기 쉬운가, 업무에 쓸 만한가. 답의 문장이 서류에 있는지는 AI 두 개가 이미 원문과 대조했으니 보지 않으셔도 됩니다.</p>
 <p>고른 것은 이 브라우저에 바로 저장됩니다. 다 고르시면 위의 <b>결과 내려받기</b>로 받은 <code>review_final.json</code>을 <code>evaluation/synthetic/v0/</code>에 두시면 됩니다.</p></div>
