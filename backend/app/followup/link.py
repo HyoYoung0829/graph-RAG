@@ -162,7 +162,7 @@ def verify(out: dict, doc: SynDoc, rc: list[dict], dc: list[SynDoc]) -> tuple[di
     return {"recs": recs, "follows": follows}, dropped
 
 
-def effective(res: dict, kind: str | None) -> dict:
+def effective(res: dict, kind: str | None) -> dict:  # r2. 적재는 scoped(r3)를 쓴다. 비교용으로 남긴다.
     """적재에 쓰는 연결. 업무 흐름(계획 → 규정·정비 → 점검)에 맞춰 두 규칙을 더한다(규칙 r2, 2026-12-06).
 
     - 앞 문서가 있는 문서(정비 일지·점검표·규정 공문)는 권고를 직접 잇지 않고 앞 문서에서 물려받는다.
@@ -173,6 +173,45 @@ def effective(res: dict, kind: str | None) -> dict:
     follows = [] if kind == "plan" else res["follows"]
     recs = res["recs"] if not follows else []
     return {**res, "recs": recs, "follows": follows}
+
+
+def scoped(raw: dict[str, dict], kinds: dict[str, str], picked: dict[str, list[dict]] | None = None) -> dict[str, dict]:
+    """적재에 쓰는 연결, 규칙 r3 (2026-12-07). {doc_id: 연결}.
+
+    r2는 앞 문서가 있는 문서의 권고를 버리고 앞 문서에서 모두 물려받게 했다. 그런데 계획서 41건 중 32건이 권고를
+    여러 개 다뤄, 일부 권고만 작업한 정비 일지가 계획의 모든 권고에 퍼졌다(vd-14: 일지 0752가 권고 1~7번 전부에).
+    r3는 Luna가 내용으로 고른 권고 가운데 앞 문서의 권고 범위 안에 드는 것만 남긴다. 범위 밖(옛 사고의 비슷한
+    권고 등, r2를 만든 이유)은 버린다. 겹치는 것이 없으면 앞 문서의 범위를 물려받되 how='inherited'로 표시해,
+    시점 추적이 그 문서를 권고별 이행 기록으로 세지 않게 한다.
+    how: direct(앞 문서 없음, Luna가 고른 그대로) | scoped(Luna ∩ 앞 문서 범위) | inherited(범위 미확인)
+    picked: scope.py가 앞 문서 범위만 후보로 주고 다시 고른 권고. 있으면 앞 문서가 있는 문서는 이것을 쓴다.
+    """
+    memo: dict[str, dict] = {}
+
+    def go(doc_id: str, seen: frozenset) -> dict:
+        if doc_id in memo:
+            return memo[doc_id]
+        r = raw[doc_id]
+        follows = [] if kinds.get(doc_id) == "plan" else r["follows"]
+        mine = picked[doc_id] if picked is not None and follows and doc_id in picked else r["recs"]
+        own = {x["rec_id"]: x for x in mine}
+        if not follows:
+            res = {**r, "follows": follows, "recs": [{**x, "how": "direct"} for x in own.values()]}
+        else:
+            parent: dict[str, dict] = {}
+            for f in follows:
+                if f["doc_id"] in raw and f["doc_id"] not in seen:
+                    for x in go(f["doc_id"], seen | {doc_id})["recs"]:
+                        parent.setdefault(x["rec_id"], x)
+            keep = [{**own[i], "how": "scoped"} for i in own if i in parent]
+            if not keep:
+                keep = [{"rec_id": i, "basis": "앞 문서에서 물려받음(권고별 범위 미확인)", "how": "inherited"}
+                        for i in parent]
+            res = {**r, "follows": follows, "recs": keep}
+        memo[doc_id] = res
+        return res
+
+    return {k: go(k, frozenset()) for k in raw}
 
 
 def main() -> None:

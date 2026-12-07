@@ -273,3 +273,39 @@ def test_evidence_marks_chunks_of_other_incidents():
     assert start_incident(traces) == "I1"
     assert start_incident([{"branch": "metapath:causes", "seeds": ["I1"], "missing": True}]) is None
     assert start_incident([{"branch": "similar", "seeds": ["I1"], "missing": False}]) is None
+
+
+def test_scoped_keeps_only_recs_in_parent_scope():
+    """규칙 r3: 일부 권고만 다룬 일지는 그 권고에만 잇고, 앞 문서 범위 밖 권고(옛 사고)는 버린다(vd-14)."""
+    from app.followup.link import scoped
+    raw = {
+        "plan": {"recs": [{"rec_id": f"A:R{i}", "basis": ""} for i in range(1, 8)], "follows": []},
+        "log": {"recs": [{"rec_id": "A:R5", "basis": ""}, {"rec_id": "OLD:R1", "basis": ""}],
+                "follows": [{"doc_id": "plan", "doc_no": "p"}]},
+        "insp": {"recs": [], "follows": [{"doc_id": "log", "doc_no": "l"}]},
+    }
+    kinds = {"plan": "plan", "log": "maintenance", "insp": "inspection"}
+    out = scoped(raw, kinds)
+    assert [(x["rec_id"], x["how"]) for x in out["plan"]["recs"]] == [(f"A:R{i}", "direct") for i in range(1, 8)]
+    assert [(x["rec_id"], x["how"]) for x in out["log"]["recs"]] == [("A:R5", "scoped")]
+    assert [(x["rec_id"], x["how"]) for x in out["insp"]["recs"]] == [("A:R5", "inherited")]
+    picked = {"log": [{"rec_id": "A:R6", "basis": ""}, {"rec_id": "A:R5", "basis": ""}]}
+    assert {x["rec_id"] for x in scoped(raw, kinds, picked)["log"]["recs"]} == {"A:R5", "A:R6"}
+
+
+def test_scope_verify_needs_quote_in_text():
+    from app.followup.docs import SynDoc
+    from app.followup.scope import verify
+    doc = SynDoc(doc_id="d", file="f", source="synthetic-v0", text="| 10-26 | 트롤리 전수 점검. 차륜 회전 확인 |")
+    cands = [{"rec_id": "A:R6"}, {"rec_id": "A:R5"}]
+    keep, dropped = verify({"recs": [{"rec_id": "A:R6", "quote": "트롤리 전수 점검. 차륜 회전"},
+                                     {"rec_id": "A:R5", "quote": "모터카 장치 탑재"},
+                                     {"rec_id": "B:R1", "quote": "트롤리 전수 점검"}]}, doc, cands)
+    assert [r["rec_id"] for r in keep] == ["A:R6"] and len(dropped) == 2
+
+
+def test_rec_status_ignores_uncertain_docs():
+    from app.graph_search.temporal import status
+    tl = [{"date": "2026-01-01", "kind": "plan", "verdict": None, "uncertain": False},
+          {"date": "2026-02-01", "kind": "inspection", "verdict": "적합", "uncertain": True}]
+    assert status([d for d in tl if not d["uncertain"]]) == "계획만 있음"

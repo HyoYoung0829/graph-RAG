@@ -1035,6 +1035,12 @@ export interface components {
             scope: string | null;
             /** Title */
             title: string | null;
+            /**
+             * Uncertain
+             * @description 계획을 이어받았지만 어느 권고를 다뤘는지 확인되지 않은 문서. 상태 판단에 넣지 않는다
+             * @default false
+             */
+            uncertain: boolean;
         };
         /** Turn */
         Turn: {

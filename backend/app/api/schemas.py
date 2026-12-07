@@ -156,6 +156,7 @@ class TimelineDoc(BaseModel):
     verdict: str | None = Field(description="점검표 종합 판정: 적합, 미흡")
     scope: str | None = Field(description="점검표의 점검 대상(범위)")
     title: str | None
+    uncertain: bool = Field(False, description="계획을 이어받았지만 어느 권고를 다뤘는지 확인되지 않은 문서. 상태 판단에 넣지 않는다")
 
 
 class RecommendationStatus(BaseModel):
