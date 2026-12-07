@@ -2,8 +2,10 @@
 
 두 가지 질문 모양을 다룬다. 둘 다 기준일(as_of) 뒤 문서는 보지 않는다(미래 정보 차단).
 
-1. 권고 이행 상태 (rec_status): 권고 → 그 권고를 다룬 사내 문서(ADDRESSES_REC) → 그 문서를 이어받은 뒤 문서들(FOLLOWS를
-   거꾸로 따라감)을 날짜순으로 늘어놓고, 마지막 문서로 상태를 정한다.
+1. 권고 이행 상태 (rec_status): 권고 → 그 권고를 다룬 사내 문서(ADDRESSES_REC)를 날짜순으로 늘어놓고, 마지막 문서로
+   상태를 정한다. 2026-12-07(규칙 r3)부터 정비 일지·점검표도 자기가 다룬 권고에 직접 이어져 있어 FOLLOWS를 따라가지
+   않는다. 예전에는 계획서에서 FOLLOWS로 내려가, 권고 일부만 다룬 일지가 계획의 모든 권고에 퍼졌다(vd-14).
+   연결의 how가 inherited(권고별 범위 미확인)인 문서는 타임라인에 표시만 하고 상태 계산에는 넣지 않는다.
    - 기록 없음: 권고를 다룬 사내 문서가 없다. 이행 여부를 알 수 없다.
    - 계획만 있음: 계획서·규정 공문만 있고 작업·점검 기록이 없다.
    - 작업 기록, 점검 전: 작업 일지는 있지만 그 뒤 점검표가 없다.
@@ -27,19 +29,21 @@ REC_DOCS = """
 MATCH (rep:Report)-[:ISSUED]->(x:Recommendation)
 WHERE (($recs IS NOT NULL AND x.rec_id IN $recs) OR ($reports IS NOT NULL AND rep.report_id IN $reports))
   AND ($as_of IS NULL OR rep.published_date <= $as_of)
-OPTIONAL MATCH (x)<-[:ADDRESSES_REC]-(d0:InternalDoc)
-WHERE d0.source IN $sources AND ($as_of IS NULL OR d0.date <= $as_of)
-OPTIONAL MATCH (d0)<-[:FOLLOWS*0..6]-(d:InternalDoc)
+OPTIONAL MATCH (x)<-[e:ADDRESSES_REC]-(d:InternalDoc)
 WHERE d.source IN $sources AND ($as_of IS NULL OR d.date <= $as_of)
-WITH rep, x, collect(DISTINCT d) AS ds
+WITH rep, x, d, e, [(d)-[:HAS_CHUNK]->(c) | {id: c.chunk_id, order: c.order, text: c.text}] AS chunks
+WITH rep, x, collect(CASE WHEN d IS NULL THEN NULL ELSE
+       {doc_id: d.doc_id, doc_no: d.doc_no, date: d.date, kind: d.kind, verdict: d.verdict, scope: d.scope, title: d.title,
+        uncertain: coalesce(e.how = 'inherited', false), chunks: chunks} END) AS docs
 RETURN rep.report_id AS report, rep.report_no AS report_no, rep.title AS report_title, x.rec_id AS rec, x.number AS number, x.text AS text,
-       [d IN ds | {doc_id: d.doc_id, doc_no: d.doc_no, date: d.date, kind: d.kind, verdict: d.verdict, scope: d.scope, title: d.title,
-                   chunks: [(d)-[:HAS_CHUNK]->(c) | {id: c.chunk_id, order: c.order, text: c.text}]}] AS docs
+       docs
 ORDER BY rec
 """
 
 
 INSPECTED = "점검 적합(점검 범위만 확인)"
+UNCERTAIN_NOTE = ("'권고별 범위 미확인' 문서는 이 권고의 계획을 이어받았지만 어느 권고를 다뤘는지 확인되지 않아 "
+                  "상태 판단에 넣지 않았다")
 SCOPE_NOTE = "점검 적합은 점검표의 점검 대상 범위만 이행이 확인됐다는 뜻이다. 권고 전체의 이행 완료로 읽지 않는다"
 
 
@@ -73,8 +77,8 @@ def rec_status(drv, recs: list[str] | None = None, reports: list[str] | None = N
     out = []
     for i, r in enumerate(rows):
         tl = sorted(r["docs"], key=lambda d: (d["date"], d["doc_no"] or ""))
-        st = status(tl)
-        ev = [c for d in tl for c in _evidence(d)]
+        st = status([d for d in tl if not d.get("uncertain")])
+        ev = [c for d in tl if not d.get("uncertain") for c in _evidence(d)]
         out.append(Candidate(
             "temporal", "Recommendation", r["rec"], i + 1, start=r["report"],
             path=[{"label": "Report", "key": r["report"], "show": r["report_no"], "via": None},
@@ -83,12 +87,15 @@ def rec_status(drv, recs: list[str] | None = None, reports: list[str] | None = N
                     for d in tl],
             evidence=ev,
             data={"status": st, "number": r["number"], "text": r["text"], "report_title": r["report_title"],
-                  "timeline": [{k: d[k] for k in ("date", "kind", "doc_no", "verdict", "scope", "title")} for d in tl]}))
+                  "timeline": [{**{k: d[k] for k in ("date", "kind", "doc_no", "verdict", "scope", "title")},
+                                "uncertain": bool(d.get("uncertain"))} for d in tl]}))
     notes = []
     if as_of:
         notes.append(f"{as_of}까지 작성된 사내 문서만 썼다")
     if any(c.data["status"] == INSPECTED for c in out):
         notes.append(SCOPE_NOTE)
+    if any(t["uncertain"] for c in out for t in c.data["timeline"]):
+        notes.append(UNCERTAIN_NOTE)
     if all(c.data["status"] == "기록 없음" for c in out):
         notes.append("권고를 다룬 사내 문서가 없다")
     return BranchResult("temporal", out, notes)

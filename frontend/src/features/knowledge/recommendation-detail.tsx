@@ -58,6 +58,7 @@ function Body({ data, asOf, onAsOf }: { data: RecommendationDetail; asOf: string
                         <Badge tone="outline">{TIMELINE_KIND_NAME[doc.kind ?? ""] ?? doc.kind ?? "문서"}</Badge>
                         {doc.verdict && <Badge tone={doc.verdict === "적합" ? "success" : "danger"}>{doc.verdict}</Badge>}
                         {doc.doc_no && <span className="font-mono">{doc.doc_no}</span>}
+                        {doc.uncertain && <Badge tone="outline">권고별 범위 미확인</Badge>}
                       </p>
                       <p className="mt-0.5 text-sm">{doc.title ?? "제목 없음"}</p>
                       {doc.scope && <p className="mt-0.5 text-xs text-ink-muted">점검 범위 · {doc.scope}</p>}

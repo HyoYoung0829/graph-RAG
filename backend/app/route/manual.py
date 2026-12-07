@@ -230,6 +230,7 @@ def facts(res: BranchResult) -> str:
             lines.append(f"- 비슷한 사고 {c.key} {d['date']} {d['title']} (점수 {c.score}, 공유: {', '.join(d['shared'])})")
         elif c.branch == "temporal" and c.kind == "Recommendation":
             tl = " → ".join(f"{t['date']} {t['kind']}{'(' + t['verdict'] + ')' if t['verdict'] else ''} {t['doc_no']}"
+                            + (" [권고별 범위 미확인]" if t.get("uncertain") else "")
                             + (f" [점검 대상: {t['scope'][:60]}]" if t.get("scope") else "")
                             for t in d["timeline"]) or "사내 문서 없음"
             lines.append(f"- 권고 {c.key} ({d['number'] or '번호 없음'}, 보고서 {c.start} {d.get('report_title') or ''}) "
