@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowUp, CalendarDays, Loader2, Settings2, UserRound } from "lucide-react";
+import { ArrowUp, CalendarDays, History, Loader2, Settings2, UserRound } from "lucide-react";
 import { Popover } from "radix-ui";
 import { forwardRef, useId, type ReactNode } from "react";
 
 import type { Method } from "@/api/client";
 import { cn } from "@/components/ui/cn";
-import { formatDate } from "@/domain/labels";
+import { asOfLabel, isPastAsOf, today } from "@/domain/labels";
 
 export type AskDraft = {
   question: string;
@@ -16,14 +16,14 @@ export type AskDraft = {
   verify: boolean;
 };
 
-function Chip({ icon, label, active, children }: { icon: ReactNode; label: ReactNode; active?: boolean; children: ReactNode }) {
+function Chip({ icon, label, active, warn, children }: { icon: ReactNode; label: ReactNode; active?: boolean; warn?: boolean; children: ReactNode }) {
   return (
     <Popover.Root>
       <Popover.Trigger
         type="button"
         className={cn(
           "inline-flex h-7 max-w-[14rem] items-center gap-1.5 rounded-full px-2.5 text-xs font-medium ring-1 ring-inset transition-colors",
-          active ? "bg-action-soft text-action ring-action/25" : "text-ink-muted ring-line hover:bg-sunken hover:text-ink",
+          warn ? "bg-unresolved-soft font-semibold text-unresolved ring-unresolved-line" : active ? "bg-action-soft text-action ring-action/25" : "text-ink-muted ring-line hover:bg-sunken hover:text-ink",
         )}
       >
         {icon}
@@ -88,7 +88,11 @@ export const AskForm = forwardRef<HTMLTextAreaElement, {
       />
       <div className="flex items-center gap-1.5 px-3 pb-2.5 pt-1">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          <Chip icon={<CalendarDays className="size-3.5 shrink-0" aria-hidden />} label={<span className="tabular">기준일 {formatDate(draft.as_of)}</span>}>
+          <Chip
+            icon={isPastAsOf(draft.as_of) ? <History className="size-3.5 shrink-0" aria-hidden /> : <CalendarDays className="size-3.5 shrink-0" aria-hidden />}
+            label={<span className="tabular">{asOfLabel(draft.as_of)}</span>}
+            warn={isPastAsOf(draft.as_of)}
+          >
             <label className="block">
               <span className="text-xs font-semibold text-ink-muted">기준일</span>
               <input
@@ -99,7 +103,10 @@ export const AskForm = forwardRef<HTMLTextAreaElement, {
                 className="mt-1 block h-9 w-full rounded-lg bg-paper px-3 tabular outline-none ring-1 ring-line focus:ring-line-strong"
               />
             </label>
-            <p className="mt-2 text-xs leading-5 text-ink-subtle">이날까지 공개된 보고서와 작성된 사내 문서만 씁니다. 대화 중에 바꾸면 새 대화로 시작합니다.</p>
+            <p className="mt-2 text-xs leading-5 text-ink-subtle">이날까지 공개된 보고서와 작성된 사내 문서만 씁니다. 과거 날짜를 고르면 그 시점에 알 수 있었던 것만으로 답합니다. 대화 중에 바꾸면 새 대화로 시작합니다.</p>
+            {draft.as_of !== today() && (
+              <button type="button" onClick={() => set("as_of", today())} className="mt-1.5 text-xs font-semibold text-action hover:underline">오늘로 되돌리기</button>
+            )}
           </Chip>
           <Chip
             icon={<UserRound className="size-3.5 shrink-0" aria-hidden />}
