@@ -52,7 +52,9 @@ ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
 #     근거에 싣기, 상태를 정한 점검표 조각을 근거 K개 안에 남기기, 그래프 결과 잘림 표시 (docs/research/chatbot_fix_2026-12-07.md)
 # v5: 날짜·보고서 번호로 출발 사고 고정(link-v3), 짚은 사고 기준 비슷한 사고, 권고 경로를 권고에서 끝냄, 다른 사고 조각 표시(검사 C).
 # v4: 모르는 이름이면 조회 안 함, 조회 실패·잘림 표시, 원인 종류 전달(검사 B).
-ROUTE_VERSION = "route-manual-v6"   # v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
+# v7: 사고를 특정하지 않고 사내 계획 이름·문서 번호로 물은 권고는 사내 문서에서 권고로 거슬러 출발(link-v5, vd-12·ns-01~03),
+#     상태를 정한 점검표를 앞당길 때 그 앞 작업 일지 조각도 남기기(vd-15) (docs/research/routing_doc_anchor.md)
+ROUTE_VERSION = "route-manual-v7"   # v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
 
 # 질문 → 가지. 가지 이름: vector, metapath:<종류>, similar, aggregate, recs_t2c(가지 3, Text2Cypher 집합의 권고 상태),
 # recs_seed(가지 3, 출발 사고 보고서의 권고 상태), responsible(가지 3, 장소의 그날 담당자)
@@ -104,6 +106,26 @@ class Runner:
         missing = lk.target_missing(linked, cands)
         cands = lk.break_ties(self.drv, cands, text, self.vec.embedder, as_of)
         return linked, cands, missing
+
+    def anchor(self, linked: lk.Linked, cands: list[dict], missing: bool, query: str | None,
+               as_of: str) -> tuple[dict | None, list[str]]:
+        """권고 가지의 사내 문서 출발점(link-v5) → (출발점, 근거 메모).
+
+        1. 글에 사내 문서 번호가 있으면 그 문서(기준일까지 작성된 것)에서 출발한다. 사고 후보보다 앞선다.
+        2. 없으면, 사고 후보가 날짜·보고서 번호·장소로 잡히지 않았을 때(기관·종류만 맞음, 또는 후보 없음)만 질문과 가장 가까운
+           사내 문서를 찾는다(link.pick_doc의 문턱). 글이 날짜로 기준일에 없는 사고를 가리키면(missing) 찾지 않는다.
+        """
+        notes = []
+        if linked.doc_nos:
+            a = lk.doc_anchor(self.drv, as_of, doc_nos=linked.doc_nos)
+            found = {d["doc_no"] for d in a["docs"]} if a else set()
+            notes = [f"질문의 사내 문서 번호 {no}는 기준일({as_of})까지 작성된 사내 문서에서 권고로 이어지지 않는다"
+                     for no in linked.doc_nos if no not in found]
+            if a:
+                return a, notes
+        if missing or not query or (cands and lk.strong(cands[0])):
+            return None, notes
+        return lk.doc_anchor(self.drv, as_of, query=query, embed=self.vec.embedder), notes
 
     def report_check(self, linked: lk.Linked, as_of: str) -> tuple[list[str], list[str]]:
         """글에 적힌 공식 보고서 번호 → (기준일까지 공개된 보고서 ID, 근거 메모).
@@ -237,6 +259,15 @@ class Runner:
                 return res, trace
             if name == "responsible":
                 return responsible(self.drv, linked.places, as_of=as_of), trace
+            if name == "recs_seed":
+                anchor, doc_notes = self.anchor(linked, cands, missing, query, as_of)
+                if anchor:   # 사고 대신 사내 문서(번호·가장 가까운 계획)에서 권고로 거슬러 올라간다(link-v5)
+                    trace.update(seeds=anchor["incidents"], recs=anchor["recs"], anchor=anchor, missing=False)
+                    trace.pop("by_report", None)
+                    res = rec_status(self.drv, recs=anchor["recs"], as_of=as_of)
+                    res.notes = [lk.anchor_note(anchor)] + doc_notes + res.notes + report_notes
+                    return res, trace
+                report_notes = doc_notes + report_notes
             if missing or not cands:
                 return BranchResult(name, [], ["질문의 사고는 기준일에 그래프에 없다(대상 사고 없음)"] + report_notes), trace
             start = by_report if len(by_report) > 1 else [cands[0]["incident"]]
@@ -248,6 +279,15 @@ class Runner:
                 res = from_paths(expand(self.drv, start, name.split(":")[1], as_of))
             res.notes += report_notes
             return res, trace
+        if name == "recs_t2c":
+            linked = lk.Linked(doc_nos=list(dict.fromkeys(lk.DOC_NO.findall(query))))
+            if linked.doc_nos:   # 질문이 사내 문서 번호로 계획을 짚었으면 조건으로 집합을 만들지 않고 그 문서의 권고를 본다
+                anchor, doc_notes = self.anchor(linked, [], False, None, as_of)
+                if anchor:
+                    trace.update(seeds=anchor["incidents"], recs=anchor["recs"], anchor=anchor, missing=False)
+                    res = rec_status(self.drv, recs=anchor["recs"], as_of=as_of)
+                    res.notes = [lk.anchor_note(anchor)] + doc_notes + res.notes
+                    return res, trace
         if name in ("aggregate", "recs_t2c"):
             t = self.t2c(item)
             cond = t.get("conditions") or {}
@@ -363,8 +403,10 @@ def start_incident(traces: list[dict]) -> list[str] | None:
     """
     for tr in traces:
         b = tr.get("branch", "")
-        if (b.startswith("metapath") or b == "recs_seed" or (b == "vector" and tr.get("by_report")))                 and tr.get("seeds") and not tr.get("missing"):
-            return list(tr["seeds"]) if tr.get("by_report") else tr["seeds"][:1]
+        if (b.startswith("metapath") or b == "recs_seed" or (b == "vector" and tr.get("by_report"))
+                or (b == "recs_t2c" and tr.get("anchor"))) and tr.get("seeds") and not tr.get("missing"):
+            # 사내 문서에서 출발했으면(anchor) 그 문서가 다룬 권고의 사고 모두가 출발 사고다
+            return list(tr["seeds"]) if tr.get("by_report") or tr.get("anchor") else tr["seeds"][:1]
     return None
 
 
@@ -383,11 +425,30 @@ def deciding_docs(results_b: list[BranchResult]) -> list[str]:
     return out
 
 
-def keep_deciding(runner: Runner, chunk_ids: list[str], docs: list[str], k: int) -> list[str]:
+WORK_KEEP = 2   # 상태를 정한 점검표를 앞당길 때 함께 남기는 그 앞 작업 일지 조각 수(vd-15)
+
+
+def deciding_work(results_b: list[BranchResult]) -> list[str]:
+    """상태를 정한 점검표 앞의 작업 일지 문서 번호. 점검표가 무엇을 판정했는지 읽으려면 그 작업 기록이 함께 있어야 한다."""
+    out: list[str] = []
+    for res in results_b:
+        for c in res.candidates:
+            if c.branch == "temporal" and c.kind == "Recommendation" and str(c.data.get("status", "")).startswith(DECIDED):
+                tl = c.data.get("timeline", [])
+                insp = [t for t in tl if t["kind"] == "inspection"]
+                for t in tl:
+                    if t["kind"] == "maintenance" and insp and t["date"] <= insp[-1]["date"] and t.get("doc_no")                             and t["doc_no"] not in out:
+                        out.append(t["doc_no"])
+    return out
+
+
+def keep_deciding(runner: Runner, chunk_ids: list[str], docs: list[str], k: int, work: list[str] = ()) -> list[str]:
     """근거 K개를 고를 때 상태를 정한 점검표 조각이 사내 문서 자리 밖으로 밀리지 않게 한다(vd-15).
 
     - 보고서 원문 조각의 자리는 건드리지 않는다: 앞 K개 안의 보고서 조각은 그대로 남고, 사내 문서끼리만 자리를 바꾼다.
-    - 앞 K개 안의 사내 문서 자리 중 절반(올림)까지만 점검표 조각에 내준다. 나머지는 원래 순서(계획 → 작업 → 점검)대로.
+    - 앞 K개 안의 사내 문서 자리 중 절반(올림)까지만 점검표 조각에 내준다.
+    - 그 점검표가 판정한 작업 일지(work) 조각도 WORK_KEEP개까지 남긴다(2026-12-08). 예전에는 점검표가 절반을 가져간 뒤
+      원래 순서로 계획서가 먼저 차서 작업 일지가 1조각만 남았다(vd-15: 6→1). 나머지는 원래 순서(계획 → 작업 → 점검)대로.
     - 고른 뒤에는 원래 순서로 늘어놓는다(날짜 흐름을 그대로 읽게).
     """
     top = chunk_ids[:k]
@@ -399,6 +460,9 @@ def keep_deciding(runner: Runner, chunk_ids: list[str], docs: list[str], k: int)
     key = sorted((c for c in internal if runner.internal[c]["doc_no"] in rank),
                  key=lambda c: rank[runner.internal[c]["doc_no"]])[:(slots + 1) // 2]
     keep = set(key)
+    work_set = set(work)
+    for c in [c for c in internal if runner.internal[c]["doc_no"] in work_set][:max(0, min(WORK_KEEP, slots - len(keep)))]:
+        keep.add(c)
     for c in internal:
         if len(keep) >= slots:
             break
@@ -421,7 +485,7 @@ def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, publishe
         other = {c: inc for c in chunk_ids
                  if (inc := runner.report_incident.get(runner.ret.owner.get(c, ""))) and inc not in starts}
         chunk_ids.sort(key=lambda c: c in other)   # 안정 정렬: 같은 사고 조각이 앞, 나머지 순서는 그대로
-    chunk_ids = keep_deciding(runner, chunk_ids, deciding_docs(results_b), K)
+    chunk_ids = keep_deciding(runner, chunk_ids, deciding_docs(results_b), K, deciding_work(results_b))
     no = getattr(runner, "report_no", {})
     ev = [P.Evidence(f"graph:{g.branch}:{i}", "그래프",
                      "보고서 번호 확인" if g.branch == "vector" else f"그래프 조회 결과({g.branch})", as_of, "", "가지 결과",
