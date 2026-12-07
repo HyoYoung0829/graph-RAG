@@ -293,10 +293,10 @@ function Body({ data, focusChunkId }: { data: ReportDetail; focusChunkId: string
                 key={`${pdfSrc}|${nav.n}`}
                 src={pdfSrc}
                 title={`${report.title} 원문 PDF`}
-                className="h-[calc(100vh-7rem)] min-h-[36rem] w-full rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line"
+                className="h-[calc(100dvh-3rem)] min-h-[52rem] w-full rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line"
               />
             ) : (
-              <div className="grid h-[calc(100vh-7rem)] min-h-[36rem] place-items-center rounded-2xl bg-surface text-sm text-ink-muted ring-1 ring-line">원문 PDF를 내려받는 중…</div>
+              <div className="grid h-[calc(100dvh-3rem)] min-h-[52rem] place-items-center rounded-2xl bg-surface text-sm text-ink-muted ring-1 ring-line">원문 PDF를 내려받는 중…</div>
             )}
           </div>
           <aside aria-label="원문 근거 색인" className="space-y-4">
