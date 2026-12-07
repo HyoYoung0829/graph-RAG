@@ -33,6 +33,7 @@ import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from ..answer.generate import CodexGenerator
 from ..ingest.cache import write_text_atomic
@@ -46,7 +47,8 @@ PROMPT_VERSION = "slots-v1"
 EXAMPLES = ROOT / "backend/app/text2cypher/slots_examples.jsonl"
 EMB_CACHE = ROOT / "data/processed/t2c/example_embeddings.json"
 SLOT_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "freight", "places", "lines",
-             "report_nos", "rec_orgs", "cause_kind", "urgent_only", "final_only", "interpretation", "not_in_graph", "subsets")
+             "report_nos", "rec_orgs", "cause_kind", "recommendation_required", "urgent_only", "final_only", "interpretation",
+             "not_in_graph", "subsets")
 TARGETS = {"reports", "incidents", "causes", "recs"}
 SLOT_ROWS = 5000   # 슬롯 쿼리는 ID 집합만 받는다. 권고 766건·원인 전체도 끊기지 않게 넉넉히 둔다
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -66,6 +68,7 @@ SYSTEM = """너는 철도사고 조사보고서 검색 시스템에서 질문의
   "report_nos": [],      'ARAIB/R 연도-번호' 형식
   "rec_orgs": [],        권고를 받은 기관 이름 (값 목록)
   "cause_kind": "주원인 | all",
+  "recommendation_required": false,  안전권고가 나온(권고를 받은) 보고서의 사고·보고서만이면 true
   "urgent_only": false,  긴급권고만이면 true
   "final_only": false,   최종보고서만이면 true
   "interpretation": "질문을 어떻게 읽었는지 한 줄",
@@ -85,11 +88,19 @@ SYSTEM = """너는 철도사고 조사보고서 검색 시스템에서 질문의
    조건은 위 칸에 모두 적고, 둘째 수에만 붙는 조건을 subsets에 하나씩 적는다. 비교·원인 나누기·목록 설명처럼 수를 하나만
    묻거나, 같은 집합을 다른 단위로 세는 것(보고서 수와 그 사고 수, 권고 수와 그 사고 수)은 subsets를 쓰지 않는다.
    원소는 {"label": "그 수를 가리키는 짧은 말", "within": true | false, 조건 칸}이다. 조건 칸은 위와 같은 이름(date_basis,
-   date_from, date_to, accident_type, freight, places, lines, report_nos, rec_orgs, urgent_only, final_only)만 쓴다.
+   date_from, date_to, accident_type, freight, places, lines, report_nos, rec_orgs, recommendation_required, urgent_only,
+   final_only)만 쓴다.
    "그중", "그 가운데"처럼 둘째가 첫째 집합 안이면 within: true로 두고 더 좁히는 칸만 적는다(첫째 조건에 더해 거른다).
    "A는 몇 건이고 B는 몇 건"처럼 둘째가 첫째 집합 안이 아니면 within: false로 두고, 기간처럼 둘이 함께 쓰는 조건까지
    포함해 둘째 집합의 조건을 모두 적는다(그 원소의 칸만으로 거른다).
-   둘째 수의 조건을 첫째 칸에 섞지 않는다. 무엇의 수인지(target)는 첫째와 같다."""
+   둘째 수의 조건을 첫째 칸에 섞지 않는다. 무엇의 수인지(target)는 첫째와 같다.
+   "A와 B는 각각 몇 건"이면 첫째 칸에 A의 조건(함께 쓰는 기간 포함)을, subsets에 B를 within: false로 적는다.
+   A와 B를 합친 전체를 첫째로 두고 A와 B를 둘 다 subsets에 넣지 않는다(묻지 않은 전체 수가 첫째 수가 된다).
+6. 사고 종류는 질문이 말한 종류 하나를 값 목록의 단일 값으로 적는다("탈선 사고" → '탈선'). 코드가 '탈선·충돌' 같은
+   복합 종류도 그 종류에 넣어 센다. 복합 값('탈선·충돌')은 질문이 그 복합 종류를 글자 그대로 말할 때만 쓴다.
+   "탈선 사고와 충돌 사고"처럼 두 종류를 나눠 물으면 규칙 5대로 첫째는 '탈선', subsets에 '충돌'(within: false)이다.
+7. "권고가 나온 사고", "권고를 받은 보고서"처럼 안전권고가 있는 것만 물으면 recommendation_required: true로 둔다.
+   권고 수신기관이나 긴급권고가 정해져 있으면 rec_orgs·urgent_only만으로 충분하다. 대상이 권고(recs)면 쓰지 않는다."""
 
 
 def catalog(drv) -> dict[str, set]:
@@ -129,14 +140,47 @@ def clean(c: dict, cat: dict) -> tuple[dict, list[str]]:
     if (out.get("date_from") or out.get("date_to")) and not out["date_basis"]:
         out["date_basis"] = "accident"
         notes.append("기간 기준이 없어 발생일로 둠")
+    for k in ("recommendation_required", "urgent_only", "final_only"):   # "false" 같은 글자를 참으로 읽지 않게
+        if k in out:
+            out[k] = out[k] is True
     if "subsets" in c:
         out["subsets"], sub_notes = clean_subsets(c.get("subsets"), out["target"], cat, out)
         notes += sub_notes
+        out, promo = promote_separate(out)
+        notes += promo
     return out, notes
 
 
+def _shared(c: dict) -> dict:
+    """첫째 칸 가운데 집합을 거르는 조건만(SUB_KEYS). 빈 칸과 False(거르지 않음)는 뺀다. freight=False는 조건이다."""
+    return {k: c[k] for k in SUB_KEYS if c.get(k) not in (None, "", [], False) or (k == "freight" and c.get(k) is False)}
+
+
+def promote_separate(c: dict) -> tuple[dict, list[str]]:
+    """slots-v7: "A와 B는 각각 몇 건"을 [전체, A(별개), B(별개)]로 옮긴 것을 [A, B(별개)]로 바로잡는다.
+
+    2026-12-07 새 질문(new-separate-02, "2023년 이후 발생한 탈선 사고와 충돌 사고는 각각")에서 LLM이 첫째 칸에 공통 기간만
+    두고 탈선·충돌을 둘 다 별개 subsets로 적어, 묻지 않은 전체 25건이 첫째 수가 됐다. 별개 원소가 둘 이상이고 모두
+    첫째 칸의 조건을 그대로 담고 있으면(첫째 칸이 원소들의 공통 범위일 뿐이면) 첫째 칸은 따로 묻은 수가 아니다.
+    첫째 원소를 첫째 집합으로 올린다. "그중"(within) 원소가 하나라도 있으면 첫째 수를 물은 것이라 건드리지 않는다.
+    """
+    subs = c.get("subsets") or []
+    if len(subs) < 2 or any(s["within"] for s in subs) or unmatched(subs[0]["raw"], subs[0]["cond"]):
+        return c, []   # 못 찾은 이름이 있는 원소는 올리지 않는다(run_subsets가 조회하지 않고 알림)
+    main = _shared(c)
+    if any(s["cond"].get(k) != v for s in subs for k, v in main.items()):
+        return c, []
+    first, rest = subs[0], subs[1:]
+    out = {**c, **{k: None for k in SUB_KEYS if k not in ("freight",)}, "freight": None, **first["cond"], "subsets": rest}
+    for k in ("places", "lines", "report_nos", "rec_orgs"):
+        out[k] = out.get(k) or []
+    for k in ("recommendation_required", "urgent_only", "final_only"):
+        out[k] = bool(out.get(k))
+    return out, [f"별개 집합이 모두 첫째 조건을 담고 있어 첫째 칸은 공통 범위일 뿐이라, '{first['label']}'을 첫째 집합으로 올림"]
+
+
 SUB_KEYS = ("date_basis", "date_from", "date_to", "accident_type", "freight", "places", "lines", "report_nos", "rec_orgs",
-            "urgent_only", "final_only")
+            "recommendation_required", "urgent_only", "final_only")
 
 
 def clean_subsets(subs, target: str, cat: dict, main: dict | None = None) -> tuple[list[dict], list[str]]:
@@ -194,10 +238,12 @@ def unmatched_note(miss: dict[str, list]) -> str:
             "(그 이름을 빼고 나머지나 전체로 세지 않음)")
 
 
-CARRY_VERSION = "slots-v6"   # v6: 이름 일부만 찾아도 조회 안 함, 한 질문의 둘째 수를 subsets로 따로 셈, 사고·보고서
+CARRY_VERSION = "slots-v7"   # v7: 권고가 나온 사고 조건(recommendation_required), "각각" 두 집합의 짜임 바로잡기
+                             # (promote_separate·structure_issue), 용어집에 '탈선·충돌'·"N년 이후" 규칙.
+                             # v6: 이름 일부만 찾아도 조회 안 함, 한 질문의 둘째 수를 subsets로 따로 셈, 사고·보고서
                              # 집합에도 긴급권고 조건을 걺, 권고 결과에 사고 ID를 실음. v5: 보고서 번호·긴급·최종만 조건도 넘기고, 화물 아님(False)을 남김. v4: 앞 질문의 조건 + 기준 이어받기
 CARRY_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "freight", "places", "lines",
-              "report_nos", "rec_orgs", "cause_kind", "urgent_only", "final_only")
+              "report_nos", "rec_orgs", "cause_kind", "recommendation_required", "urgent_only", "final_only")
 # 기간 기준을 바꾸라는 말. 이 말이 없으면 같은 기간을 묻는 이어진 질문은 앞 질문의 기준을 따른다.
 _BASIS_WORDS = re.compile(r"발생|일어나|일어난|일어났|공개|발표|발간|기준")
 _BASIS_NAME = {"published": "보고서 공개일", "accident": "사고 발생일"}
@@ -266,11 +312,39 @@ def period_mismatch(c: dict) -> str | None:
     return f"해석에는 {want[0]} ~ {want[1]} 기간이 적혀 있는데 기간 칸은 {have[0]} ~ {have[1]}이다"
 
 
+def question_of(user: str) -> str:
+    """build_user가 만든 입력에서 질문 문장만(맨 끝 [질문] 칸). 대화 맥락·예시의 글자로 검사하지 않게 한다."""
+    return user.rsplit("[질문]\n", 1)[-1].strip()
+
+
+def structure_issue(c: dict, question: str) -> str | None:
+    """slots-v7: 질문과 조건 칸의 짜임이 어긋나면 그 차이를 한 줄로. 해석·기간 검사처럼 LLM에게 한 번 다시 묻는다.
+
+    2026-12-07 새 질문(new-separate-01, "2020~2022년 발생한 탈선 사고와 충돌 사고는 각각 몇 건")에서 LLM이 두 종류를
+    복합 값 '탈선·충돌' 하나로 적어 0건이 나왔다. 사용자 결정(2026-12-07)으로 '탈선·충돌' 사고는 탈선과 충돌 각각에
+    들어가고 코드는 단일 값으로 그 사고까지 센다(CONTAINS). 복합 값은 질문이 그 글자를 그대로 쓸 때만 맞다.
+    """
+    issues = []
+    for label, cond in [("첫째 집합", c), *[(s["label"], s["cond"]) for s in c.get("subsets") or []]]:
+        t = cond.get("accident_type")
+        if t and "·" in t and t not in question:
+            parts = " / ".join(f"'{x}'" for x in t.split("·"))
+            issues.append(f"{label}의 사고 종류를 복합 값 '{t}'로 적었지만 질문은 그 복합 종류를 말하지 않는다. "
+                          f"단일 값({parts})을 쓰면 코드가 복합 종류 사고도 포함해 센다. 두 종류를 나눠 물으면 규칙 5대로 "
+                          "첫째와 subsets(within: false)로 나눈다")
+    if "각각" in question and "몇" in question and not c.get("subsets"):
+        issues.append("질문이 둘 이상 대상의 수를 '각각' 묻는데 subsets가 비어 있다. 대상마다 따로 세야 하면 규칙 5대로 "
+                      "첫째 칸에 첫 대상, subsets에 나머지를 적는다. 한 집합의 수만 묻는 질문이면 그대로 다시 낸다")
+    return " / ".join(issues) or None
+
+
 def check_and_retry(gen, system: str, user: str, cat: dict) -> dict:
     """slots-v3: 조건을 받아 해석·기간이 어긋나면 그 차이를 알려 주고 한 번만 다시 받는다.
+    slots-v7: 질문과 조건의 짜임이 어긋나도(structure_issue) 같이 알려 한 번만 다시 받는다.
 
     돌려주는 것: {raw, cond, notes, retried, mismatch, seconds}. 다시 받은 뒤에도 어긋나면 mismatch를 남긴다.
     """
+    question = question_of(user)
     rec = _call(gen, system, user)
     raw = _parse(rec["raw"])
     seconds = rec["seconds"]
@@ -278,19 +352,23 @@ def check_and_retry(gen, system: str, user: str, cat: dict) -> dict:
         return {"raw": rec["raw"], "cond": None, "notes": ["형식 깨짐"], "retried": False, "mismatch": None,
                 "seconds": seconds}
     cond, notes = clean(raw, cat)
-    miss = period_mismatch(cond)
+
+    def problems(cd):
+        return " / ".join(x for x in (period_mismatch(cd), structure_issue(cd, question)) if x) or None
+
+    miss = problems(cond)
     retried = False
     if miss:
         retried = True
         fb = (user + "\n\n[앞 답의 문제] 앞서 낸 조건: " + json.dumps({k: raw.get(k) for k in SLOT_KEYS}, ensure_ascii=False)
-              + f"\n{miss}. 질문과 기준일을 다시 읽고 기간을 바로 정해, 해석과 기간 칸이 같은 기간을 가리키게 JSON 하나만 다시 내라.")
+              + f"\n{miss}. 질문과 기준일을 다시 읽고 바로잡아, JSON 하나만 다시 내라.")
         rec2 = _call(gen, system, fb)
         seconds += rec2["seconds"]
         raw2 = _parse(rec2["raw"])
         if raw2:
             cond, notes = clean(raw2, cat)
-            notes = notes + [f"해석·기간 어긋나 다시 받음: {miss}"]
-            raw, miss = raw2, period_mismatch(cond)
+            notes = notes + [f"조건을 다시 받음: {miss}"]
+            raw, miss = raw2, problems(cond)
     return {"raw": raw, "cond": cond, "notes": notes, "retried": retried, "mismatch": miss, "seconds": seconds}
 
 
@@ -323,9 +401,10 @@ def _filters(c: dict, sfx: str = "") -> tuple[list[str], dict]:
         where.append("rep.report_kind = '최종'")
     if c.get("rec_orgs"):
         params[f"rec_orgs{sfx}"] = list(c["rec_orgs"])
-    if c["target"] != "recs" and (c.get("rec_orgs") or c.get("urgent_only")):
+    if c["target"] != "recs" and (c.get("rec_orgs") or c.get("urgent_only") or c.get("recommendation_required")):
         # 권고 조건은 같은 권고 하나에 함께 건다(그 기관이 받은 긴급권고). 2026-12-07 전에는 target이 recs가 아니면
-        # urgent_only를 버려 "긴급권고가 나온 사고"가 모든 사고로 나왔다(edge-13).
+        # urgent_only를 버려 "긴급권고가 나온 사고"가 모든 사고로 나왔다(edge-13). slots-v7: 기관·긴급 조건 없이
+        # "권고가 나온 사고"만 물어도(recommendation_required) 같은 보고서에 권고가 있는지 건다(edge-11).
         rec = "(:Recommendation {urgent: true})" if c.get("urgent_only") else "(:Recommendation)"
         org = f"-[:TO]->(o:Organization) WHERE o.name IN $rec_orgs{sfx}" if c.get("rec_orgs") else ""
         where.append(f"EXISTS {{ MATCH (rep)-[:ISSUED]->{rec}{org} }}")
@@ -467,13 +546,15 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--fewshot", type=int, default=0, help="예시 몇 개를 보여 줄지 (0이면 slots-v1)")
     ap.add_argument("--check", action="store_true", help="해석·기간 어긋남을 검사해 한 번 다시 받는다 (slots-v3)")
+    ap.add_argument("--gold", help="질문 파일(정답 ID가 든 jsonl). 없으면 t2c_gold.jsonl")
     ap.add_argument("--out", help="결과 파일 이름(evaluation/results 아래). 없으면 t2c_{버전}_{세트}.jsonl")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     version = f"slots-v2-fs{args.fewshot}" if args.fewshot else PROMPT_VERSION
     if args.check:
         version = CHECK_VERSION + (f"-fs{args.fewshot}" if args.fewshot else "")
-    items = [json.loads(l) for l in GOLD.read_text(encoding="utf-8").splitlines() if l.strip()]
+    gold = Path(args.gold) if args.gold else GOLD
+    items = [json.loads(l) for l in gold.read_text(encoding="utf-8").splitlines() if l.strip()]
     items = [i for i in items if i["set"] == args.set and (not args.only or i["id"] in args.only.split(","))]
     drv = driver()
     try:

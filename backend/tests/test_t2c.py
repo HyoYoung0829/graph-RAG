@@ -253,3 +253,79 @@ def test_separate_subset_without_period_takes_first_period():
     c, notes = clean(raw, _CAT)
     assert c["subsets"][0]["cond"] == {"freight": True, "date_basis": "published", "date_from": "2020-01-01"}
     assert c["subsets"][1]["cond"]["date_basis"] == "accident" and any("이어받음" in n for n in notes)
+
+
+def test_recommendation_required_filters_same_report_and_carries():
+    """edge-11: "권고가 나온 사고"는 같은 보고서에 권고가 있는 사고만. 이어 묻기·둘째 집합에도 넘어간다(slots-v7)."""
+    from app.text2cypher.slots import build_cypher, carry_view, clean
+    raw = {"target": "incidents", "recommendation_required": True, "date_basis": "published",
+           "date_from": "2018-01-01", "date_to": "2018-12-31",
+           "subsets": [{"label": "그중 탈선", "within": True, "accident_type": "탈선", "recommendation_required": True}]}
+    c, _ = clean(raw, _CAT)
+    assert carry_view(c)["recommendation_required"] is True
+    assert c["subsets"][0]["cond"]["recommendation_required"] is True
+    cy, _ = build_cypher(c, "2018-12-31")
+    assert "EXISTS { MATCH (rep)-[:ISSUED]->(:Recommendation) }" in cy and "rep.published_date <= $as_of" in cy
+    assert "EXISTS" not in build_cypher({"target": "incidents"}, None)[0]
+    # 글자 "false"를 참으로 읽지 않는다
+    c2, _ = clean({"target": "incidents", "recommendation_required": "false"}, _CAT)
+    assert c2["recommendation_required"] is False and "EXISTS" not in build_cypher(c2, None)[0]
+
+
+def test_separate_sets_with_shared_scope_promote_first_subset():
+    """new-separate-02: [공통 기간, 탈선(별개), 충돌(별개)] → [탈선, 충돌(별개)]. 묻지 않은 전체 수를 첫째로 두지 않는다."""
+    from app.text2cypher.slots import build_cypher, clean
+    cat = {**_CAT, "accident_types": {"탈선", "충돌", "탈선·충돌"}}
+    period = {"date_basis": "accident", "date_from": "2023-01-01"}
+    raw = {"target": "incidents", **period, "subsets": [
+        {"label": "탈선", "within": False, **period, "accident_type": "탈선"},
+        {"label": "충돌", "within": False, **period, "accident_type": "충돌"}]}
+    c, notes = clean(raw, cat)
+    assert c["accident_type"] == "탈선" and c["date_from"] == "2023-01-01" and c["date_basis"] == "accident"
+    assert [s["label"] for s in c["subsets"]] == ["충돌"] and any("올림" in n for n in notes)
+    cy, params = build_cypher(c, None)
+    assert params == {"date_from": "2023-01-01", "accident_type": "탈선"}
+    # "그중"이 섞이거나, 첫째 칸에 원소에 없는 조건이 있으면 첫째 수를 물은 것이라 그대로 둔다
+    raw2 = {**raw, "subsets": [{**raw["subsets"][0], "within": True}, raw["subsets"][1]]}
+    assert clean(raw2, cat)[0].get("accident_type") is None
+    raw3 = {**raw, "freight": True}
+    assert len(clean(raw3, cat)[0]["subsets"]) == 2
+
+
+def test_structure_issue_flags_composite_type_and_missing_subsets():
+    """new-separate-01: "탈선 사고와 충돌 사고는 각각"을 복합 값 '탈선·충돌' 하나로 적으면 다시 묻는다."""
+    from app.text2cypher.slots import question_of, structure_issue
+    q = "2020년부터 2022년까지 발생한 탈선 사고와 충돌 사고는 각각 몇 건인가요?"
+    assert question_of("[기준일]\n2026-12-07\n\n[질문]\n" + q) == q
+    msg = structure_issue({"target": "incidents", "accident_type": "탈선·충돌"}, q)
+    assert "복합 값" in msg and "각각" in msg
+    assert structure_issue({"target": "incidents", "accident_type": "탈선·충돌"}, "탈선·충돌 사고는 몇 건?") is None
+    ok = {"target": "incidents", "accident_type": "탈선",
+          "subsets": [{"label": "충돌", "within": False, "cond": {"accident_type": "충돌"}}]}
+    assert structure_issue(ok, q) is None
+
+
+def test_check_and_retry_asks_again_on_structure_issue():
+    from app.text2cypher import slots
+    answers = iter(['{"target": "incidents", "accident_type": "탈선·충돌"}',
+                    '{"target": "incidents", "accident_type": "탈선", "subsets": '
+                    '[{"label": "충돌", "within": false, "accident_type": "충돌"}]}'])
+    seen = []
+
+    class Gen:
+        def __call__(self, *a, **k):
+            raise AssertionError
+
+    def fake_call(gen, system, user):
+        seen.append(user)
+        return {"raw": next(answers), "seconds": 0.0}
+
+    orig = slots._call
+    slots._call = fake_call
+    try:
+        cat = {**_CAT, "accident_types": {"탈선", "충돌", "탈선·충돌"}}
+        r = slots.check_and_retry(Gen(), "sys", "[질문]\n탈선 사고와 충돌 사고는 각각 몇 건?", cat)
+    finally:
+        slots._call = orig
+    assert r["retried"] and r["mismatch"] is None and len(seen) == 2 and "복합 값" in seen[1]
+    assert r["cond"]["accident_type"] == "탈선" and r["cond"]["subsets"][0]["cond"]["accident_type"] == "충돌"

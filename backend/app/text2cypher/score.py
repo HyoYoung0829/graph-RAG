@@ -22,8 +22,8 @@ from pathlib import Path
 from .gold import GOLD, ids_in
 
 
-def score(pred_path: Path) -> tuple[list[dict], dict]:
-    gold = {json.loads(l)["id"]: json.loads(l) for l in GOLD.read_text(encoding="utf-8").splitlines() if l.strip()}
+def score(pred_path: Path, gold_path: Path | None = None) -> tuple[list[dict], dict]:
+    gold = {json.loads(l)["id"]: json.loads(l) for l in (gold_path or GOLD).read_text(encoding="utf-8").splitlines() if l.strip()}
     preds = [json.loads(l) for l in pred_path.read_text(encoding="utf-8").splitlines() if l.strip()]
     rows = []
     for p in sorted(preds, key=lambda x: list(gold).index(x["id"])):
@@ -64,7 +64,7 @@ def score(pred_path: Path) -> tuple[list[dict], dict]:
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     path = Path(sys.argv[1])
-    rows, s = score(path)
+    rows, s = score(path, Path(sys.argv[2]) if len(sys.argv) > 2 else None)   # 둘째 인자: 다른 정답 파일
     print(f"{path.name}: 질문 {s['n']} · 실행 성공 {s['executed']} · 맞음 {s['correct']} · 쿼리 없음 {s['no_query']} · 오류 {s['errors']}")
     for r in rows:
         mark = "O" if r["correct"] else "X"
