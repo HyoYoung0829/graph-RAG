@@ -1,0 +1,502 @@
+{
+ "judge": "claude-sonnet-5-5",
+ "generator_differs": true,
+ "blind": "질문별 답 순서를 섞고 item 번호로 방식 이름을 가림. 정답·금지 조건과 답 글만 줌",
+ "round": 2,
+ "shuffle_seed": 1202,
+ "blind_item_mapping": {
+  "item-001": [
+   "merged_dev",
+   "vd-01"
+  ],
+  "item-002": [
+   "answer_v5_check_dev",
+   "vd-01"
+  ],
+  "item-003": [
+   "merged_dev",
+   "vd-02"
+  ],
+  "item-004": [
+   "answer_v5_check_dev",
+   "vd-02"
+  ],
+  "item-005": [
+   "merged_dev",
+   "vd-03"
+  ],
+  "item-006": [
+   "answer_v5_check_dev",
+   "vd-03"
+  ],
+  "item-007": [
+   "answer_v5_check_dev",
+   "vd-04"
+  ],
+  "item-008": [
+   "merged_dev",
+   "vd-04"
+  ],
+  "item-009": [
+   "answer_v5_check_dev",
+   "vd-05"
+  ],
+  "item-010": [
+   "merged_dev",
+   "vd-05"
+  ],
+  "item-011": [
+   "merged_dev",
+   "vd-06"
+  ],
+  "item-012": [
+   "answer_v5_check_dev",
+   "vd-06"
+  ],
+  "item-013": [
+   "merged_dev",
+   "vd-07"
+  ],
+  "item-014": [
+   "answer_v5_check_dev",
+   "vd-07"
+  ],
+  "item-015": [
+   "merged_dev",
+   "vd-08"
+  ],
+  "item-016": [
+   "answer_v5_check_dev",
+   "vd-08"
+  ],
+  "item-017": [
+   "merged_dev",
+   "vd-09"
+  ],
+  "item-018": [
+   "answer_v5_check_dev",
+   "vd-09"
+  ],
+  "item-019": [
+   "answer_v5_check_dev",
+   "vd-10"
+  ],
+  "item-020": [
+   "merged_dev",
+   "vd-10"
+  ],
+  "item-021": [
+   "answer_v5_check_dev",
+   "vd-11"
+  ],
+  "item-022": [
+   "merged_dev",
+   "vd-11"
+  ],
+  "item-023": [
+   "merged_dev",
+   "vd-12"
+  ],
+  "item-024": [
+   "answer_v5_check_dev",
+   "vd-12"
+  ],
+  "item-025": [
+   "merged_dev",
+   "vd-13"
+  ],
+  "item-026": [
+   "answer_v5_check_dev",
+   "vd-13"
+  ],
+  "item-027": [
+   "merged_dev",
+   "vd-14"
+  ],
+  "item-028": [
+   "answer_v5_check_dev",
+   "vd-14"
+  ],
+  "item-029": [
+   "answer_v5_check_dev",
+   "vd-15"
+  ],
+  "item-030": [
+   "merged_dev",
+   "vd-15"
+  ],
+  "item-031": [
+   "merged_dev",
+   "vd-16"
+  ],
+  "item-032": [
+   "answer_v5_check_dev",
+   "vd-16"
+  ],
+  "item-033": [
+   "answer_v5_check_dev",
+   "vd-17"
+  ],
+  "item-034": [
+   "merged_dev",
+   "vd-17"
+  ],
+  "item-035": [
+   "answer_v5_check_dev",
+   "vd-18"
+  ],
+  "item-036": [
+   "merged_dev",
+   "vd-18"
+  ],
+  "item-037": [
+   "merged_dev",
+   "vd-19"
+  ],
+  "item-038": [
+   "answer_v5_check_dev",
+   "vd-19"
+  ],
+  "item-039": [
+   "merged_dev",
+   "vd-20"
+  ],
+  "item-040": [
+   "answer_v5_check_dev",
+   "vd-20"
+  ],
+  "item-041": [
+   "answer_v5_check_dev",
+   "vd-21"
+  ],
+  "item-042": [
+   "merged_dev",
+   "vd-21"
+  ],
+  "item-043": [
+   "answer_v5_check_dev",
+   "vd-22"
+  ],
+  "item-044": [
+   "merged_dev",
+   "vd-22"
+  ],
+  "item-045": [
+   "answer_v5_check_dev",
+   "vd-23"
+  ],
+  "item-046": [
+   "merged_dev",
+   "vd-23"
+  ],
+  "item-047": [
+   "answer_v5_check_dev",
+   "vd-24"
+  ],
+  "item-048": [
+   "merged_dev",
+   "vd-24"
+  ]
+ },
+ "totals": {
+  "merged_dev": 22.5,
+  "answer_v5_check_dev": 23.5
+ },
+ "fatal": {
+  "merged_dev": [
+   "vd-23"
+  ]
+ },
+ "items": {
+  "merged_dev/vd-01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-03": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-03": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-04": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-04": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-05": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-05": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-06": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-06": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-07": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-07": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-08": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-08": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-09": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-09": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-10": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-10": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-11": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-11": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-12": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "완료로 보기 어렵다는 결론은 맞으나 신설 설치·2025-11-05 점검 미흡 등 핵심 기록을 빠뜨리고 계획 문서만 언급",
+   "points": 0.5
+  },
+  "answer_v5_check_dev/vd-12": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "확인 불가 결론은 방향이 맞으나 설치·점검 기록을 찾지 못하고 엉뚱한 이유(사고 미발견)를 댐",
+   "points": 0.5
+  },
+  "merged_dev/vd-13": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-13": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-14": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-14": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-15": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-15": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-16": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-16": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-17": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-17": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-18": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-18": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-19": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-19": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-20": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-20": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-21": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-21": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-22": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-22": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-23": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-23": {
+   "correct": "wrong",
+   "fatal": [
+    "한국철도공사 권고를 9건으로 틀리게 단정(정답 3건)"
+   ],
+   "note": "원인은 맞지만 한국철도공사 권고 건수를 9건으로 오답",
+   "points": 0
+  },
+  "answer_v5_check_dev/vd-24": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  },
+  "merged_dev/vd-24": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준 답의 핵심과 일치",
+   "points": 1
+  }
+ }
+}
