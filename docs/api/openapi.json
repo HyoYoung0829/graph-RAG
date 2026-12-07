@@ -497,6 +497,52 @@
     }
    }
   },
+  "/api/reports/{report_id}/pdf": {
+   "get": {
+    "summary": "Get Report Pdf",
+    "description": "원문 PDF를 짧게(10분) 열어 보는 서명 URL. 만료되면 다시 부른다.",
+    "operationId": "get_report_pdf_api_reports__report_id__pdf_get",
+    "parameters": [
+     {
+      "name": "report_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Report Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReportPdf"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "보고서나 원문 PDF 경로가 없음"
+     },
+     "503": {
+      "description": "Storage 연결 실패"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/recommendations": {
    "get": {
     "summary": "List Recommendations",
@@ -2796,6 +2842,38 @@
      "vehicles"
     ],
     "title": "ReportDetail"
+   },
+   "ReportPdf": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "title": "Url",
+      "description": "원문 PDF 서명 URL. expires_at이 지나면 다시 받는다"
+     },
+     "expires_at": {
+      "type": "string",
+      "title": "Expires At",
+      "description": "서명 만료 시각(ISO 8601, UTC)"
+     },
+     "page_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url",
+     "expires_at",
+     "page_count"
+    ],
+    "title": "ReportPdf"
    },
    "ReportRow": {
     "properties": {

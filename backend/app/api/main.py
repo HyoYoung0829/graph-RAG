@@ -15,7 +15,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from ..ingest.stages.load import driver
-from . import evaluation, graph, repo
+from . import evaluation, graph, pdf, repo
 from . import schemas as S
 from .ask import AskService
 
@@ -119,6 +119,22 @@ def get_report(report_id: str):
     if not d:
         raise HTTPException(404, "보고서가 없습니다")
     return d
+
+
+@app.get("/api/reports/{report_id}/pdf", response_model=S.ReportPdf,
+         responses={404: {"description": "보고서나 원문 PDF 경로가 없음"}, 503: {"description": "Storage 연결 실패"}})
+def get_report_pdf(report_id: str):
+    """원문 PDF를 짧게(10분) 열어 보는 서명 URL. 만료되면 다시 부른다."""
+    found, path, pages = repo.report_pdf_source(drv(), report_id)
+    if not found:
+        raise HTTPException(404, "보고서가 없습니다")
+    if not path:
+        raise HTTPException(404, "이 보고서는 원문 PDF 경로가 기록되지 않았습니다")
+    try:
+        url, expires_at = pdf.signed_url(path)
+    except pdf.StorageUnavailable as e:
+        raise HTTPException(503, str(e)) from None
+    return S.ReportPdf(url=url, expires_at=expires_at, page_count=pages)
 
 
 # --- 권고 ---

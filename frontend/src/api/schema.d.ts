@@ -123,6 +123,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/{report_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Report Pdf
+         * @description 원문 PDF를 짧게(10분) 열어 보는 서명 URL. 만료되면 다시 부른다.
+         */
+        get: operations["get_report_pdf_api_reports__report_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recommendations": {
         parameters: {
             query?: never;
@@ -904,6 +924,21 @@ export interface components {
             /** Vehicles */
             vehicles: components["schemas"]["Vehicle"][];
         };
+        /** ReportPdf */
+        ReportPdf: {
+            /**
+             * Url
+             * @description 원문 PDF 서명 URL. expires_at이 지나면 다시 받는다
+             */
+            url: string;
+            /**
+             * Expires At
+             * @description 서명 만료 시각(ISO 8601, UTC)
+             */
+            expires_at: string;
+            /** Page Count */
+            page_count: number | null;
+        };
         /** ReportRow */
         ReportRow: {
             /**
@@ -1265,6 +1300,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_report_pdf_api_reports__report_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPdf"];
+                };
+            };
+            /** @description 보고서나 원문 PDF 경로가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Storage 연결 실패 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
