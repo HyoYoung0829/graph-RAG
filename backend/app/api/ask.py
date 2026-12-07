@@ -1,4 +1,5 @@
-"""질문하기. 평가에 쓴 경로를 그대로 쓴다: 라우터(route-auto-v3) → 가지 → 근거 → 답(answer-v3, 최종 평가는 answer-v2) → (선택) 검증(verify-v2).
+"""질문하기. 평가에 쓴 경로를 그대로 쓴다: 라우터(route-auto-v3) → 가지 → 근거 → 답(answer-v5, 최종 평가는 answer-v2) → (선택) 검증(verify-v2)
+→ 코드 검사(check-v1, verify/rules.py. 늘 켬).
 
 - 검색어는 평가의 'context' 설정과 같다: 사용자 상황 + 앞 질문 + 질문.
 - 기준일 뒤에 공개된 보고서와 기준일 뒤에 작성된 사내 문서는 보지 않는다.
@@ -19,6 +20,7 @@ from ..retrieval.evaluate import K
 from ..route.auto import ROUTER_VERSION, Router
 from ..route.manual import ROUTE_VERSION, Runner, claim_marks, evidence, last_conditions, start_incident
 from ..verify.check import VERIFY_VERSION, verify_and_revise
+from ..verify.rules import CHECK_VERSION, check_and_fix
 from . import schemas as S
 
 
@@ -90,6 +92,10 @@ class AskService:
                 checked = verify_and_revise(lambda s_, u_: answer_call(self.gen, s_, u_), req.as_of, req.context, history,
                                             req.question, ev, system, user, out)
                 out = checked["final"]
+            # 코드 검사(늘 켬): 권고 건수·다른 사고 인용·집계 범위를 근거와 대조, 근거 번호 없는 문장·참고 정리
+            rules = check_and_fix(lambda s_, u_: answer_call(self.gen, s_, u_), req.question, ev, system, user, out)
+            out = rules["final"]
+            code_problems = [{**p, "by": CHECK_VERSION} for p in rules["problems"] + rules["tidy"]]
             claims = [S.Claim(text=c["text"], citations=c["citations"],
                               **claim_marks(self.runner, c["citations"], ev, req.as_of, self.published))
                       for c in out.get("claims") or []]
@@ -100,7 +106,8 @@ class AskService:
                 citations=[c for c in out["citations"] if 1 <= c <= len(ev)], evidence=self._evidence(ev),
                 branches=branches, route_reason=reason, branch_notes={r.branch: r.notes for r in results},
                 conditions=conditions,
-                verify_problems=checked["problems"] if checked else [], revised=bool(checked and checked["revised"]),
+                verify_problems=(checked["problems"] if checked else []) + code_problems,
+                revised=bool(checked and checked["revised"]) or rules["revised"] or rules["replaced"],
                 seconds=round(time.time() - t0, 1),
-                versions={"prompt": P.PROMPT_VERSION, "router": ROUTER_VERSION, "route": ROUTE_VERSION,
+                versions={"prompt": P.PROMPT_VERSION, "router": ROUTER_VERSION, "route": ROUTE_VERSION, "checks": CHECK_VERSION,
                           **({"verify": VERIFY_VERSION} if req.verify else {})})

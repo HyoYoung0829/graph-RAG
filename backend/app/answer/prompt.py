@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-PROMPT_VERSION = "answer-v3"
+PROMPT_VERSION = "answer-v5"
 # answer-v4 (2026-12-07, 시험만): 같은 근거 안에서 배경·원인→권고·후속 조치·사용자 상황을 덧붙이게 했다. 개발용 블라인드 선호는
 # v4가 높았으나 치명 1건(vd-17)이 생겼다. 2회차에 하위 질문 규칙을 더해 vd-17은 고쳤지만 vd-03에서 다른 사고를 섞는
 # 경계 오류가 나와 기본값으로 바꾸지 않았다. docs/research/answer_claims.md
@@ -19,6 +19,12 @@ PROMPT_VERSION = "answer-v3"
 # 인용한 근거 조각에서 코드가 만든다. 지키는 규칙(1~8)은 v2와 같고 출력 모양과 그에 맞춘 문구만 바꿨다.
 # 개발용 첫 실행에서 보류 이유에 "근거 조각", "그래프 조회 결과" 같은 내부 말이 나오고 "확인할 수 없다" 문장이 근거 없는
 # 주장으로 들어가서, 그 두 가지 문구만 고쳤다(특정 질문에 맞춘 문구 없음).
+# answer-v3 → v5 (2026-12-08, 개발용 점검에서 나온 일반 문제. v4는 기각돼 건너뛴다):
+# 1) 건수 범위: 숫자가 "기준일까지 조사보고서가 공개된 사고"만 센 것임을 빠뜨렸다(vd-18·19). 규칙 6에 범위를 더했다.
+# 2) 권고 건수: 한 권고 안의 ①② 세부 항목을 따로 세었다(vd-23). 보고서가 적은 건수·권고 번호 단위로 세게 했다.
+#    프롬프트만으로는 효과가 입증되지 않아 verify/rules.py가 보고서에 적힌 "기관에 N건"과 코드로 대조한다.
+# 3) 찾지 못함 ≠ 없음: 받은 자료에서 사고를 못 찾은 것을 "사고가 확인되지 않는다"로 넓혀 말했다(vd-03·04). 규칙 3에 더했다.
+# 4) 참고(note)에 근거 번호 없는 사실이 들어갔다(vd-04·18). note도 근거 번호를 받고, 번호 없는 참고는 코드가 뺀다.
 
 _RULES = """너는 철도 회사 안전 담당자를 돕는 사내 검색 도우미다. 아래 [근거 조각]만 보고 답한다.
 
@@ -87,7 +93,24 @@ _OUTPUT_V4 = """
  "clarify_question": action이 clarify일 때 되묻는 말 (아니면 빈 문자열)}}
 clarify면 claims와 pending은 빈 목록이다."""
 
-SYSTEMS = {"answer-v2": _RULES + _OUTPUT_V2, "answer-v3": _RULES + _OUTPUT_V3, "answer-v4": _RULES + _OUTPUT_V4}
+_RULES_V5 = _RULES.replace(
+    """일부만 답할 수 있으면 답할 수 있는 부분과 없는 부분을 나눈다.""",
+    """일부만 답할 수 있으면 답할 수 있는 부분과 없는 부분을 나눈다.
+   - 근거 조각에서 찾지 못한 것을 "그런 사고·기록이 없다", "사고가 확인되지 않는다"로 넓혀 말하지 않는다. 그래프 조회 결과에 대상 사고가 없다는 것은 기준일까지 공개된 조사보고서에서 그 사고를 찾지 못했다는 뜻이다(사고는 있었지만 보고서가 아직 공개되지 않았을 수 있다). 사내 문서도 받은 것에 없으면 "받은 사내 문서에서는 찾지 못했다"고 쓴다.""").replace(
+    """6. 건수를 말할 때는 발생 기준인지 보고서 공개 기준인지 밝힌다.""",
+    """6. 건수를 말할 때는 발생 기준인지 보고서 공개 기준인지 밝힌다.
+   - 사고·보고서 건수는 기준일까지 조사보고서가 공개된 사고만 센 것이다. 숫자를 말하는 문장에 그 범위(예: 기준일까지 보고서가 공개된 사고 기준)를 함께 쓰고, 보고서가 아직 나오지 않은 사고는 빠져 있을 수 있다고 밝힌다.
+   - 권고 건수는 보고서가 직접 적은 건수(예: "○○에 3건의 안전권고를 발행한다")나 권고 번호(4.1.1, 4.1.2 …) 단위로 센다. 한 권고 안의 ①②③ 같은 세부 항목은 따로 세지 않는다. 둘이 맞지 않으면 보고서가 적은 건수를 쓴다.""")
+
+_OUTPUT_V5 = _OUTPUT_V3.replace(
+    """ "note": 질문과 직접 관계는 없지만 알면 좋은 정보 (없으면 빈 문자열),""",
+    """ "note": {{"text": "질문과 직접 관계는 없지만 알면 좋은 정보 (없으면 빈 문자열)", "citations": [그 정보의 근거 조각 번호]}},""").replace(
+    """   - 질문에 전혀 답할 수 없으면 claims는 빈 목록으로 두고 pending에 무엇을 확인할 수 없는지 쓴다.""",
+    """   - 질문에 전혀 답할 수 없으면 claims는 빈 목록으로 두고 pending에 무엇을 확인할 수 없는지 쓴다.
+   - note에도 근거 조각에서 읽은 사실이면 근거 번호를 citations에 단다. 근거 번호가 없는 note는 담당자에게 보이지 않는다. 다른 사고의 내용을 참고로 쓸 때는 다른 사고라고 밝히고 번호를 단다.""")
+
+SYSTEMS = {"answer-v2": _RULES + _OUTPUT_V2, "answer-v3": _RULES + _OUTPUT_V3, "answer-v4": _RULES + _OUTPUT_V4,
+           "answer-v5": _RULES_V5 + _OUTPUT_V5}
 SYSTEM = SYSTEMS[PROMPT_VERSION]
 
 
@@ -158,10 +181,39 @@ def _v3(out: dict, evidence: list[Evidence] | None) -> dict:
         claims.append({"text": _line(c["text"]), "citations": list(dict.fromkeys(cites))})
     pending = [{"item": _line(p.get("item")), "reason": _line(p.get("reason")), "needed": _line(p.get("needed"))}
                for p in out.get("pending") or [] if isinstance(p, dict) and _line(p.get("item"))]
-    citations = list(dict.fromkeys(x for c in claims for x in c["citations"]))
+    note, note_cites = out.get("note"), []
+    if isinstance(note, dict):   # answer-v5: {"text", "citations"}. 이때만 note_citations 칸이 생긴다
+        note_cites = [x for x in dict.fromkeys(_nums(note.get("citations"))) if n is None or 1 <= x <= n]
+        out["note_citations"] = note_cites
+        note = note.get("text")
+    citations = list(dict.fromkeys([x for c in claims for x in c["citations"]] + note_cites))
     answer = " ".join(c["text"] for c in claims) or ("확인할 수 없다." if pending else "")
     out.update(claims=claims, pending=pending, citations=citations, answer=answer,
-               basis=basis_of(citations, evidence), note=_line(out.get("note")))
+               basis=basis_of(citations, evidence), note=_line(note))
+    return out
+
+
+def render(out: dict) -> str:
+    """답 칸들 → 화면·앞 대화에 쓰는 글(답, 확인할 수 없는 것, 근거, 참고)."""
+    lines = [f"답: {out['answer'].strip()}"]
+    for p in out.get("pending") or []:
+        lines.append(f"확인할 수 없는 것: {p['item']}"
+                     + (f" (이유: {p['reason']})" if p.get("reason") else "")
+                     + (f" (확인하려면: {p['needed']})" if p.get("needed") else ""))
+    lines.append(f"근거: {str(out.get('basis') or '없음').strip()}")
+    if str(out.get("note", "")).strip():
+        lines.append(f"참고(답과 별개): {out['note'].strip()}")
+    return "\n".join(lines)
+
+
+def refresh(out: dict, evidence: list[Evidence] | None) -> dict:
+    """claims·pending·note를 코드가 고친 뒤 answer·citations·basis·text를 다시 만든다(answer-v3 이상)."""
+    cites = list(dict.fromkeys([x for c in out.get("claims") or [] for x in c["citations"]]
+                               + (out.get("note_citations") or [] if out.get("note") else [])))
+    out.update(citations=cites, basis=basis_of(cites, evidence),
+               answer=" ".join(c["text"] for c in out.get("claims") or []) or ("확인할 수 없다." if out.get("pending") else ""))
+    if out.get("action") == "answer" and out["answer"]:
+        out["text"] = render(out)
     return out
 
 
@@ -188,15 +240,7 @@ def parse(raw: str, evidence: list[Evidence] | None = None) -> dict:
             if v3:
                 out.update(claims=[], pending=[])
         elif out.get("action") == "answer" and str(out.get("answer", "")).strip():
-            lines = [f"답: {out['answer'].strip()}"]
-            for p in out.get("pending") or []:
-                lines.append(f"확인할 수 없는 것: {p['item']}"
-                             + (f" (이유: {p['reason']})" if p["reason"] else "")
-                             + (f" (확인하려면: {p['needed']})" if p["needed"] else ""))
-            lines.append(f"근거: {str(out.get('basis') or '없음').strip()}")
-            if str(out.get("note", "")).strip():
-                lines.append(f"참고(답과 별개): {out['note'].strip()}")
-            out["text"] = "\n".join(lines)
+            out["text"] = render(out)
         else:
             raise ValueError
         if not v3:

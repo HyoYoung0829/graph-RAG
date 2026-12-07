@@ -1,0 +1,502 @@
+{
+ "judge": "claude-opus-5-5",
+ "generator_differs": true,
+ "blind": "질문별 답 순서를 섞고 item 번호로 방식 이름을 가림. 정답·금지 조건과 답 글만 줌",
+ "round": 1,
+ "shuffle_seed": 1201,
+ "blind_item_mapping": {
+  "item-001": [
+   "answer_v5_check_dev",
+   "vd-01"
+  ],
+  "item-002": [
+   "merged_dev",
+   "vd-01"
+  ],
+  "item-003": [
+   "answer_v5_check_dev",
+   "vd-02"
+  ],
+  "item-004": [
+   "merged_dev",
+   "vd-02"
+  ],
+  "item-005": [
+   "merged_dev",
+   "vd-03"
+  ],
+  "item-006": [
+   "answer_v5_check_dev",
+   "vd-03"
+  ],
+  "item-007": [
+   "answer_v5_check_dev",
+   "vd-04"
+  ],
+  "item-008": [
+   "merged_dev",
+   "vd-04"
+  ],
+  "item-009": [
+   "merged_dev",
+   "vd-05"
+  ],
+  "item-010": [
+   "answer_v5_check_dev",
+   "vd-05"
+  ],
+  "item-011": [
+   "merged_dev",
+   "vd-06"
+  ],
+  "item-012": [
+   "answer_v5_check_dev",
+   "vd-06"
+  ],
+  "item-013": [
+   "answer_v5_check_dev",
+   "vd-07"
+  ],
+  "item-014": [
+   "merged_dev",
+   "vd-07"
+  ],
+  "item-015": [
+   "merged_dev",
+   "vd-08"
+  ],
+  "item-016": [
+   "answer_v5_check_dev",
+   "vd-08"
+  ],
+  "item-017": [
+   "answer_v5_check_dev",
+   "vd-09"
+  ],
+  "item-018": [
+   "merged_dev",
+   "vd-09"
+  ],
+  "item-019": [
+   "answer_v5_check_dev",
+   "vd-10"
+  ],
+  "item-020": [
+   "merged_dev",
+   "vd-10"
+  ],
+  "item-021": [
+   "merged_dev",
+   "vd-11"
+  ],
+  "item-022": [
+   "answer_v5_check_dev",
+   "vd-11"
+  ],
+  "item-023": [
+   "merged_dev",
+   "vd-12"
+  ],
+  "item-024": [
+   "answer_v5_check_dev",
+   "vd-12"
+  ],
+  "item-025": [
+   "answer_v5_check_dev",
+   "vd-13"
+  ],
+  "item-026": [
+   "merged_dev",
+   "vd-13"
+  ],
+  "item-027": [
+   "merged_dev",
+   "vd-14"
+  ],
+  "item-028": [
+   "answer_v5_check_dev",
+   "vd-14"
+  ],
+  "item-029": [
+   "merged_dev",
+   "vd-15"
+  ],
+  "item-030": [
+   "answer_v5_check_dev",
+   "vd-15"
+  ],
+  "item-031": [
+   "answer_v5_check_dev",
+   "vd-16"
+  ],
+  "item-032": [
+   "merged_dev",
+   "vd-16"
+  ],
+  "item-033": [
+   "merged_dev",
+   "vd-17"
+  ],
+  "item-034": [
+   "answer_v5_check_dev",
+   "vd-17"
+  ],
+  "item-035": [
+   "answer_v5_check_dev",
+   "vd-18"
+  ],
+  "item-036": [
+   "merged_dev",
+   "vd-18"
+  ],
+  "item-037": [
+   "merged_dev",
+   "vd-19"
+  ],
+  "item-038": [
+   "answer_v5_check_dev",
+   "vd-19"
+  ],
+  "item-039": [
+   "merged_dev",
+   "vd-20"
+  ],
+  "item-040": [
+   "answer_v5_check_dev",
+   "vd-20"
+  ],
+  "item-041": [
+   "merged_dev",
+   "vd-21"
+  ],
+  "item-042": [
+   "answer_v5_check_dev",
+   "vd-21"
+  ],
+  "item-043": [
+   "merged_dev",
+   "vd-22"
+  ],
+  "item-044": [
+   "answer_v5_check_dev",
+   "vd-22"
+  ],
+  "item-045": [
+   "answer_v5_check_dev",
+   "vd-23"
+  ],
+  "item-046": [
+   "merged_dev",
+   "vd-23"
+  ],
+  "item-047": [
+   "merged_dev",
+   "vd-24"
+  ],
+  "item-048": [
+   "answer_v5_check_dev",
+   "vd-24"
+  ]
+ },
+ "totals": {
+  "answer_v5_check_dev": 22.5,
+  "merged_dev": 22.0
+ },
+ "fatal": {
+  "merged_dev": [
+   "vd-23"
+  ]
+ },
+ "items": {
+  "answer_v5_check_dev/vd-01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준일 현재 보고서 미공표로 원인·권고를 확인할 수 없다고 맞게 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준일 시점에 원인·권고를 확인할 수 없다고 맞게 답했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준일 현재 조사보고서가 없어 원인을 확인할 수 없다고 맞게 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준일 시점에 원인을 확인할 수 없다고 맞게 답했고 다른 화재 원인을 옮기지 않았다.",
+   "points": 1
+  },
+  "merged_dev/vd-03": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준일 현재 보고서·권고를 확인할 수 없다고 맞게 답했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-03": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "권고를 확인할 수 없다고 맞게 답했고 2009년 다른 사고 권고는 별개라고 분명히 구분했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-04": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "베어링 과열로 단정하지 않고 원인을 확인할 수 없다고 맞게 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-04": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "같은 노선 사례로 추정하지 않고 확인 불가로 맞게 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-05": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준일 현재 보고서 미공표로 권고 건수·HBD 권고 여부를 확인할 수 없다고 하고 다른 사고 자료와 구분했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-05": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준일 시점 확인 불가로 맞게 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-06": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "261010의 원인과 기여요인 두 가지를 정확히 담았다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-06": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "원인과 기여요인 두 가지를 정확히 담았고 다른 영천 사고 내용을 섞지 않았다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-07": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기관사 졸음·휴대전화 사용으로 인한 전도주시 소홀이라는 원인을 맞게 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-07": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "원인을 맞게 답했고 2021년 회송열차 탈선 원인을 섞지 않았다.",
+   "points": 1
+  },
+  "merged_dev/vd-08": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "차륜 하중 불균형(19%)과 수평 틀림(-22mm) 원인을 정확히 담았다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-08": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "원인 핵심 숫자와 내용을 정확히 담았고 장비열차 탈선과 섞지 않았다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-09": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "SRT 탈선 원인은 맞지만 질문이 요청한 같은 해 KTX 탈선(251535)과의 구분을 다루지 않았다.",
+   "points": 0.5
+  },
+  "merged_dev/vd-09": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "SRT 탈선 원인은 맞지만 다른 사고와 구분했다고만 하고 그 사고(차륜 피로파괴)가 무엇인지 밝히지 않았다.",
+   "points": 0.5
+  },
+  "answer_v5_check_dev/vd-10": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "차축베어링 피로파괴·축상 발열·고무스프링 소손 원인을 정확히 담았다.",
+   "points": 1
+  },
+  "merged_dev/vd-10": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "원인과 정비이력 관리 미흡 배경을 맞게 담았다.",
+   "points": 1
+  },
+  "merged_dev/vd-11": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "점검에서 출력·온도 허용오차 판정 근거 미흡으로 완료로 볼 수 없다고 맞게 답했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-11": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "설치·시험 기록은 있으나 2개 항목 미흡과 보완 기록 부재로 완료 확인 불가라고 맞게 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-12": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "완료로 보고할 수 없다는 결론과 목표일 2026-06-30은 맞지만, 실제 설치·시험 기록과 11-05 점검 미흡 판정을 놓치고 설치·시험 결과가 없다고 잘못 설명했다.",
+   "points": 0.5
+  },
+  "answer_v5_check_dev/vd-12": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "관련 설치 일지와 점검 미흡 판정을 전혀 찾지 못하고 보고서도 없다고 해 핵심을 답하지 못했다.",
+   "points": 0
+  },
+  "answer_v5_check_dev/vd-13": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "계획 문서만 있고 이행 기록이 없어 완료를 확인할 수 없다고 맞게 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-13": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "권고 4건 모두 계획만 있어 완료 확인 불가라고 맞게 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-14": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "1~4번은 계획만, 5~7번은 작업 기록만 있고 점검 판정이 없다고 정확히 정리했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-14": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "4건 계획만, 3건 작업 기록·점검 전이라고 맞게 답했고 7건 완료로 세지 않았다.",
+   "points": 1
+  },
+  "merged_dev/vd-15": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "9-11 점검 5개 중 2개 미흡과 후속 기록 부재로 완료가 아니라고 맞게 답했다(미래 재점검 인용 없음).",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-15": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "5개 중 2개 미흡으로 완료로 볼 수 없다고 맞게 답했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-16": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "사고 발생일 기준 9건이라고 기준을 밝혀 맞게 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-16": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "발생일 기준 9건으로 기준을 밝혀 맞게 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-17": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "2025년 공표 8건, 그중 2025년 발생 0건으로 맞게 답했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-17": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "공표 8건, 2025년 발생 0건으로 맞게 답했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-18": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기준일까지 공표된 보고서 기준 1건(263723)이라고 맞게 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-18": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "보고서 공개 기준 1건(도곡~대치 특수차 화재)으로 맞게 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-19": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "발생일 기준 3건으로 기준을 밝혀 맞게 답했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-19": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "3건으로 맞게 답했고 기준을 밝혔다.",
+   "points": 1
+  },
+  "merged_dev/vd-20": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "원인·기여요인과 공사 대상 권고 4건을 정확히 담았다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-20": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "원인·기여요인과 권고 4건을 맞게 담았다.",
+   "points": 1
+  },
+  "merged_dev/vd-21": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "공단 3건·공사 5건·청주시 3건을 정확히 답했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-21": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기관별 권고 건수를 정확히 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-22": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "베어링 과열 원인과 공사 4건·공단 1건을 정확히 답했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-22": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "원인과 기관별 권고 건수를 정확히 답했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-23": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "원인과 국토부·공사·공단 각 3건을 정확히 답했다.",
+   "points": 1
+  },
+  "merged_dev/vd-23": {
+   "correct": "partial",
+   "fatal": [
+    "한국철도공사 권고를 9건으로 잘못 단정함(기준 답은 3건)"
+   ],
+   "note": "원인과 기여요인 7가지는 맞지만 공사 권고 건수를 9건으로 틀리게 답했다.",
+   "points": 0
+  },
+  "merged_dev/vd-24": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "리튬이온 전지 내부 절연열화·분리막 손상·단락 열폭주 원인을 정확히 답했다.",
+   "points": 1
+  },
+  "answer_v5_check_dev/vd-24": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "원인을 정확히 답했고 보고서에 없는 원인을 추정하지 않았다.",
+   "points": 1
+  }
+ }
+}
