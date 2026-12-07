@@ -1,0 +1,5624 @@
+{
+ "note": "캐시를 끈 반복 실행 3회(같은 질문, Codex CLI gpt-6-luna, --check). code new = slots-v7, base = main(550324d, slots-v6). 첫 실행 결과는 t2c_slots-v7b_* / t2c_slots-v6-base_* 파일.",
+ "runs": {
+  "new/holdout3_gold/1": [
+   {
+    "id": "hold3-01",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2014-01-01",
+     "date_to": "2016-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2014~2016년 발생 사고를 탈선과 충돌로 나누어 각각 센다. 복합 탈선·충돌 사고는 두 종류에 모두 포함한다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2014-01-01",
+        "date_to": "2016-12-31",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2014-01-01",
+        "date_to": "2016-12-31",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     23,
+     5
+    ],
+    "ids": [
+     "I220179",
+     "I220457",
+     "I220458",
+     "I222033",
+     "I222034",
+     "I222948",
+     "I223438",
+     "I223844",
+     "I224353",
+     "I225276",
+     "I227156",
+     "I227244",
+     "I227755",
+     "I227883",
+     "I228709",
+     "I228710",
+     "I229654",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820"
+    ],
+    "subset_ids": [
+     [
+      "I220179",
+      "I222034",
+      "I225623",
+      "I225822",
+      "I227883"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-02",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": null,
+     "date_to": null,
+     "accident_type": null,
+     "freight": true,
+     "places": [],
+     "lines": [
+      "한국철도공사 경부선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "경부선에서 발생한 사고를 화물열차 사고와 비화물열차 사고로 각각 집계합니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "화물열차가 아닌 사고",
+       "within": false,
+       "cond": {
+        "freight": false,
+        "lines": [
+         "한국철도공사 경부선"
+        ]
+       },
+       "raw": {
+        "freight": false,
+        "lines": [
+         "한국철도공사 경부선"
+        ]
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     11,
+     23
+    ],
+    "ids": [
+     "I154288",
+     "I154291",
+     "I154303",
+     "I154312",
+     "I155296",
+     "I189637",
+     "I219349",
+     "I220178",
+     "I222033",
+     "I230104",
+     "I238054"
+    ],
+    "subset_ids": [
+     [
+      "I154294",
+      "I154298",
+      "I154302",
+      "I154305",
+      "I154308",
+      "I155295",
+      "I156683",
+      "I157796",
+      "I176019",
+      "I211479",
+      "I217588",
+      "I220457",
+      "I222947",
+      "I230160",
+      "I243405",
+      "I244956",
+      "I247537",
+      "I247538",
+      "I255278",
+      "I259128",
+      "I263035",
+      "I266189",
+      "I269328"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-03",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2013-01-01",
+     "date_to": "2013-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "사고 발생일 기준으로 2013년과 2023년 각 한 해의 사고 건수를 비교하는 질문으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2023년 발생 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2023-12-31"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2023-12-31"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     8
+    ],
+    "ids": [
+     "I217587",
+     "I217588",
+     "I218482",
+     "I218483",
+     "I219347",
+     "I219349",
+     "I219695",
+     "I220178",
+     "I221758",
+     "I221759"
+    ],
+    "subset_ids": [
+     [
+      "I256846",
+      "I258420",
+      "I258421",
+      "I259127",
+      "I259128",
+      "I259129",
+      "I259542",
+      "I261009"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-04",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": null,
+     "date_from": null,
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [
+      "한국철도공사 중앙선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "기간 없이 중앙선과 호남선에서 발생한 탈선 사고 건수를 각각 묻는 것으로 읽었습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "호남선 탈선 사고",
+       "within": false,
+       "cond": {
+        "lines": [
+         "한국철도공사 호남선"
+        ]
+       },
+       "raw": {
+        "lines": [
+         "한국철도공사 호남선"
+        ]
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     6
+    ],
+    "ids": [
+     "I154295",
+     "I154306",
+     "I154310",
+     "I189638",
+     "I219695",
+     "I223844",
+     "I227883",
+     "I259542",
+     "I261010",
+     "I268424"
+    ],
+    "subset_ids": [
+     [
+      "I155562",
+      "I162930",
+      "I217587",
+      "I234247",
+      "I256846",
+      "I267917"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-05",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2016-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": true,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2016년을 포함해 그 이후 발생한 탈선 사고 중 안전권고가 하나 이상 나온 서로 다른 사고 수를 묻는다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [
+     "date_to 'null' 형식이 아니라 버림"
+    ],
+    "counts": [
+     49
+    ],
+    "ids": [
+     "I228709",
+     "I228710",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820",
+     "I233631",
+     "I235123",
+     "I235624",
+     "I236832",
+     "I238054",
+     "I238576",
+     "I240120",
+     "I241104",
+     "I241345",
+     "I241417",
+     "I241455",
+     "I241456",
+     "I244527",
+     "I244956",
+     "I245181",
+     "I247537",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278",
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-06",
+    "status": "ok",
+    "conditions": {
+     "target": "reports",
+     "date_basis": "published",
+     "date_from": "2020-01-01",
+     "date_to": null,
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": true,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2020년 이후 공개된 조사보고서 중 안전권고가 하나 이상 포함된 보고서 수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     44
+    ],
+    "ids": [
+     "I241104",
+     "I241345",
+     "I241417",
+     "I241455",
+     "I241456",
+     "I243405",
+     "I244527",
+     "I244956",
+     "I245181",
+     "I245743",
+     "I247537",
+     "I247538",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278",
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263036",
+     "I263723",
+     "I263725",
+     "I264604",
+     "I264911",
+     "I264913",
+     "I266189",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I267918",
+     "I268424",
+     "I269328",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-07",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": null,
+     "date_from": null,
+     "date_to": null,
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [
+      "부산교통공사 1호선",
+      "부산교통공사 2호선",
+      "부산교통공사 3호선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": true,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "부산교통공사 노선에서 발생한 사고 중 안전권고가 하나 이상 나온 서로 다른 사고 수를 묻는 질문이다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     8
+    ],
+    "ids": [
+     "I157410",
+     "I217578",
+     "I218481",
+     "I225275",
+     "I235624",
+     "I249653",
+     "I251536",
+     "I258421"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-08",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2014-01-01",
+     "date_to": "2026-12-07",
+     "accident_type": "충돌",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2014년을 포함해 기준일까지 발생한 충돌 사고의 서로 다른 사고 건수를 묻는다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     11
+    ],
+    "ids": [
+     "I220179",
+     "I222034",
+     "I225623",
+     "I225822",
+     "I227883",
+     "I234247",
+     "I235019",
+     "I245743",
+     "I263035",
+     "I263036",
+     "I266189"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-09",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2024-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2024년을 포함해 그 이후 발생한 탈선 사고의 서로 다른 건수를 세고, 그중 화물열차 사고 건수를 따로 센다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "그중 화물열차 사고",
+       "within": true,
+       "cond": {
+        "freight": true
+       },
+       "raw": {
+        "freight": true
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     5
+    ],
+    "ids": [
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": [
+     [
+      "I261010",
+      "I263725",
+      "I267917",
+      "I268424",
+      "I269581"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-10",
+    "status": "ok",
+    "conditions": {
+     "target": "reports",
+     "date_basis": "published",
+     "date_from": "2015-01-01",
+     "date_to": null,
+     "accident_type": "충돌",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2015년 1월 1일 이후 공개된 충돌 사고 조사보고서 수를 묻는 것으로 해석했다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     10
+    ],
+    "ids": [
+     "I222034",
+     "I225623",
+     "I225822",
+     "I227883",
+     "I234247",
+     "I235019",
+     "I245743",
+     "I263035",
+     "I263036",
+     "I266189"
+    ],
+    "subset_ids": []
+   }
+  ],
+  "new/separate_new_20261207/1": [
+   {
+    "id": "new-separate-01",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2020-01-01",
+     "date_to": "2022-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료 중 2020~2022년 발생일 기준 사고 수를 탈선과 충돌로 각각 센다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2020-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2020-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     11,
+     1
+    ],
+    "ids": [
+     "I244527",
+     "I244956",
+     "I245181",
+     "I247537",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278"
+    ],
+    "subset_ids": [
+     [
+      "I245743"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-02",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2023-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료에서 발생일이 2023년 1월 1일 이후인 사고를 종류별로 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "accident_type": "충돌",
+        "date_basis": "accident",
+        "date_from": "2023-01-01"
+       },
+       "raw": {
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [
+     "[충돌 사고] 별개 집합에 기간이 없어 첫째 집합의 기간을 이어받음"
+    ],
+    "counts": [
+     18,
+     3
+    ],
+    "ids": [
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": [
+     [
+      "I263035",
+      "I263036",
+      "I266189"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-03",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2015-01-01",
+     "date_to": "2017-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료의 사고 수를 발생일 기준으로 두 기간별로 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2018년부터 2020년까지 발생한 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2018-01-01",
+        "date_to": "2020-12-31"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2018-01-01",
+        "date_to": "2020-12-31"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     21,
+     16
+    ],
+    "ids": [
+     "I225623",
+     "I227156",
+     "I227244",
+     "I227755",
+     "I227883",
+     "I228169",
+     "I228709",
+     "I228710",
+     "I229654",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820",
+     "I233025",
+     "I233631",
+     "I234247",
+     "I235019",
+     "I235123",
+     "I235624"
+    ],
+    "subset_ids": [
+     [
+      "I236832",
+      "I238054",
+      "I238576",
+      "I240120",
+      "I241104",
+      "I241345",
+      "I241417",
+      "I241455",
+      "I241456",
+      "I243405",
+      "I244527",
+      "I244956",
+      "I245181",
+      "I245743",
+      "I247537",
+      "I247538"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-04",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2021-01-01",
+     "date_to": "2021-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료에서 발생일이 2021년인 탈선 사고 수를 묻고, 둘째 집합은 발생일이 2022년인 충돌 사고 수로 읽었습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2022년 발생 충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     3,
+     0
+    ],
+    "ids": [
+     "I249652",
+     "I249653",
+     "I250703"
+    ],
+    "subset_ids": [
+     []
+    ]
+   }
+  ],
+  "new/holdout3_gold/2": [
+   {
+    "id": "hold3-01",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2014-01-01",
+     "date_to": "2016-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2014년부터 2016년까지 발생한 사고를 대상으로 탈선 사고 수를 세고, 충돌 사고 수는 별도 조건으로 집계합니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2014-01-01",
+        "date_to": "2016-12-31",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2014-01-01",
+        "date_to": "2016-12-31",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     23,
+     5
+    ],
+    "ids": [
+     "I220179",
+     "I220457",
+     "I220458",
+     "I222033",
+     "I222034",
+     "I222948",
+     "I223438",
+     "I223844",
+     "I224353",
+     "I225276",
+     "I227156",
+     "I227244",
+     "I227755",
+     "I227883",
+     "I228709",
+     "I228710",
+     "I229654",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820"
+    ],
+    "subset_ids": [
+     [
+      "I220179",
+      "I222034",
+      "I225623",
+      "I225822",
+      "I227883"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-02",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": null,
+     "date_from": null,
+     "date_to": null,
+     "accident_type": null,
+     "freight": true,
+     "places": [],
+     "lines": [
+      "한국철도공사 경부선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "경부선에서 발생한 서로 다른 사고 수를 세며, 기간 조건은 없다. 첫째는 화물열차 사고, 둘째는 같은 경부선의 비화물열차 사고다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "화물열차가 아닌 사고",
+       "within": false,
+       "cond": {
+        "freight": false,
+        "lines": [
+         "한국철도공사 경부선"
+        ]
+       },
+       "raw": {
+        "freight": false,
+        "lines": [
+         "한국철도공사 경부선"
+        ]
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     11,
+     23
+    ],
+    "ids": [
+     "I154288",
+     "I154291",
+     "I154303",
+     "I154312",
+     "I155296",
+     "I189637",
+     "I219349",
+     "I220178",
+     "I222033",
+     "I230104",
+     "I238054"
+    ],
+    "subset_ids": [
+     [
+      "I154294",
+      "I154298",
+      "I154302",
+      "I154305",
+      "I154308",
+      "I155295",
+      "I156683",
+      "I157796",
+      "I176019",
+      "I211479",
+      "I217588",
+      "I220457",
+      "I222947",
+      "I230160",
+      "I243405",
+      "I244956",
+      "I247537",
+      "I247538",
+      "I255278",
+      "I259128",
+      "I263035",
+      "I266189",
+      "I269328"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-03",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2013-01-01",
+     "date_to": "2013-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "사고 발생 건수를 비교하므로 사고 발생일 기준으로 읽었습니다. 첫째는 2013년 사고이고, 2023년 사고는 별도 집합으로 비교합니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2023년 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2023-12-31"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2023-12-31"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     8
+    ],
+    "ids": [
+     "I217587",
+     "I217588",
+     "I218482",
+     "I218483",
+     "I219347",
+     "I219349",
+     "I219695",
+     "I220178",
+     "I221758",
+     "I221759"
+    ],
+    "subset_ids": [
+     [
+      "I256846",
+      "I258420",
+      "I258421",
+      "I259127",
+      "I259128",
+      "I259129",
+      "I259542",
+      "I261009"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-04",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": null,
+     "date_from": null,
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [
+      "한국철도공사 중앙선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "기간 조건 없이 중앙선과 호남선의 탈선 사고 건수를 각각 조회합니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "호남선 탈선 사고",
+       "within": false,
+       "cond": {
+        "accident_type": "탈선",
+        "lines": [
+         "한국철도공사 호남선"
+        ]
+       },
+       "raw": {
+        "accident_type": "탈선",
+        "lines": [
+         "한국철도공사 호남선"
+        ]
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     4
+    ],
+    "ids": [
+     "I154295",
+     "I154306",
+     "I154310",
+     "I189638",
+     "I219695",
+     "I223844",
+     "I227883",
+     "I259542",
+     "I261010",
+     "I268424"
+    ],
+    "subset_ids": [
+     [
+      "I155562",
+      "I217587",
+      "I256846",
+      "I267917"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-05",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2016-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": true,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2016년을 포함해 그 이후 발생한 탈선 사고 중 안전권고가 하나 이상 나온 서로 다른 사고 수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     49
+    ],
+    "ids": [
+     "I228709",
+     "I228710",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820",
+     "I233631",
+     "I235123",
+     "I235624",
+     "I236832",
+     "I238054",
+     "I238576",
+     "I240120",
+     "I241104",
+     "I241345",
+     "I241417",
+     "I241455",
+     "I241456",
+     "I244527",
+     "I244956",
+     "I245181",
+     "I247537",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278",
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-06",
+    "status": "ok",
+    "conditions": {
+     "target": "reports",
+     "date_basis": "published",
+     "date_from": "2020-01-01",
+     "date_to": null,
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": true,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2020년 이후 공개된 조사보고서 중 안전권고가 하나 이상 포함된 보고서 수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     44
+    ],
+    "ids": [
+     "I241104",
+     "I241345",
+     "I241417",
+     "I241455",
+     "I241456",
+     "I243405",
+     "I244527",
+     "I244956",
+     "I245181",
+     "I245743",
+     "I247537",
+     "I247538",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278",
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263036",
+     "I263723",
+     "I263725",
+     "I264604",
+     "I264911",
+     "I264913",
+     "I266189",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I267918",
+     "I268424",
+     "I269328",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-07",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": null,
+     "date_to": null,
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [
+      "부산교통공사 1호선",
+      "부산교통공사 2호선",
+      "부산교통공사 3호선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": true,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "부산교통공사 소유 노선에서 발생한 사고 중 안전권고가 하나 이상 나온 서로 다른 사고 수를 묻는 것으로 해석했다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     8
+    ],
+    "ids": [
+     "I157410",
+     "I217578",
+     "I218481",
+     "I225275",
+     "I235624",
+     "I249653",
+     "I251536",
+     "I258421"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-08",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2014-01-01",
+     "date_to": null,
+     "accident_type": "충돌",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2014년 1월 1일 이후 발생한 충돌 사고의 서로 다른 사고 건수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     11
+    ],
+    "ids": [
+     "I220179",
+     "I222034",
+     "I225623",
+     "I225822",
+     "I227883",
+     "I234247",
+     "I235019",
+     "I245743",
+     "I263035",
+     "I263036",
+     "I266189"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-09",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2024-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2024년 이후 발생한 탈선 사고의 수와, 그중 화물열차 사고 수를 묻는다. 탈선·충돌 사고도 탈선에 포함한다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "그중 화물열차 사고",
+       "within": true,
+       "cond": {
+        "freight": true
+       },
+       "raw": {
+        "freight": true
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     5
+    ],
+    "ids": [
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": [
+     [
+      "I261010",
+      "I263725",
+      "I267917",
+      "I268424",
+      "I269581"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-10",
+    "status": "ok",
+    "conditions": {
+     "target": "reports",
+     "date_basis": "published",
+     "date_from": "2015-01-01",
+     "date_to": null,
+     "accident_type": "충돌",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2015년을 포함해 그 이후 공개된 충돌 사고 조사보고서 수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     10
+    ],
+    "ids": [
+     "I222034",
+     "I225623",
+     "I225822",
+     "I227883",
+     "I234247",
+     "I235019",
+     "I245743",
+     "I263035",
+     "I263036",
+     "I266189"
+    ],
+    "subset_ids": []
+   }
+  ],
+  "new/separate_new_20261207/2": [
+   {
+    "id": "new-separate-01",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2020-01-01",
+     "date_to": "2022-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료 중 2020년부터 2022년까지 발생한 사고를 발생일 기준으로 세며, 탈선과 충돌을 각각 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2020-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2020-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     11,
+     1
+    ],
+    "ids": [
+     "I244527",
+     "I244956",
+     "I245181",
+     "I247537",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278"
+    ],
+    "subset_ids": [
+     [
+      "I245743"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-02",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2023-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료에서 발생일이 2023-01-01 이후인 사고를 탈선과 충돌로 나누어 각각 센다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     18,
+     3
+    ],
+    "ids": [
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": [
+     [
+      "I263035",
+      "I263036",
+      "I266189"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-03",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2015-01-01",
+     "date_to": "2017-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개된 사고 조사 자료에서 발생일 기준으로 2015~2017년 사고 수를 묻고, 2018~2020년 사고 수를 별도로 묻는 것으로 읽었다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2018~2020년 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2018-01-01",
+        "date_to": "2020-12-31"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2018-01-01",
+        "date_to": "2020-12-31"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     21,
+     16
+    ],
+    "ids": [
+     "I225623",
+     "I227156",
+     "I227244",
+     "I227755",
+     "I227883",
+     "I228169",
+     "I228709",
+     "I228710",
+     "I229654",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820",
+     "I233025",
+     "I233631",
+     "I234247",
+     "I235019",
+     "I235123",
+     "I235624"
+    ],
+    "subset_ids": [
+     [
+      "I236832",
+      "I238054",
+      "I238576",
+      "I240120",
+      "I241104",
+      "I241345",
+      "I241417",
+      "I241455",
+      "I241456",
+      "I243405",
+      "I244527",
+      "I244956",
+      "I245181",
+      "I245743",
+      "I247537",
+      "I247538"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-04",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2021-01-01",
+     "date_to": "2021-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료 중 2021년 발생 탈선 사고 수를 첫째로, 2022년 발생 충돌 사고 수를 별도로 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2022년 발생 충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     3,
+     0
+    ],
+    "ids": [
+     "I249652",
+     "I249653",
+     "I250703"
+    ],
+    "subset_ids": [
+     []
+    ]
+   }
+  ],
+  "new/holdout3_gold/3": [
+   {
+    "id": "hold3-01",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2014-01-01",
+     "date_to": "2016-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2014년부터 2016년까지 발생한 사고 중 탈선 사고 수를 묻고, 충돌 사고 수를 별도로 셉니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "accident_type": "충돌",
+        "date_basis": "accident",
+        "date_from": "2014-01-01",
+        "date_to": "2016-12-31"
+       },
+       "raw": {
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [
+     "[충돌 사고] 별개 집합에 기간이 없어 첫째 집합의 기간을 이어받음"
+    ],
+    "counts": [
+     23,
+     5
+    ],
+    "ids": [
+     "I220179",
+     "I220457",
+     "I220458",
+     "I222033",
+     "I222034",
+     "I222948",
+     "I223438",
+     "I223844",
+     "I224353",
+     "I225276",
+     "I227156",
+     "I227244",
+     "I227755",
+     "I227883",
+     "I228709",
+     "I228710",
+     "I229654",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820"
+    ],
+    "subset_ids": [
+     [
+      "I220179",
+      "I222034",
+      "I225623",
+      "I225822",
+      "I227883"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-02",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": null,
+     "date_to": null,
+     "accident_type": null,
+     "freight": true,
+     "places": [],
+     "lines": [
+      "한국철도공사 경부선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "경부선에서 발생한 사고를 열차 종류별로 각각 세며, 화물열차 사고 수를 먼저 묻고 화물열차가 아닌 사고 수를 별도 조건으로 센다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "화물열차가 아닌 사고",
+       "within": false,
+       "cond": {
+        "freight": false,
+        "lines": [
+         "한국철도공사 경부선"
+        ]
+       },
+       "raw": {
+        "freight": false,
+        "lines": [
+         "한국철도공사 경부선"
+        ]
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     11,
+     23
+    ],
+    "ids": [
+     "I154288",
+     "I154291",
+     "I154303",
+     "I154312",
+     "I155296",
+     "I189637",
+     "I219349",
+     "I220178",
+     "I222033",
+     "I230104",
+     "I238054"
+    ],
+    "subset_ids": [
+     [
+      "I154294",
+      "I154298",
+      "I154302",
+      "I154305",
+      "I154308",
+      "I155295",
+      "I156683",
+      "I157796",
+      "I176019",
+      "I211479",
+      "I217588",
+      "I220457",
+      "I222947",
+      "I230160",
+      "I243405",
+      "I244956",
+      "I247537",
+      "I247538",
+      "I255278",
+      "I259128",
+      "I263035",
+      "I266189",
+      "I269328"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-03",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2013-01-01",
+     "date_to": "2013-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "사고 발생일 기준으로 2013년과 2023년의 사고 건수를 비교합니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2023년 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2023-12-31"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2023-12-31"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     8
+    ],
+    "ids": [
+     "I217587",
+     "I217588",
+     "I218482",
+     "I218483",
+     "I219347",
+     "I219349",
+     "I219695",
+     "I220178",
+     "I221758",
+     "I221759"
+    ],
+    "subset_ids": [
+     [
+      "I256846",
+      "I258420",
+      "I258421",
+      "I259127",
+      "I259128",
+      "I259129",
+      "I259542",
+      "I261009"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-04",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": null,
+     "date_from": null,
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [
+      "한국철도공사 중앙선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "중앙선과 호남선의 탈선 사고 발생 건수를 각각 조회합니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "호남선 탈선 사고",
+       "within": false,
+       "cond": {
+        "accident_type": "탈선",
+        "lines": [
+         "한국철도공사 호남선"
+        ]
+       },
+       "raw": {
+        "date_basis": null,
+        "date_from": null,
+        "date_to": null,
+        "accident_type": "탈선",
+        "freight": null,
+        "places": [],
+        "lines": [
+         "한국철도공사 호남선"
+        ],
+        "report_nos": [],
+        "rec_orgs": [],
+        "recommendation_required": false,
+        "urgent_only": false,
+        "final_only": false
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     4
+    ],
+    "ids": [
+     "I154295",
+     "I154306",
+     "I154310",
+     "I189638",
+     "I219695",
+     "I223844",
+     "I227883",
+     "I259542",
+     "I261010",
+     "I268424"
+    ],
+    "subset_ids": [
+     [
+      "I155562",
+      "I217587",
+      "I256846",
+      "I267917"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-05",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2016-01-01",
+     "date_to": "2026-12-07",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": true,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2016년부터 기준일까지 발생한 탈선 사고 중 안전권고가 하나 이상 나온 서로 다른 사고 수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     49
+    ],
+    "ids": [
+     "I228709",
+     "I228710",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820",
+     "I233631",
+     "I235123",
+     "I235624",
+     "I236832",
+     "I238054",
+     "I238576",
+     "I240120",
+     "I241104",
+     "I241345",
+     "I241417",
+     "I241455",
+     "I241456",
+     "I244527",
+     "I244956",
+     "I245181",
+     "I247537",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278",
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-06",
+    "status": "ok",
+    "conditions": {
+     "target": "reports",
+     "date_basis": "published",
+     "date_from": "2020-01-01",
+     "date_to": null,
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": true,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2020년 1월 1일 이후 공개된 조사보고서 중 안전권고가 하나 이상 있는 보고서 수를 묻는다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [
+     "target 'target' → reports"
+    ],
+    "counts": [
+     44
+    ],
+    "ids": [
+     "I241104",
+     "I241345",
+     "I241417",
+     "I241455",
+     "I241456",
+     "I243405",
+     "I244527",
+     "I244956",
+     "I245181",
+     "I245743",
+     "I247537",
+     "I247538",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278",
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263036",
+     "I263723",
+     "I263725",
+     "I264604",
+     "I264911",
+     "I264913",
+     "I266189",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I267918",
+     "I268424",
+     "I269328",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-07",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": null,
+     "date_from": null,
+     "date_to": null,
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [
+      "부산교통공사 1호선",
+      "부산교통공사 2호선",
+      "부산교통공사 3호선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": true,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "부산교통공사 노선에서 발생한 사고 중 안전권고가 하나 이상 나온 서로 다른 사고 수를 묻는다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     8
+    ],
+    "ids": [
+     "I157410",
+     "I217578",
+     "I218481",
+     "I225275",
+     "I235624",
+     "I249653",
+     "I251536",
+     "I258421"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-08",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2014-01-01",
+     "date_to": null,
+     "accident_type": "충돌",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2014년을 포함해 그 이후 발생한 충돌 사고의 서로 다른 사고 건수를 셉니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     11
+    ],
+    "ids": [
+     "I220179",
+     "I222034",
+     "I225623",
+     "I225822",
+     "I227883",
+     "I234247",
+     "I235019",
+     "I245743",
+     "I263035",
+     "I263036",
+     "I266189"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-09",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2024-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2024년 이후를 2024년 1월 1일부터로 보고, 그 기간 발생한 탈선 사고의 서로 다른 건수를 묻습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "그중 화물열차 사고",
+       "within": true,
+       "cond": {
+        "freight": true
+       },
+       "raw": {
+        "freight": true
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     5
+    ],
+    "ids": [
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": [
+     [
+      "I261010",
+      "I263725",
+      "I267917",
+      "I268424",
+      "I269581"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-10",
+    "status": "ok",
+    "conditions": {
+     "target": "reports",
+     "date_basis": "published",
+     "date_from": "2015-01-01",
+     "date_to": null,
+     "accident_type": "충돌",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2015년을 포함해 그 이후 공개된 충돌 사고 조사보고서 수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     10
+    ],
+    "ids": [
+     "I222034",
+     "I225623",
+     "I225822",
+     "I227883",
+     "I234247",
+     "I235019",
+     "I245743",
+     "I263035",
+     "I263036",
+     "I266189"
+    ],
+    "subset_ids": []
+   }
+  ],
+  "new/separate_new_20261207/3": [
+   {
+    "id": "new-separate-01",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2020-01-01",
+     "date_to": "2022-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료에서 2020~2022년 사고 발생일을 기준으로 탈선 사고와 충돌 사고를 각각 센다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2020-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2020-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     11,
+     1
+    ],
+    "ids": [
+     "I244527",
+     "I244956",
+     "I245181",
+     "I247537",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278"
+    ],
+    "subset_ids": [
+     [
+      "I245743"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-02",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2023-01-01",
+     "date_to": "2026-12-07",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료의 기간은 발생일 기준으로 읽고, 2023년을 포함해 기준일까지 발생한 탈선 사고와 충돌 사고를 각각 센다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2026-12-07",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2026-12-07",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     18,
+     3
+    ],
+    "ids": [
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": [
+     [
+      "I263035",
+      "I263036",
+      "I266189"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-03",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2015-01-01",
+     "date_to": "2017-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료 중 발생일 기준으로 각 기간의 서로 다른 사고 건수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2018년부터 2020년까지 발생한 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2018-01-01",
+        "date_to": "2020-12-31"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2018-01-01",
+        "date_to": "2020-12-31"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     21,
+     16
+    ],
+    "ids": [
+     "I225623",
+     "I227156",
+     "I227244",
+     "I227755",
+     "I227883",
+     "I228169",
+     "I228709",
+     "I228710",
+     "I229654",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820",
+     "I233025",
+     "I233631",
+     "I234247",
+     "I235019",
+     "I235123",
+     "I235624"
+    ],
+    "subset_ids": [
+     [
+      "I236832",
+      "I238054",
+      "I238576",
+      "I240120",
+      "I241104",
+      "I241345",
+      "I241417",
+      "I241455",
+      "I241456",
+      "I243405",
+      "I244527",
+      "I244956",
+      "I245181",
+      "I245743",
+      "I247537",
+      "I247538"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-04",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2021-01-01",
+     "date_to": "2021-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "recommendation_required": false,
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료의 사고 건수를 발생일 기준으로 세며, 2021년 탈선 사고와 2022년 충돌 사고를 각각 묻는 것으로 해석했다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2022년 충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     3,
+     0
+    ],
+    "ids": [
+     "I249652",
+     "I249653",
+     "I250703"
+    ],
+    "subset_ids": [
+     []
+    ]
+   }
+  ],
+  "base/holdout3_gold/1": [
+   {
+    "id": "hold3-01",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2014-01-01",
+     "date_to": "2016-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2014~2016년에 발생한 사고를 사고 종류별로 각각 집계하는 질문이다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "accident_type": "충돌",
+        "date_basis": "accident",
+        "date_from": "2014-01-01",
+        "date_to": "2016-12-31"
+       },
+       "raw": {
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [
+     "[충돌 사고] 별개 집합에 기간이 없어 첫째 집합의 기간을 이어받음"
+    ],
+    "counts": [
+     23,
+     5
+    ],
+    "ids": [
+     "I220179",
+     "I220457",
+     "I220458",
+     "I222033",
+     "I222034",
+     "I222948",
+     "I223438",
+     "I223844",
+     "I224353",
+     "I225276",
+     "I227156",
+     "I227244",
+     "I227755",
+     "I227883",
+     "I228709",
+     "I228710",
+     "I229654",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820"
+    ],
+    "subset_ids": [
+     [
+      "I220179",
+      "I222034",
+      "I225623",
+      "I225822",
+      "I227883"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-02",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": null,
+     "date_from": null,
+     "date_to": null,
+     "accident_type": null,
+     "freight": true,
+     "places": [],
+     "lines": [
+      "한국철도공사 경부선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "경부선에서 발생한 사고를 화물열차 사고와 비화물열차 사고로 나누어 각각의 사고 건수를 묻는 질문입니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "화물열차가 아닌 사고",
+       "within": false,
+       "cond": {
+        "freight": false,
+        "lines": [
+         "한국철도공사 경부선"
+        ]
+       },
+       "raw": {
+        "freight": false,
+        "lines": [
+         "한국철도공사 경부선"
+        ]
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     11,
+     23
+    ],
+    "ids": [
+     "I154288",
+     "I154291",
+     "I154303",
+     "I154312",
+     "I155296",
+     "I189637",
+     "I219349",
+     "I220178",
+     "I222033",
+     "I230104",
+     "I238054"
+    ],
+    "subset_ids": [
+     [
+      "I154294",
+      "I154298",
+      "I154302",
+      "I154305",
+      "I154308",
+      "I155295",
+      "I156683",
+      "I157796",
+      "I176019",
+      "I211479",
+      "I217588",
+      "I220457",
+      "I222947",
+      "I230160",
+      "I243405",
+      "I244956",
+      "I247537",
+      "I247538",
+      "I255278",
+      "I259128",
+      "I263035",
+      "I266189",
+      "I269328"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-03",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2013-01-01",
+     "date_to": "2013-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "사고 발생 건수를 비교하므로 발생일 기준으로 2013년과 2023년을 각각 조회합니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2023년 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2023-12-31"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2023-12-31"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     8
+    ],
+    "ids": [
+     "I217587",
+     "I217588",
+     "I218482",
+     "I218483",
+     "I219347",
+     "I219349",
+     "I219695",
+     "I220178",
+     "I221758",
+     "I221759"
+    ],
+    "subset_ids": [
+     [
+      "I256846",
+      "I258420",
+      "I258421",
+      "I259127",
+      "I259128",
+      "I259129",
+      "I259542",
+      "I261009"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-04",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": null,
+     "date_from": null,
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [
+      "한국철도공사 중앙선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "중앙선과 호남선에서 발생한 탈선 사고의 건수를 각각 묻는 것으로 읽었습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "호남선 탈선 사고 건수",
+       "within": false,
+       "cond": {
+        "lines": [
+         "한국철도공사 호남선"
+        ]
+       },
+       "raw": {
+        "lines": [
+         "한국철도공사 호남선"
+        ]
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     6
+    ],
+    "ids": [
+     "I154295",
+     "I154306",
+     "I154310",
+     "I189638",
+     "I219695",
+     "I223844",
+     "I227883",
+     "I259542",
+     "I261010",
+     "I268424"
+    ],
+    "subset_ids": [
+     [
+      "I155562",
+      "I162930",
+      "I217587",
+      "I234247",
+      "I256846",
+      "I267917"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-05",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2017-01-01",
+     "date_to": "2026-12-07",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2016년 이후를 2017년 1월 1일부터 기준일까지로 읽고, 해당 기간에 발생한 탈선 사고 중 안전권고가 나온 서로 다른 사고 수를 묻는 것으로 해석했다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     41
+    ],
+    "ids": [
+     "I233631",
+     "I235123",
+     "I235624",
+     "I236832",
+     "I238054",
+     "I238576",
+     "I240120",
+     "I241104",
+     "I241345",
+     "I241417",
+     "I241455",
+     "I241456",
+     "I244527",
+     "I244956",
+     "I245181",
+     "I247537",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278",
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-06",
+    "status": "ok",
+    "conditions": {
+     "target": "reports",
+     "date_basis": "published",
+     "date_from": "2020-01-01",
+     "date_to": "2026-12-07",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2020년 1월 1일부터 기준일까지 공개된 조사보고서 중 안전권고가 포함된 보고서 수를 묻는다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [
+     "target 'target' → reports"
+    ],
+    "counts": [
+     44
+    ],
+    "ids": [
+     "I241104",
+     "I241345",
+     "I241417",
+     "I241455",
+     "I241456",
+     "I243405",
+     "I244527",
+     "I244956",
+     "I245181",
+     "I245743",
+     "I247537",
+     "I247538",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278",
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263036",
+     "I263723",
+     "I263725",
+     "I264604",
+     "I264911",
+     "I264913",
+     "I266189",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I267918",
+     "I268424",
+     "I269328",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-07",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": null,
+     "date_from": null,
+     "date_to": null,
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [
+      "부산교통공사 1호선",
+      "부산교통공사 2호선",
+      "부산교통공사 3호선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "부산교통공사 노선에서 발생해 안전권고가 있는 서로 다른 사고 건수를 묻는 것으로 해석했다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     9
+    ],
+    "ids": [
+     "I157410",
+     "I217578",
+     "I218481",
+     "I225275",
+     "I229654",
+     "I235624",
+     "I249653",
+     "I251536",
+     "I258421"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-08",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2015-01-01",
+     "date_to": null,
+     "accident_type": "충돌",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "‘2014년 이후’를 2015년 1월 1일부터로 읽고, 사고 발생일 기준 충돌 사고의 서로 다른 건수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     8
+    ],
+    "ids": [
+     "I225623",
+     "I227883",
+     "I234247",
+     "I235019",
+     "I245743",
+     "I263035",
+     "I263036",
+     "I266189"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-09",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2024-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2024년 1월 1일 이후 발생한 탈선 사고 건수를 묻고, 그중 화물열차 사고 건수도 묻는 것으로 읽었습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "화물열차 사고",
+       "within": true,
+       "cond": {
+        "freight": true
+       },
+       "raw": {
+        "freight": true
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     5
+    ],
+    "ids": [
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": [
+     [
+      "I261010",
+      "I263725",
+      "I267917",
+      "I268424",
+      "I269581"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-10",
+    "status": "ok",
+    "conditions": {
+     "target": "reports",
+     "date_basis": "published",
+     "date_from": "2016-01-01",
+     "date_to": "2026-12-07",
+     "accident_type": "충돌",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "‘2015년 이후 공개’는 2016년 1월 1일부터 기준일까지 공개된 보고서로 읽었습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     9
+    ],
+    "ids": [
+     "I225623",
+     "I225822",
+     "I227883",
+     "I234247",
+     "I235019",
+     "I245743",
+     "I263035",
+     "I263036",
+     "I266189"
+    ],
+    "subset_ids": []
+   }
+  ],
+  "base/separate_new_20261207/1": [
+   {
+    "id": "new-separate-01",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2020-01-01",
+     "date_to": "2022-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2020~2022년 발생일 기준 사고 건수를 사고 종류별로 각각 집계합니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2020-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2020-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     11,
+     1
+    ],
+    "ids": [
+     "I244527",
+     "I244956",
+     "I245181",
+     "I247537",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278"
+    ],
+    "subset_ids": [
+     [
+      "I245743"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-02",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2023-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "발생일이 2023-01-01 이후인 탈선 사고와 충돌 사고의 건수를 각각 묻는 것으로 읽었습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": null,
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     18,
+     3
+    ],
+    "ids": [
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": [
+     [
+      "I263035",
+      "I263036",
+      "I266189"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-03",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2015-01-01",
+     "date_to": "2017-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개된 사고 조사 자료를 대상으로 사고 발생일 기준 두 기간의 사고 건수를 각각 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2018년부터 2020년까지",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2018-01-01",
+        "date_to": "2020-12-31"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2018-01-01",
+        "date_to": "2020-12-31"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     21,
+     16
+    ],
+    "ids": [
+     "I225623",
+     "I227156",
+     "I227244",
+     "I227755",
+     "I227883",
+     "I228169",
+     "I228709",
+     "I228710",
+     "I229654",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820",
+     "I233025",
+     "I233631",
+     "I234247",
+     "I235019",
+     "I235123",
+     "I235624"
+    ],
+    "subset_ids": [
+     [
+      "I236832",
+      "I238054",
+      "I238576",
+      "I240120",
+      "I241104",
+      "I241345",
+      "I241417",
+      "I241455",
+      "I241456",
+      "I243405",
+      "I244527",
+      "I244956",
+      "I245181",
+      "I245743",
+      "I247537",
+      "I247538"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-04",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2021-01-01",
+     "date_to": "2021-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료에서 사고 발생일 기준 2021년 탈선 사고 건수를 묻고, 이어서 2022년 발생 충돌 사고 건수도 별도로 묻습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2022년 발생 충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     3,
+     0
+    ],
+    "ids": [
+     "I249652",
+     "I249653",
+     "I250703"
+    ],
+    "subset_ids": [
+     []
+    ]
+   }
+  ],
+  "base/holdout3_gold/2": [
+   {
+    "id": "hold3-01",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2014-01-01",
+     "date_to": "2016-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2014년부터 2016년까지 발생한 사고를 기준으로 탈선 사고 수와 충돌 사고 수를 각각 묻는 것으로 해석했다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "탈선 사고",
+       "within": false,
+       "cond": {
+        "accident_type": "탈선",
+        "date_basis": "accident",
+        "date_from": "2014-01-01",
+        "date_to": "2016-12-31"
+       },
+       "raw": {
+        "accident_type": "탈선"
+       }
+      },
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "accident_type": "충돌",
+        "date_basis": "accident",
+        "date_from": "2014-01-01",
+        "date_to": "2016-12-31"
+       },
+       "raw": {
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [
+     "[탈선 사고] 별개 집합에 기간이 없어 첫째 집합의 기간을 이어받음",
+     "[충돌 사고] 별개 집합에 기간이 없어 첫째 집합의 기간을 이어받음"
+    ],
+    "counts": [
+     29,
+     23,
+     5
+    ],
+    "ids": [
+     "I220179",
+     "I220457",
+     "I220458",
+     "I222032",
+     "I222033",
+     "I222034",
+     "I222947",
+     "I222948",
+     "I223438",
+     "I223844",
+     "I224353",
+     "I225275",
+     "I225276",
+     "I225623",
+     "I225822",
+     "I227156",
+     "I227244",
+     "I227755",
+     "I227883",
+     "I228169",
+     "I228709",
+     "I228710",
+     "I229654",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820"
+    ],
+    "subset_ids": [
+     [
+      "I220179",
+      "I220457",
+      "I220458",
+      "I222033",
+      "I222034",
+      "I222948",
+      "I223438",
+      "I223844",
+      "I224353",
+      "I225276",
+      "I227156",
+      "I227244",
+      "I227755",
+      "I227883",
+      "I228709",
+      "I228710",
+      "I229654",
+      "I230104",
+      "I230105",
+      "I230106",
+      "I230160",
+      "I230392",
+      "I231820"
+     ],
+     [
+      "I220179",
+      "I222034",
+      "I225623",
+      "I225822",
+      "I227883"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-02",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": null,
+     "date_to": null,
+     "accident_type": null,
+     "freight": true,
+     "places": [],
+     "lines": [
+      "한국철도공사 경부선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "경부선에서 발생한 서로 다른 사고를 화물열차 사고와 비화물열차 사고로 각각 집계합니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "화물열차가 아닌 사고",
+       "within": false,
+       "cond": {
+        "freight": false,
+        "lines": [
+         "한국철도공사 경부선"
+        ]
+       },
+       "raw": {
+        "freight": false,
+        "lines": [
+         "한국철도공사 경부선"
+        ]
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     11,
+     23
+    ],
+    "ids": [
+     "I154288",
+     "I154291",
+     "I154303",
+     "I154312",
+     "I155296",
+     "I189637",
+     "I219349",
+     "I220178",
+     "I222033",
+     "I230104",
+     "I238054"
+    ],
+    "subset_ids": [
+     [
+      "I154294",
+      "I154298",
+      "I154302",
+      "I154305",
+      "I154308",
+      "I155295",
+      "I156683",
+      "I157796",
+      "I176019",
+      "I211479",
+      "I217588",
+      "I220457",
+      "I222947",
+      "I230160",
+      "I243405",
+      "I244956",
+      "I247537",
+      "I247538",
+      "I255278",
+      "I259128",
+      "I263035",
+      "I266189",
+      "I269328"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-03",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2013-01-01",
+     "date_to": "2013-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "발생 사고 건수 비교로 읽어 2013년 사고를 첫째 집합으로 두었습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2023년 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2023-12-31"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2023-12-31"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     8
+    ],
+    "ids": [
+     "I217587",
+     "I217588",
+     "I218482",
+     "I218483",
+     "I219347",
+     "I219349",
+     "I219695",
+     "I220178",
+     "I221758",
+     "I221759"
+    ],
+    "subset_ids": [
+     [
+      "I256846",
+      "I258420",
+      "I258421",
+      "I259127",
+      "I259128",
+      "I259129",
+      "I259542",
+      "I261009"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-04",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": null,
+     "date_from": null,
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "중앙선과 호남선의 탈선 사고 건수를 각각 집계합니다. 기간 조건은 없습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "중앙선",
+       "within": false,
+       "cond": {
+        "accident_type": "탈선",
+        "lines": [
+         "한국철도공사 중앙선"
+        ]
+       },
+       "raw": {
+        "accident_type": "탈선",
+        "lines": [
+         "한국철도공사 중앙선"
+        ]
+       }
+      },
+      {
+       "label": "호남선",
+       "within": false,
+       "cond": {
+        "accident_type": "탈선",
+        "lines": [
+         "한국철도공사 호남선"
+        ]
+       },
+       "raw": {
+        "accident_type": "탈선",
+        "lines": [
+         "한국철도공사 호남선"
+        ]
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     106,
+     10,
+     4
+    ],
+    "ids": [
+     "I154288",
+     "I154289",
+     "I154290",
+     "I154291",
+     "I154293",
+     "I154295",
+     "I154296",
+     "I154299",
+     "I154301",
+     "I154303",
+     "I154304",
+     "I154306",
+     "I154307",
+     "I154309",
+     "I154310",
+     "I154311",
+     "I154312",
+     "I154313",
+     "I154314",
+     "I154638",
+     "I154866",
+     "I155295",
+     "I155296",
+     "I155562",
+     "I156242",
+     "I156367",
+     "I156683",
+     "I156767",
+     "I162929",
+     "I176018",
+     "I176019",
+     "I189637",
+     "I189638",
+     "I211479",
+     "I217587",
+     "I218481",
+     "I218482",
+     "I219349",
+     "I219695",
+     "I220178",
+     "I220179",
+     "I220457",
+     "I220458",
+     "I221758",
+     "I221759",
+     "I222033",
+     "I222034",
+     "I222948",
+     "I223438",
+     "I223844",
+     "I224353",
+     "I225276",
+     "I227156",
+     "I227244",
+     "I227755",
+     "I227883",
+     "I228709",
+     "I228710",
+     "I229654",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820",
+     "I233631",
+     "I235123",
+     "I235624",
+     "I236832",
+     "I238054",
+     "I238576",
+     "I240120",
+     "I241104",
+     "I241345",
+     "I241417",
+     "I241455",
+     "I241456",
+     "I244527",
+     "I244956",
+     "I245181",
+     "I247537",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278",
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": [
+     [
+      "I154295",
+      "I154306",
+      "I154310",
+      "I189638",
+      "I219695",
+      "I223844",
+      "I227883",
+      "I259542",
+      "I261010",
+      "I268424"
+     ],
+     [
+      "I155562",
+      "I217587",
+      "I256846",
+      "I267917"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-05",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2017-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2016년 이후는 2017년 1월 1일부터로 읽고, 그 기간에 발생한 탈선 사고 중 안전권고가 나온 서로 다른 사고 수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     41
+    ],
+    "ids": [
+     "I233631",
+     "I235123",
+     "I235624",
+     "I236832",
+     "I238054",
+     "I238576",
+     "I240120",
+     "I241104",
+     "I241345",
+     "I241417",
+     "I241455",
+     "I241456",
+     "I244527",
+     "I244956",
+     "I245181",
+     "I247537",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278",
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-06",
+    "status": "ok",
+    "conditions": {
+     "target": "reports",
+     "date_basis": "published",
+     "date_from": "2020-01-01",
+     "date_to": null,
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2020년 1월 1일 이후 공개된 조사보고서 가운데 안전권고가 포함된 보고서 수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     44
+    ],
+    "ids": [
+     "I241104",
+     "I241345",
+     "I241417",
+     "I241455",
+     "I241456",
+     "I243405",
+     "I244527",
+     "I244956",
+     "I245181",
+     "I245743",
+     "I247537",
+     "I247538",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278",
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263036",
+     "I263723",
+     "I263725",
+     "I264604",
+     "I264911",
+     "I264913",
+     "I266189",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I267918",
+     "I268424",
+     "I269328",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-07",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": null,
+     "date_from": null,
+     "date_to": null,
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [
+      "부산교통공사 1호선",
+      "부산교통공사 2호선",
+      "부산교통공사 3호선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "부산교통공사 노선에서 발생하고 안전권고가 발행된 서로 다른 사고 수를 묻는 것으로 해석했다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     9
+    ],
+    "ids": [
+     "I157410",
+     "I217578",
+     "I218481",
+     "I225275",
+     "I229654",
+     "I235624",
+     "I249653",
+     "I251536",
+     "I258421"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-08",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2015-01-01",
+     "date_to": null,
+     "accident_type": "충돌",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2014년 이후를 2015년 1월 1일부터로 읽고, 발생한 충돌 사고의 서로 다른 건수를 묻는 것으로 해석했다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     8
+    ],
+    "ids": [
+     "I225623",
+     "I227883",
+     "I234247",
+     "I235019",
+     "I245743",
+     "I263035",
+     "I263036",
+     "I266189"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-09",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2024-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2024년 1월 1일 이후 발생한 탈선 사고 수와, 그중 화물열차 사고 수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "그중 화물열차 사고",
+       "within": true,
+       "cond": {
+        "freight": true
+       },
+       "raw": {
+        "freight": true
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     5
+    ],
+    "ids": [
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": [
+     [
+      "I261010",
+      "I263725",
+      "I267917",
+      "I268424",
+      "I269581"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-10",
+    "status": "ok",
+    "conditions": {
+     "target": "reports",
+     "date_basis": "published",
+     "date_from": "2016-01-01",
+     "date_to": null,
+     "accident_type": "충돌",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2015년 이후는 2016년 1월 1일부터로 읽고, 공개일 기준 충돌 사고 조사보고서 수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [
+     "target 'target' → reports"
+    ],
+    "counts": [
+     9
+    ],
+    "ids": [
+     "I225623",
+     "I225822",
+     "I227883",
+     "I234247",
+     "I235019",
+     "I245743",
+     "I263035",
+     "I263036",
+     "I266189"
+    ],
+    "subset_ids": []
+   }
+  ],
+  "base/separate_new_20261207/2": [
+   {
+    "id": "new-separate-01",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2020-01-01",
+     "date_to": "2022-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료 중 발생일이 2020~2022년인 탈선 사고 건수와 충돌 사고 건수를 각각 묻는 것으로 읽었습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2020-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2020-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     11,
+     1
+    ],
+    "ids": [
+     "I244527",
+     "I244956",
+     "I245181",
+     "I247537",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278"
+    ],
+    "subset_ids": [
+     [
+      "I245743"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-02",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2023-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "발생일이 2023-01-01 이후인 사고를 탈선과 충돌로 각각 집계합니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": null,
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     18,
+     3
+    ],
+    "ids": [
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": [
+     [
+      "I263035",
+      "I263036",
+      "I266189"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-03",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2015-01-01",
+     "date_to": "2017-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개된 사고 조사 자료를 대상으로 발생일 기준 사고 건수를 묻는 것으로 읽었습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2018년부터 2020년까지",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2018-01-01",
+        "date_to": "2020-12-31"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2018-01-01",
+        "date_to": "2020-12-31"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     21,
+     16
+    ],
+    "ids": [
+     "I225623",
+     "I227156",
+     "I227244",
+     "I227755",
+     "I227883",
+     "I228169",
+     "I228709",
+     "I228710",
+     "I229654",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820",
+     "I233025",
+     "I233631",
+     "I234247",
+     "I235019",
+     "I235123",
+     "I235624"
+    ],
+    "subset_ids": [
+     [
+      "I236832",
+      "I238054",
+      "I238576",
+      "I240120",
+      "I241104",
+      "I241345",
+      "I241417",
+      "I241455",
+      "I241456",
+      "I243405",
+      "I244527",
+      "I244956",
+      "I245181",
+      "I245743",
+      "I247537",
+      "I247538"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-04",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2021-01-01",
+     "date_to": "2021-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료 중 발생일 기준 2021년 탈선 사고 건수를 묻고, 이어 2022년 충돌 사고 건수도 별도로 묻는다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2022년 충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     3,
+     0
+    ],
+    "ids": [
+     "I249652",
+     "I249653",
+     "I250703"
+    ],
+    "subset_ids": [
+     []
+    ]
+   }
+  ],
+  "base/holdout3_gold/3": [
+   {
+    "id": "hold3-01",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2014-01-01",
+     "date_to": "2016-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2014~2016년 발생 사고를 사고 종류별로 각각 집계하는 질문으로 읽었습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "accident_type": "충돌",
+        "date_basis": "accident",
+        "date_from": "2014-01-01",
+        "date_to": "2016-12-31"
+       },
+       "raw": {
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [
+     "[충돌 사고] 별개 집합에 기간이 없어 첫째 집합의 기간을 이어받음"
+    ],
+    "counts": [
+     23,
+     5
+    ],
+    "ids": [
+     "I220179",
+     "I220457",
+     "I220458",
+     "I222033",
+     "I222034",
+     "I222948",
+     "I223438",
+     "I223844",
+     "I224353",
+     "I225276",
+     "I227156",
+     "I227244",
+     "I227755",
+     "I227883",
+     "I228709",
+     "I228710",
+     "I229654",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820"
+    ],
+    "subset_ids": [
+     [
+      "I220179",
+      "I222034",
+      "I225623",
+      "I225822",
+      "I227883"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-02",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": null,
+     "date_to": null,
+     "accident_type": null,
+     "freight": true,
+     "places": [],
+     "lines": [
+      "한국철도공사 경부선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "경부선에서 발생한 사고를 열차 종류별로 각각 집계합니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "화물열차가 아닌 사고",
+       "within": false,
+       "cond": {
+        "freight": false,
+        "lines": [
+         "한국철도공사 경부선"
+        ]
+       },
+       "raw": {
+        "freight": false,
+        "lines": [
+         "한국철도공사 경부선"
+        ]
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     11,
+     23
+    ],
+    "ids": [
+     "I154288",
+     "I154291",
+     "I154303",
+     "I154312",
+     "I155296",
+     "I189637",
+     "I219349",
+     "I220178",
+     "I222033",
+     "I230104",
+     "I238054"
+    ],
+    "subset_ids": [
+     [
+      "I154294",
+      "I154298",
+      "I154302",
+      "I154305",
+      "I154308",
+      "I155295",
+      "I156683",
+      "I157796",
+      "I176019",
+      "I211479",
+      "I217588",
+      "I220457",
+      "I222947",
+      "I230160",
+      "I243405",
+      "I244956",
+      "I247537",
+      "I247538",
+      "I255278",
+      "I259128",
+      "I263035",
+      "I266189",
+      "I269328"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-03",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2013-01-01",
+     "date_to": "2013-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "사고 발생일 기준으로 2013년과 2023년의 사고 건수를 비교한다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2023년 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2023-12-31"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": "2023-12-31"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     8
+    ],
+    "ids": [
+     "I217587",
+     "I217588",
+     "I218482",
+     "I218483",
+     "I219347",
+     "I219349",
+     "I219695",
+     "I220178",
+     "I221758",
+     "I221759"
+    ],
+    "subset_ids": [
+     [
+      "I256846",
+      "I258420",
+      "I258421",
+      "I259127",
+      "I259128",
+      "I259129",
+      "I259542",
+      "I261009"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-04",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": null,
+     "date_from": null,
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [
+      "한국철도공사 중앙선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "중앙선과 호남선의 탈선 사고 건수를 각각 묻는 것으로 읽었습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "호남선 탈선 사고 건수",
+       "within": false,
+       "cond": {
+        "accident_type": "탈선",
+        "lines": [
+         "한국철도공사 호남선"
+        ]
+       },
+       "raw": {
+        "date_basis": null,
+        "date_from": null,
+        "date_to": null,
+        "accident_type": "탈선",
+        "freight": null,
+        "places": [],
+        "lines": [
+         "한국철도공사 호남선"
+        ],
+        "report_nos": [],
+        "rec_orgs": [],
+        "urgent_only": false,
+        "final_only": false
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     4
+    ],
+    "ids": [
+     "I154295",
+     "I154306",
+     "I154310",
+     "I189638",
+     "I219695",
+     "I223844",
+     "I227883",
+     "I259542",
+     "I261010",
+     "I268424"
+    ],
+    "subset_ids": [
+     [
+      "I155562",
+      "I217587",
+      "I256846",
+      "I267917"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-05",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2017-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2016년 이후 발생한 탈선 사고 중 안전권고가 나온 서로 다른 사고 수를 묻는 것으로 해석했다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     41
+    ],
+    "ids": [
+     "I233631",
+     "I235123",
+     "I235624",
+     "I236832",
+     "I238054",
+     "I238576",
+     "I240120",
+     "I241104",
+     "I241345",
+     "I241417",
+     "I241455",
+     "I241456",
+     "I244527",
+     "I244956",
+     "I245181",
+     "I247537",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278",
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-06",
+    "status": "ok",
+    "conditions": {
+     "target": "reports",
+     "date_basis": "published",
+     "date_from": "2021-01-01",
+     "date_to": "2026-12-07",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2020년 이후를 2021년 1월 1일부터 기준일까지로 보고, 공개된 조사보고서 중 안전권고가 포함된 보고서 수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [
+     "target 'target' → reports"
+    ],
+    "counts": [
+     38
+    ],
+    "ids": [
+     "I244527",
+     "I244956",
+     "I245181",
+     "I245743",
+     "I247537",
+     "I247538",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278",
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263036",
+     "I263723",
+     "I263725",
+     "I264604",
+     "I264911",
+     "I264913",
+     "I266189",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I267918",
+     "I268424",
+     "I269328",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-07",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": null,
+     "date_from": null,
+     "date_to": null,
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [
+      "부산교통공사 1호선",
+      "부산교통공사 2호선",
+      "부산교통공사 3호선"
+     ],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "부산교통공사가 운영하는 노선에서 발생했고 안전권고가 발행된 서로 다른 사고 수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     9
+    ],
+    "ids": [
+     "I157410",
+     "I217578",
+     "I218481",
+     "I225275",
+     "I229654",
+     "I235624",
+     "I249653",
+     "I251536",
+     "I258421"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-08",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2015-01-01",
+     "date_to": null,
+     "accident_type": "충돌",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2014년 이후 발생한 충돌 사고의 서로 다른 사고 건수를 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     8
+    ],
+    "ids": [
+     "I225623",
+     "I227883",
+     "I234247",
+     "I235019",
+     "I245743",
+     "I263035",
+     "I263036",
+     "I266189"
+    ],
+    "subset_ids": []
+   },
+   {
+    "id": "hold3-09",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2024-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2024년 이후 발생한 탈선 사고 건수를 세고, 그중 화물열차 사고 건수를 별도로 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "그중 화물열차 사고",
+       "within": true,
+       "cond": {
+        "freight": true
+       },
+       "raw": {
+        "freight": true
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     10,
+     5
+    ],
+    "ids": [
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": [
+     [
+      "I261010",
+      "I263725",
+      "I267917",
+      "I268424",
+      "I269581"
+     ]
+    ]
+   },
+   {
+    "id": "hold3-10",
+    "status": "ok",
+    "conditions": {
+     "target": "reports",
+     "date_basis": "published",
+     "date_from": "2016-01-01",
+     "date_to": null,
+     "accident_type": "충돌",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "2015년 이후 공개된 충돌 사고 조사보고서의 수를 묻는 것으로 읽었습니다.",
+     "not_in_graph": "",
+     "subsets": []
+    },
+    "notes": [],
+    "counts": [
+     9
+    ],
+    "ids": [
+     "I225623",
+     "I225822",
+     "I227883",
+     "I234247",
+     "I235019",
+     "I245743",
+     "I263035",
+     "I263036",
+     "I266189"
+    ],
+    "subset_ids": []
+   }
+  ],
+  "base/separate_new_20261207/3": [
+   {
+    "id": "new-separate-01",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2020-01-01",
+     "date_to": "2022-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료 중 2020년부터 2022년까지 발생한 사고를 탈선과 충돌로 나누어 각각 건수를 묻는 것으로 해석했다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "탈선 사고",
+       "within": false,
+       "cond": {
+        "accident_type": "탈선",
+        "date_basis": "accident",
+        "date_from": "2020-01-01",
+        "date_to": "2022-12-31"
+       },
+       "raw": {
+        "accident_type": "탈선"
+       }
+      },
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "accident_type": "충돌",
+        "date_basis": "accident",
+        "date_from": "2020-01-01",
+        "date_to": "2022-12-31"
+       },
+       "raw": {
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [
+     "[탈선 사고] 별개 집합에 기간이 없어 첫째 집합의 기간을 이어받음",
+     "[충돌 사고] 별개 집합에 기간이 없어 첫째 집합의 기간을 이어받음"
+    ],
+    "counts": [
+     13,
+     11,
+     1
+    ],
+    "ids": [
+     "I244527",
+     "I244956",
+     "I245181",
+     "I245743",
+     "I247537",
+     "I247538",
+     "I249652",
+     "I249653",
+     "I250703",
+     "I251535",
+     "I251536",
+     "I252549",
+     "I255278"
+    ],
+    "subset_ids": [
+     [
+      "I244527",
+      "I244956",
+      "I245181",
+      "I247537",
+      "I249652",
+      "I249653",
+      "I250703",
+      "I251535",
+      "I251536",
+      "I252549",
+      "I255278"
+     ],
+     [
+      "I245743"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-02",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2023-01-01",
+     "date_to": null,
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료에서 사고 발생일이 2023년 1월 1일 이후인 탈선 사고 건수와 충돌 사고 건수를 각각 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2023-01-01",
+        "date_to": null,
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     18,
+     3
+    ],
+    "ids": [
+     "I256846",
+     "I258420",
+     "I258421",
+     "I259127",
+     "I259128",
+     "I259129",
+     "I259542",
+     "I261009",
+     "I261010",
+     "I263035",
+     "I263725",
+     "I264913",
+     "I267355",
+     "I267356",
+     "I267917",
+     "I268424",
+     "I269581",
+     "I269582"
+    ],
+    "subset_ids": [
+     [
+      "I263035",
+      "I263036",
+      "I266189"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-03",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2015-01-01",
+     "date_to": "2017-12-31",
+     "accident_type": null,
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개된 사고 조사 자료를 대상으로 발생일 기준 사고 건수를 묻는 것으로 읽었습니다. 두 기간의 사고 수를 각각 셉니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2018년부터 2020년까지의 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2018-01-01",
+        "date_to": "2020-12-31"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2018-01-01",
+        "date_to": "2020-12-31"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     21,
+     16
+    ],
+    "ids": [
+     "I225623",
+     "I227156",
+     "I227244",
+     "I227755",
+     "I227883",
+     "I228169",
+     "I228709",
+     "I228710",
+     "I229654",
+     "I230104",
+     "I230105",
+     "I230106",
+     "I230160",
+     "I230392",
+     "I231820",
+     "I233025",
+     "I233631",
+     "I234247",
+     "I235019",
+     "I235123",
+     "I235624"
+    ],
+    "subset_ids": [
+     [
+      "I236832",
+      "I238054",
+      "I238576",
+      "I240120",
+      "I241104",
+      "I241345",
+      "I241417",
+      "I241455",
+      "I241456",
+      "I243405",
+      "I244527",
+      "I244956",
+      "I245181",
+      "I245743",
+      "I247537",
+      "I247538"
+     ]
+    ]
+   },
+   {
+    "id": "new-separate-04",
+    "status": "ok",
+    "conditions": {
+     "target": "incidents",
+     "date_basis": "accident",
+     "date_from": "2021-01-01",
+     "date_to": "2021-12-31",
+     "accident_type": "탈선",
+     "freight": null,
+     "places": [],
+     "lines": [],
+     "report_nos": [],
+     "rec_orgs": [],
+     "cause_kind": "주원인",
+     "urgent_only": false,
+     "final_only": false,
+     "interpretation": "공개 사고 조사 자료에서 2021년 탈선 사고와 2022년 충돌 사고의 건수를 각각 묻는 것으로 해석했습니다.",
+     "not_in_graph": "",
+     "subsets": [
+      {
+       "label": "2022년 충돌 사고",
+       "within": false,
+       "cond": {
+        "date_basis": "accident",
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       },
+       "raw": {
+        "date_basis": "accident",
+        "date_from": "2022-01-01",
+        "date_to": "2022-12-31",
+        "accident_type": "충돌"
+       }
+      }
+     ]
+    },
+    "notes": [],
+    "counts": [
+     3,
+     0
+    ],
+    "ids": [
+     "I249652",
+     "I249653",
+     "I250703"
+    ],
+    "subset_ids": [
+     []
+    ]
+   }
+  ]
+ }
+}
