@@ -5,11 +5,11 @@ from app.api.main import app, paginate
 
 def test_openapi_has_contract_paths():
     spec = app.openapi()
-    for path in ("/api/incidents", "/api/incidents/{incident_id}", "/api/reports/{report_id}", "/api/recommendations",
+    for path in ("/api/incidents", "/api/incidents/{incident_id}", "/api/reports/{report_id}", "/api/reports/{report_id}/pdf", "/api/recommendations",
                  "/api/graph/neighborhood", "/api/ask", "/api/evaluation/runs/{run_id}"):
         assert path in spec["paths"], path
     names = spec["components"]["schemas"]
-    for name in ("IncidentRow", "IncidentDetail", "ReportDetail", "RecommendationRow", "RecommendationStatus",
+    for name in ("IncidentRow", "IncidentDetail", "ReportDetail", "ReportPdf", "RecommendationRow", "RecommendationStatus",
                  "Graph", "AskRequest", "AskResponse", "EvaluationRunDetail"):
         assert name in names, name
     # 권고 상태 값은 temporal.py의 상태 이름과 같다

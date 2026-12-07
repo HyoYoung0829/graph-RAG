@@ -208,6 +208,16 @@ def report_detail(drv, report_id: str) -> S.ReportDetail | None:
                           vehicles=vehicles(drv, [report_id]))
 
 
+def report_pdf_source(drv, report_id: str) -> tuple[bool, str | None, int | None]:
+    """(보고서 있음, Storage 경로, 쪽 수). 버전이 여럿이면 가장 최근에 수집한 것."""
+    with drv.session() as s:
+        r = s.run("""MATCH (r:Report {report_id: $id})
+                     OPTIONAL MATCH (r)-[:HAS_VERSION]->(v:ReportVersion)
+                     WITH r, v ORDER BY v.collected_at DESC LIMIT 1
+                     RETURN v.storage_path AS path, v.page_count AS pages""", id=report_id).single()
+    return (False, None, None) if r is None else (True, r["path"] or None, r["pages"])
+
+
 def visible_on(published_date: str | None, as_of: str | None) -> bool:
     """기준일이 있으면 그날까지 공개된 것만(같은 날 포함). 공개일이 없는 자료는 기준일이 있을 때 보이지 않는다."""
     return as_of is None or (bool(published_date) and published_date <= as_of)
