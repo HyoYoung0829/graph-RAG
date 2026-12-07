@@ -46,7 +46,7 @@ PROMPT_VERSION = "slots-v1"
 EXAMPLES = ROOT / "backend/app/text2cypher/slots_examples.jsonl"
 EMB_CACHE = ROOT / "data/processed/t2c/example_embeddings.json"
 SLOT_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "freight", "places", "lines",
-             "report_nos", "rec_orgs", "cause_kind", "urgent_only", "final_only", "interpretation", "not_in_graph")
+             "report_nos", "rec_orgs", "cause_kind", "urgent_only", "final_only", "interpretation", "not_in_graph", "subsets")
 TARGETS = {"reports", "incidents", "causes", "recs"}
 SLOT_ROWS = 5000   # 슬롯 쿼리는 ID 집합만 받는다. 권고 766건·원인 전체도 끊기지 않게 넉넉히 둔다
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -69,15 +69,27 @@ SYSTEM = """너는 철도사고 조사보고서 검색 시스템에서 질문의
   "urgent_only": false,  긴급권고만이면 true
   "final_only": false,   최종보고서만이면 true
   "interpretation": "질문을 어떻게 읽었는지 한 줄",
-  "not_in_graph": "질문이 요구하지만 그래프에 없어 조건으로 못 옮긴 것 (없으면 빈 문자열)"
+  "not_in_graph": "질문이 요구하지만 그래프에 없어 조건으로 못 옮긴 것 (없으면 빈 문자열)",
+  "subsets": []          질문이 수·목록을 둘 이상 물을 때 둘째부터의 조건 (아래 규칙 5). 하나만 물으면 빈 목록
 }
 
 규칙
 1. [업무 용어집]의 뜻을 먼저 따른다. 기간 칸은 반드시 날짜로 바꿔 적는다(예: 2026년 3분기 → 2026-07-01 ~ 2026-09-30).
 2. 앞 질문을 잇는 질문은 앞 질문의 조건(기간, 기간 기준, 대상)을 그대로 이어받는다.
-3. 질문·상황에 없는 조건은 만들지 않는다. 값은 [값 목록]의 글자 그대로 쓴다.
+3. 질문·상황에 없는 조건은 만들지 않는다. 값은 [값 목록]의 글자 그대로 쓴다. 단, 질문이 대는 장소·노선·기관·보고서 번호가
+   값 목록의 어느 값과도 같은 대상이 아니면(목록에 없는 이름) 빼지 말고 질문의 글자 그대로 그 칸에 적는다. 코드가 목록과
+   대조해 그 이름으로는 조회하지 않는다. 옛 이름·줄임말처럼 목록의 값과 같은 대상이면 목록의 값으로 바꿔 적는다.
 4. 그래프에 없는 것(이행 기록, 담당자, 정비, 민원)을 물으면, 그래프에 있는 부분(관련 권고·사고)을 target으로 정하고
-   빠진 것을 not_in_graph에 적는다. 기준일은 코드가 따로 적용하니 date_to에 넣지 않아도 된다."""
+   빠진 것을 not_in_graph에 적는다. 기준일은 코드가 따로 적용하니 date_to에 넣지 않아도 된다.
+5. 한 질문이 서로 다른 조건의 수를 둘 이상 물으면(예: "작년에 공개된 보고서 몇 건, 그중 작년에 일어난 사고는?") 첫째의
+   조건은 위 칸에 모두 적고, 둘째 수에만 붙는 조건을 subsets에 하나씩 적는다. 비교·원인 나누기·목록 설명처럼 수를 하나만
+   묻거나, 같은 집합을 다른 단위로 세는 것(보고서 수와 그 사고 수, 권고 수와 그 사고 수)은 subsets를 쓰지 않는다.
+   원소는 {"label": "그 수를 가리키는 짧은 말", "within": true | false, 조건 칸}이다. 조건 칸은 위와 같은 이름(date_basis,
+   date_from, date_to, accident_type, freight, places, lines, report_nos, rec_orgs, urgent_only, final_only)만 쓴다.
+   "그중", "그 가운데"처럼 둘째가 첫째 집합 안이면 within: true로 두고 더 좁히는 칸만 적는다(첫째 조건에 더해 거른다).
+   "A는 몇 건이고 B는 몇 건"처럼 둘째가 첫째 집합 안이 아니면 within: false로 두고, 기간처럼 둘이 함께 쓰는 조건까지
+   포함해 둘째 집합의 조건을 모두 적는다(그 원소의 칸만으로 거른다).
+   둘째 수의 조건을 첫째 칸에 섞지 않는다. 무엇의 수인지(target)는 첫째와 같다."""
 
 
 def catalog(drv) -> dict[str, set]:
@@ -117,6 +129,41 @@ def clean(c: dict, cat: dict) -> tuple[dict, list[str]]:
     if (out.get("date_from") or out.get("date_to")) and not out["date_basis"]:
         out["date_basis"] = "accident"
         notes.append("기간 기준이 없어 발생일로 둠")
+    if "subsets" in c:
+        out["subsets"], sub_notes = clean_subsets(c.get("subsets"), out["target"], cat, out)
+        notes += sub_notes
+    return out, notes
+
+
+SUB_KEYS = ("date_basis", "date_from", "date_to", "accident_type", "freight", "places", "lines", "report_nos", "rec_orgs",
+            "urgent_only", "final_only")
+
+
+def clean_subsets(subs, target: str, cat: dict, main: dict | None = None) -> tuple[list[dict], list[str]]:
+    """slots-v6: 둘째부터의 수(subsets)를 하나씩 clean()과 같은 규칙으로 거른다.
+
+    원소마다 {label, within, cond(거른 칸), raw(받은 칸)}. raw는 unmatched()가 버린 이름을 찾는 데 쓴다.
+    조건 칸이 하나도 없는 원소는 첫째와 같은 집합이라 버린다(수를 옮겨 쓰는 일이 생기지 않게 메모만 남긴다).
+    """
+    out, notes = [], []
+    for n, sub in enumerate(subs if isinstance(subs, list) else [], 1):
+        if not isinstance(sub, dict):
+            continue
+        label = str(sub.get("label") or f"둘째 집합 {n}")
+        raw = {k: sub[k] for k in SUB_KEYS if k in sub}
+        cond, sub_notes = clean({**raw, "target": target}, cat)
+        cond = {k: cond[k] for k in SUB_KEYS if cond.get(k) not in (None, "", [], False) or (k == "freight" and cond.get(k) is False)}
+        notes += [f"[{label}] {x}" for x in sub_notes]
+        if not cond and not any(raw.get(k) for k in NAMED):
+            notes.append(f"[{label}] 조건 칸이 비어 첫째와 같은 집합이라 따로 세지 않음")
+            continue
+        within = sub.get("within") is not False
+        if not within and main and (main.get("date_from") or main.get("date_to"))                 and not (cond.get("date_from") or cond.get("date_to")):
+            # "2020년 이후 공개 기준으로 A는 몇 건, B는 몇 건": 별개 집합에 기간이 빠지면 전체 기간을 세게 된다(hold2-06에서
+            # 12 대신 44). 기간은 두 수가 함께 쓰는 조건으로 보고 첫째의 기간을 잇는다.
+            cond.update({k: main[k] for k in ("date_basis", "date_from", "date_to") if main.get(k)})
+            notes.append(f"[{label}] 별개 집합에 기간이 없어 첫째 집합의 기간을 이어받음")
+        out.append({"label": label, "within": within, "cond": cond, "raw": raw})
     return out, notes
 
 
@@ -125,21 +172,30 @@ _NAMED_KO = {"places": "장소", "lines": "노선", "rec_orgs": "권고 수신�
 
 
 def unmatched(raw: dict | None, cond: dict | None) -> dict[str, list]:
-    """사용자가 이름을 댔는데 그래프 값 목록에 하나도 없어 칸이 빈 것. {칸: 버린 값}.
+    """사용자가 댄 이름 가운데 그래프 값 목록에 없어 clean()이 버린 것. {칸: 버린 값}.
 
-    이 칸을 빈 채로 두면 조건이 사라져 전체(전국·모든 기관) 집계가 된다. 쿼리를 돌리지 않고 "그 이름으로 찾은 결과 없음"을 낸다.
+    하나도 안 남으면 조건이 사라져 전체(전국·모든 기관) 집계가 되고, 일부만 남으면 "서울역과 가상역"을 물었는데
+    서울역만 센 수가 두 곳의 수처럼 나간다(2026-12-07 점검). 둘 다 쿼리를 돌리지 않고 찾지 못한 이름을 알린다.
+    clean()은 글자가 같은 값만 남기므로, 남은 이름은 사용자가 댄 이름 그대로다.
     """
-    if not raw or not cond:
+    if raw is None or cond is None:   # cond가 빈 dict여도(둘째 집합의 이름이 모두 버려짐) 버린 이름을 찾는다
         return {}
-    return {k: sorted(set(raw.get(k) or [])) for k in NAMED if (raw.get(k) or []) and not cond.get(k)}
+    out = {}
+    for k in NAMED:
+        dropped = set(raw.get(k) or []) - set(cond.get(k) or [])
+        if dropped:
+            out[k] = sorted(dropped)
+    return out
 
 
 def unmatched_note(miss: dict[str, list]) -> str:
     named = ", ".join(f"{_NAMED_KO[k]} {', '.join(map(repr, v))}" for k, v in miss.items())
-    return f"그 이름으로 찾은 결과 없음: {named}은(는) 그래프 값 목록에 없어 조회하지 않았다(조건을 빼고 전체를 세지 않음)"
+    return (f"그 이름으로 찾은 결과 없음: {named}은(는) 그래프 값 목록에 없어 조회하지 않았다"
+            "(그 이름을 빼고 나머지나 전체로 세지 않음)")
 
 
-CARRY_VERSION = "slots-v5"   # v5: 보고서 번호·긴급·최종만 조건도 넘기고, 화물 아님(False)을 남김. v4: 앞 질문의 조건 + 기준 이어받기
+CARRY_VERSION = "slots-v6"   # v6: 이름 일부만 찾아도 조회 안 함, 한 질문의 둘째 수를 subsets로 따로 셈, 사고·보고서
+                             # 집합에도 긴급권고 조건을 걺, 권고 결과에 사고 ID를 실음. v5: 보고서 번호·긴급·최종만 조건도 넘기고, 화물 아님(False)을 남김. v4: 앞 질문의 조건 + 기준 이어받기
 CARRY_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "freight", "places", "lines",
               "report_nos", "rec_orgs", "cause_kind", "urgent_only", "final_only")
 # 기간 기준을 바꾸라는 말. 이 말이 없으면 같은 기간을 묻는 이어진 질문은 앞 질문의 기준을 따른다.
@@ -238,43 +294,63 @@ def check_and_retry(gen, system: str, user: str, cat: dict) -> dict:
     return {"raw": raw, "cond": cond, "notes": notes, "retried": retried, "mismatch": miss, "seconds": seconds}
 
 
-def build_cypher(c: dict, as_of: str | None) -> tuple[str, dict]:
+def _filters(c: dict, sfx: str = "") -> tuple[list[str], dict]:
+    """조건 칸 → (WHERE 조각들, 매개변수). sfx는 둘째 집합의 매개변수 이름이 첫째와 겹치지 않게 붙인다."""
+    where, params = [], {}
+    col = {"published": "rep.published_date", "accident": "i.accident_date"}.get(c.get("date_basis"))
+    if col and c.get("date_from"):
+        where.append(f"{col} >= $date_from{sfx}")
+        params[f"date_from{sfx}"] = c["date_from"]
+    if col and c.get("date_to"):
+        where.append(f"{col} <= $date_to{sfx}")
+        params[f"date_to{sfx}"] = c["date_to"]
+    if c.get("accident_type"):
+        where.append(f"i.accident_type CONTAINS $accident_type{sfx}")
+        params[f"accident_type{sfx}"] = c["accident_type"]
+    if c.get("freight") is not None:
+        where.append(f"i.freight = $freight{sfx}")
+        params[f"freight{sfx}"] = bool(c["freight"])
+    if c.get("places"):
+        where.append(f"EXISTS {{ MATCH (i)-[:AT]->(p:Place) WHERE p.name IN $places{sfx} }}")
+        params[f"places{sfx}"] = list(c["places"])
+    if c.get("lines"):
+        where.append(f"EXISTS {{ MATCH (i)-[:ON_LINE]->(l:Line) WHERE l.line_id IN $lines{sfx} }}")
+        params[f"lines{sfx}"] = list(c["lines"])
+    if c.get("report_nos"):
+        where.append(f"rep.report_no IN $report_nos{sfx}")
+        params[f"report_nos{sfx}"] = list(c["report_nos"])
+    if c.get("final_only"):
+        where.append("rep.report_kind = '최종'")
+    if c.get("rec_orgs"):
+        params[f"rec_orgs{sfx}"] = list(c["rec_orgs"])
+    if c["target"] != "recs" and (c.get("rec_orgs") or c.get("urgent_only")):
+        # 권고 조건은 같은 권고 하나에 함께 건다(그 기관이 받은 긴급권고). 2026-12-07 전에는 target이 recs가 아니면
+        # urgent_only를 버려 "긴급권고가 나온 사고"가 모든 사고로 나왔다(edge-13).
+        rec = "(:Recommendation {urgent: true})" if c.get("urgent_only") else "(:Recommendation)"
+        org = f"-[:TO]->(o:Organization) WHERE o.name IN $rec_orgs{sfx}" if c.get("rec_orgs") else ""
+        where.append(f"EXISTS {{ MATCH (rep)-[:ISSUED]->{rec}{org} }}")
+    return where, params
+
+
+def build_cypher(c: dict, as_of: str | None, sub: dict | None = None) -> tuple[str, dict]:
     """조건 칸 → (Cypher, 매개변수). 칸 값은 글자로 이어 붙이지 않고 드라이버 매개변수($이름)로 넘긴다.
 
     값은 clean()이 값 목록과 대조했지만, LLM이 만든 글이 쿼리 문법에 섞일 길을 아예 두지 않는다(검사 16번).
+    sub(clean_subsets의 원소)를 주면 둘째 집합을 만든다. within이면 첫째 조건에 sub 조건을 더하고(그중), 아니면
+    첫째의 무엇(target)만 이어받아 sub 조건으로만 거른다. 첫째 조건의 date_basis 한 칸을 바꿔 쓰지 않고 따로 더하므로
+    "공개일 2025년이면서 발생일 2025년"을 낼 수 있다.
     """
     where, params = [], {}
     if as_of:
         where.append("rep.published_date <= $as_of")
         params["as_of"] = as_of
-    col = {"published": "rep.published_date", "accident": "i.accident_date"}.get(c.get("date_basis"))
-    if col and c.get("date_from"):
-        where.append(f"{col} >= $date_from")
-        params["date_from"] = c["date_from"]
-    if col and c.get("date_to"):
-        where.append(f"{col} <= $date_to")
-        params["date_to"] = c["date_to"]
-    if c.get("accident_type"):
-        where.append("i.accident_type CONTAINS $accident_type")
-        params["accident_type"] = c["accident_type"]
-    if c.get("freight") is not None:
-        where.append("i.freight = $freight")
-        params["freight"] = bool(c["freight"])
-    if c.get("places"):
-        where.append("EXISTS { MATCH (i)-[:AT]->(p:Place) WHERE p.name IN $places }")
-        params["places"] = list(c["places"])
-    if c.get("lines"):
-        where.append("EXISTS { MATCH (i)-[:ON_LINE]->(l:Line) WHERE l.line_id IN $lines }")
-        params["lines"] = list(c["lines"])
-    if c.get("report_nos"):
-        where.append("rep.report_no IN $report_nos")
-        params["report_nos"] = list(c["report_nos"])
-    if c.get("final_only"):
-        where.append("rep.report_kind = '최종'")
-    if c.get("rec_orgs"):
-        params["rec_orgs"] = list(c["rec_orgs"])
-        if c["target"] != "recs":
-            where.append("EXISTS { MATCH (rep)-[:ISSUED]->(:Recommendation)-[:TO]->(o:Organization) WHERE o.name IN $rec_orgs }")
+    sc = {**(sub or {}).get("cond", {}), "target": c["target"]} if sub else None
+    base = c if not sub or sub.get("within") else {"target": c["target"]}
+    w, p = _filters(base)
+    where, params = where + w, {**params, **p}
+    if sc:
+        w, p = _filters(sc, "_s")
+        where, params = where + w, {**params, **p}
     cy = "MATCH (rep:Report)-[:ABOUT]->(i:Incident)" + ("\nWHERE " + "\n  AND ".join(where) if where else "")
     t = c["target"]
     if t in ("reports", "incidents"):
@@ -286,13 +362,59 @@ def build_cypher(c: dict, as_of: str | None) -> tuple[str, dict]:
                     "\nRETURN rep.report_id AS report_id, i.incident_id AS incident_id, c.cause_id AS cause_id, " \
                     "c.kind AS kind, c.text AS text ORDER BY cause_id", params
     rec_where = []
-    if c.get("urgent_only"):
-        rec_where.append("x.urgent = true")
-    if c.get("rec_orgs"):
-        rec_where.append("EXISTS { MATCH (x)-[:TO]->(o:Organization) WHERE o.name IN $rec_orgs }")
+    for src, sfx in ((base, ""), (sc or {}, "_s")):   # _filters가 같은 이름($rec_orgs, $rec_orgs_s)으로 매개변수를 넣었다
+        if src.get("urgent_only") and "x.urgent = true" not in rec_where:
+            rec_where.append("x.urgent = true")
+        if src.get("rec_orgs"):
+            rec_where.append(f"EXISTS {{ MATCH (x)-[:TO]->(o:Organization) WHERE o.name IN $rec_orgs{sfx} }}")
     return cy + "\nMATCH (rep)-[:ISSUED]->(x:Recommendation)" + (" WHERE " + " AND ".join(rec_where) if rec_where else "") \
         + "\nOPTIONAL MATCH (x)-[:TO]->(o:Organization)" \
-          "\nRETURN rep.report_id AS report_id, x.rec_id AS rec_id, x.number AS number, collect(o.name) AS orgs ORDER BY rec_id", params
+          "\nRETURN rep.report_id AS report_id, i.incident_id AS incident_id, x.rec_id AS rec_id, x.number AS number, " \
+          "collect(o.name) AS orgs ORDER BY rec_id", params   # 사고 ID: 권고가 여러 개 붙은 사고를 한 번만 셀 수 있게
+
+
+def run_subsets(drv, c: dict, as_of: str | None, max_rows: int) -> list[dict]:
+    """둘째부터의 집합을 하나씩 따로 조회한다. 첫째 결과에서 수를 옮겨 쓰지 않는다.
+
+    이름을 그래프에서 못 찾은 원소는 조회하지 않는다(unmatched와 같은 규칙). 돌려주는 원소: {label, within, conditions, status, rows, error}.
+    """
+    out = []
+    for sub in c.get("subsets") or []:
+        miss = unmatched(sub["raw"], sub["cond"])
+        head = {"label": sub["label"], "within": sub["within"], "conditions": sub["cond"]}
+        if miss:
+            out.append({**head, "status": "unmatched", "rows": [], "error": unmatched_note(miss), "truncated": False})
+            continue
+        out.append({**head, **execute(drv, *build_cypher(c, as_of, sub), max_rows=max_rows)})
+    return out
+
+
+_SUB_ID = {"reports": ("reports", "보고서"), "incidents": ("incidents", "사고"), "causes": ("causes", "원인"), "recs": ("recs", "권고")}
+
+
+def subset_notes(subs: list[dict] | None, target: str) -> list[str]:
+    """둘째부터의 집합 결과를 근거 메모 한 줄씩으로. 사고 수는 서로 다른 사고, 보고서·원인·권고는 그 ID 수."""
+    from .gold import ids_in
+    lines = []
+    for s in subs or []:
+        cond = json.dumps(s["conditions"], ensure_ascii=False)
+        scope = "첫째 집합 안에서" if s["within"] else "첫째와 별개로"
+        head = f"하위 집계 '{s['label']}'({scope}, 더한 조건 {cond})"
+        if s["status"] != "ok":
+            lines.append(f"{head}: 조회하지 않음/실패({s['status']}: {s.get('error', '')}). 이 수는 알 수 없다")
+            continue
+        incs = sorted(ids_in(s["rows"], "incidents"))
+        reps = sorted(ids_in(s["rows"], "reports"))
+        if target in ("causes", "recs"):
+            kind, ko = _SUB_ID[target]
+            ids = sorted(ids_in(s["rows"], kind))
+            lines.append(f"{head}: {ko} {len(ids)}건" + (f" ({', '.join(ids)})" if ids else " (조건에 맞는 것 없음)"))
+        else:
+            lines.append(f"{head}: 사고 {len(incs)}건, 보고서 {len(reps)}건"
+                         + (f" (사고 {', '.join(incs)})" if incs else
+                            " (기준일까지 공개된 조사보고서를 조회한 결과, 이 조건에 맞는 사고가 없다. 이 수는 0건으로 답할 수 있다)")
+                         + (" [결과 일부만]" if s.get("truncated") else ""))
+    return lines
 
 
 def query_text(item: dict) -> str:
@@ -345,6 +467,7 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--fewshot", type=int, default=0, help="예시 몇 개를 보여 줄지 (0이면 slots-v1)")
     ap.add_argument("--check", action="store_true", help="해석·기간 어긋남을 검사해 한 번 다시 받는다 (slots-v3)")
+    ap.add_argument("--out", help="결과 파일 이름(evaluation/results 아래). 없으면 t2c_{버전}_{세트}.jsonl")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     version = f"slots-v2-fs{args.fewshot}" if args.fewshot else PROMPT_VERSION
@@ -381,6 +504,8 @@ def main() -> None:
                       else execute(drv, cy, params, max_rows=SLOT_ROWS))
                 out = {"id": item["id"], "conditions": cond, "notes": notes, "cypher": cy, "params": params,
                        "interpretation": cond.get("interpretation", ""), "reason": cond.get("not_in_graph", ""), **ex}
+                if not miss and cond.get("subsets"):
+                    out["subsets"] = run_subsets(drv, cond, item.get("as_of"), SLOT_ROWS)
             out.update(model_seconds=rec["seconds"], exec_seconds=round(time.time() - t0, 1),
                        examples=[e["id"] for e in shown])
             print(f"{item['id']:18} {out['status']:8} 행 {len(out['rows'])}", flush=True)
@@ -390,7 +515,7 @@ def main() -> None:
             results = list(pool.map(job, items))
     finally:
         drv.close()
-    path = ROOT / "evaluation/results" / f"t2c_{version}_{args.set}.jsonl"
+    path = ROOT / "evaluation/results" / (args.out or f"t2c_{version}_{args.set}.jsonl")
     path.write_text("".join(json.dumps(r, ensure_ascii=False, default=str) + "\n" for r in results), encoding="utf-8")
     print(f"저장: {path}")
 

@@ -150,3 +150,13 @@ def test_cache_write_is_atomic(tmp_path):
     write_text_atomic(p, '{"a": 1}')
     write_text_atomic(p, '{"a": 2}')
     assert p.read_text(encoding="utf-8") == '{"a": 2}' and [f.name for f in p.parent.iterdir()] == ["x.json"]
+
+
+def test_aggregate_branch_notes_second_count_from_its_own_query():
+    cond = {"target": "reports", "interpretation": "2025년 공개, 그중 2025년 발생", "date_basis": "published",
+            "date_from": "2025-01-01", "date_to": "2025-12-31"}
+    sub = {"label": "그중 2025년 발생", "within": True, "conditions": {"date_basis": "accident"}, "status": "ok",
+           "rows": [], "truncated": False}
+    r = _aggregate_runner({"status": "ok", "rows": [], "conditions": cond, "notes": [], "subsets": [sub]})
+    res, _ = r.run_branch("aggregate", {"as_of": "2026-01-15"}, "q", {"question": "q"}, 5)
+    assert any(n.startswith("하위 집계 '그중 2025년 발생'") and "0건" in n for n in res.notes)
