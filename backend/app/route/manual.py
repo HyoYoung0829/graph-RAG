@@ -56,7 +56,7 @@ ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
 # v4: 모르는 이름이면 조회 안 함, 조회 실패·잘림 표시, 원인 종류 전달(검사 B).
 # v7: 사고를 특정하지 않고 사내 계획 이름·문서 번호로 물은 권고는 사내 문서에서 권고로 거슬러 출발(link-v5, vd-12·ns-01~03),
 #     상태를 정한 점검표를 앞당길 때 그 앞 작업 일지 조각도 남기기(vd-15) (docs/research/routing_doc_anchor.md)
-ROUTE_VERSION = "route-manual-v8"   # v8(2026-12-08): 권고별 근거 자리 나누기(spread_recs), 점검표 미흡 행 우선, 두 번째 사고(link.companion). v7까지: v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
+ROUTE_VERSION = "route-manual-v9"   # v9(2026-12-08 밤): 사내 문서 제목만 든 조각을 근거에서 뺌(drop_titles, vd-12·14). v8(2026-12-08): 권고별 근거 자리 나누기(spread_recs), 점검표 미흡 행 우선, 두 번째 사고(link.companion). v7까지: v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
 
 # 질문 → 가지. 가지 이름: vector, metapath:<종류>, similar, aggregate, recs_t2c(가지 3, Text2Cypher 집합의 권고 상태),
 # recs_seed(가지 3, 출발 사고 보고서의 권고 상태), responsible(가지 3, 장소의 그날 담당자)
@@ -491,6 +491,27 @@ def keep_deciding(runner: Runner, chunk_ids: list[str], docs: list[str], k: int,
     return [c for c in chunk_ids if (c in keep if c in runner.internal else c in top)]
 
 
+TITLE_MAX = 50
+
+
+def drop_titles(runner: Runner, chunk_ids: list[str]) -> list[str]:
+    """사내 문서의 제목만 든 조각(TITLE_MAX자 미만, 표 행 없음)은 같은 문서의 다른 조각이 있으면 뺀다(2026-12-08, vd-12·14).
+
+    "현장 정비 작업 일지" 같은 제목 조각이 근거 자리 10개 중 1~2개를 차지해, 상태를 보여 주는 일지 행(vd-12 신설 2개소
+    설치·시험 행, vd-14 5번 모터카 탑재 확인 행)이 밀렸다. 제목은 같은 문서의 머리 조각(문서번호·작성일)에도 있다.
+    """
+    docs: dict[str, int] = {}
+    for c in chunk_ids:
+        if c in runner.internal:
+            docs[runner.internal[c]["doc_no"]] = docs.get(runner.internal[c]["doc_no"], 0) + 1
+
+    def title(c: str) -> bool:
+        t = (runner.internal[c].get("text") or "").strip()
+        return bool(t) and len(t) < TITLE_MAX and "|" not in t and docs[runner.internal[c]["doc_no"]] > 1
+
+    return [c for c in chunk_ids if c not in runner.internal or not title(c)]
+
+
 def spread_recs(runner: Runner, chunk_ids: list[str], sources: dict, k: int) -> list[str]:
     """권고가 여럿인 권고 상태 질문에서 사내 문서 자리를 권고별로 돌아가며 나눈다(2026-12-08, vd-14).
 
@@ -529,6 +550,7 @@ def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, publishe
         other = {c: inc for c in chunk_ids
                  if (inc := runner.report_incident.get(runner.ret.owner.get(c, ""))) and inc not in starts}
         chunk_ids.sort(key=lambda c: c in other)   # 안정 정렬: 같은 사고 조각이 앞, 나머지 순서는 그대로
+    chunk_ids = drop_titles(runner, chunk_ids)
     pos = {c: i for i, c in enumerate(chunk_ids)}
     chunk_ids = spread_recs(runner, chunk_ids, merge(results_b)["chunks"], K)
     chunk_ids = sorted(keep_deciding(runner, chunk_ids, deciding_docs(results_b), K, deciding_work(results_b)), key=pos.get)

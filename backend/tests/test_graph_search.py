@@ -577,3 +577,12 @@ def test_same_spot_and_train_cues():
     assert SAME_SPOT.search("같은 구간에서 화물열차가")
     assert not SAME_SPOT.search("같은 해 경부고속선")
     assert sorted(set(TRAIN.findall("4호선 구간에서 회송열차가 탈선"))) == ["회송"]
+
+
+def test_drop_titles_keeps_lone_title_and_report_chunks():
+    from types import SimpleNamespace
+    from app.route.manual import drop_titles
+    internal = {"t": {"doc_no": "A", "text": "현장 정비 작업 일지"}, "h": {"doc_no": "A", "text": "문서번호 A 작성일 2026-11-06 " + "x" * 50},
+                "r": {"doc_no": "A", "text": "| 10-24 | 작업 |"}, "solo": {"doc_no": "B", "text": "점검표"}}
+    runner = SimpleNamespace(internal=internal)
+    assert drop_titles(runner, ["rep1", "t", "h", "r", "solo"]) == ["rep1", "h", "r", "solo"]
