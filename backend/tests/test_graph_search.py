@@ -520,3 +520,19 @@ def test_sub_items_reads_lines_under_recommendation_until_next_number():
         "- 소방 시설물 정보를 상호 공유할 것", "- 재난안전통신망 공동 훈련을 시행할 것"]
     assert sub_items("4.3.3 매뉴얼을 개선할 것", chunk) == []
     assert sub_items("없는 권고", chunk) == []
+
+
+def test_status_evidence_takes_quoted_chunks():
+    """작업 일지는 이 권고를 다뤘다고 인용된 조각을 싣고, 섞인 다른 작업 조각은 싣지 않는다(vd-14). 점검표는 제출기한 조각도."""
+    from app.graph_search.temporal import _evidence
+    ch = lambda i, t: {"id": f"c{i}", "order": i, "text": t}
+    log = {"kind": "maintenance", "quotes": ["외부업체 모터카 열차운행기록장치 탑재"],
+           "chunks": [ch(0, "일지"), ch(1, "문서번호"), ch(2, "| 10-24 | 외부업체 모터카 열차운행기록장치 탑재 확인 |"),
+                      ch(3, "| 11-02 | 분당선 전동차 케이블헤드 세척 |")]}
+    assert _evidence(log) == ["c0", "c1", "c2"]
+    insp = {"kind": "inspection", "quotes": ["2호차 마모판 보완 후 체결 확인"],
+            "chunks": [ch(0, "점검표"), ch(1, "문서번호"), ch(2, "| 차량 식별 | 적합 |"),
+                       ch(3, "| 2호차 마모판 보완 후 체결 확인 | 미흡 |"), ch(4, "조치 결과 제출기한　2026-09-25")]}
+    assert _evidence(insp) == ["c0", "c1", "c3", "c4"]
+    plan = {"kind": "plan", "quotes": [], "chunks": [ch(0, "계획"), ch(1, "번호"), ch(2, "본문"), ch(3, "판정 기준")]}
+    assert _evidence(plan) == ["c0", "c1", "c3"]

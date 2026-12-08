@@ -3,7 +3,7 @@
 스키마 (합성 문서는 모두 source = 'synthetic-v0' 또는 'synthetic-v1')
     (:InternalDoc {doc_id, doc_no, date, kind, title, verdict, scope, org, source, file})-[:HAS_CHUNK]->(:Chunk {source})
     (:InternalDoc)-[:BY]->(:Organization)
-    v0  (:InternalDoc)-[:ADDRESSES_REC {basis, how, verdict}]->(:Recommendation) link.py(Luna)가 고르고 규칙 r3(link.scoped)로 좁힌 연결.
+    v0  (:InternalDoc)-[:ADDRESSES_REC {basis, how, verdict, quotes}]->(:Recommendation) link.py(Luna)가 고르고 규칙 r3(link.scoped)로 좁힌 연결.
         how: direct | scoped(앞 문서의 권고 범위 안) | inherited(앞 문서 범위를 물려받음, 권고별 범위 미확인)
         verdict: 점검표만. 그 권고를 점검한 표 행의 판정(scope.py). 없으면 문서의 종합 판정을 쓴다
         (:InternalDoc)-[:FOLLOWS {basis}]->(:InternalDoc)              앞 문서를 이어받음(parent.py, 여럿일 수 있음)
@@ -34,7 +34,7 @@ from .orgchart import build
 
 REC_LINKS = """UNWIND $lk AS l MATCH (d:InternalDoc {doc_id: l.doc_id})
                      UNWIND l.recs AS r MATCH (x:Recommendation {rec_id: r.rec_id})
-                     MERGE (d)-[e:ADDRESSES_REC]->(x) SET e.basis = r.basis, e.how = r.how, e.verdict = r.verdict"""
+                     MERGE (d)-[e:ADDRESSES_REC]->(x) SET e.basis = r.basis, e.how = r.how, e.verdict = r.verdict, e.quotes = r.quotes"""
 FOLLOWS = """UNWIND $lk AS l MATCH (d:InternalDoc {doc_id: l.doc_id})
                      UNWIND l.follows AS f MATCH (p:InternalDoc {doc_id: f.doc_id})
                      MERGE (d)-[e:FOLLOWS]->(p) SET e.basis = f.basis"""
