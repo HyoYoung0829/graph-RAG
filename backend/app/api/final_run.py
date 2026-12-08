@@ -10,6 +10,9 @@
 모델은 LLM_GENERATOR로 고른다(최종 비교는 openai). 질문마다 OpenAI 토큰·호출 수·지연을 남긴다.
 출력 모양은 기준선 채점기(answer/score.py)와 같다: 첫 줄 config, 다음 줄부터 {method, id, expected_dialogue, turns...}.
 
+유형별 평가(2026-12-08, docs/research/type_eval_design.md): --dataset typeset이면 rail_typeset_v1.jsonl 40문항을 돌린다.
+사용자 상황은 질문 행의 context, 대화 규칙은 모두 바로 답하기(이어 묻기 없음)다. graph_manual은 쓰지 않는다.
+
 실행 (저장소 루트):
     cd backend && LLM_GENERATOR=openai uv run --env-file ../.env python -m app.api.final_run --out evaluation/results/final_api_route.jsonl
 """
@@ -32,6 +35,8 @@ from ..route.manual import ROUTE_VERSION, ROUTES
 from ..verify.rules import CHECK_VERSION
 from .ask import AskService
 from .schemas import AskRequest, Turn
+
+TYPESET = ROOT / "evaluation/datasets/rail_typeset_v1.jsonl"
 
 METHODS = ("vector", "graph_manual", "graph_auto")
 
@@ -86,9 +91,11 @@ def main() -> None:
     ap.add_argument("--methods", default=",".join(METHODS))
     ap.add_argument("--out", required=True, help="결과 파일(저장소 루트 기준)")
     ap.add_argument("--only", help="질문 ID 몇 개만(쉼표). 앞 질문도 함께 돈다. 시험용")
+    ap.add_argument("--dataset", choices=("final", "typeset"), default="final")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    rows = [json.loads(l) for l in FINAL.read_text(encoding="utf-8").splitlines() if l.strip()]
+    src = TYPESET if args.dataset == "typeset" else FINAL
+    rows = [json.loads(l) for l in src.read_text(encoding="utf-8").splitlines() if l.strip()]
     if args.only:
         by_id, keep = {r["id"]: r for r in rows}, set(args.only.split(","))
         for q in list(keep):
@@ -96,13 +103,17 @@ def main() -> None:
                 q = by_id[q]["follows"]
                 keep.add(q)
         rows = [r for r in rows if r["id"] in keep]
-    ctx = json.loads(CONTEXT.read_text(encoding="utf-8"))
-    dialogue = json.loads(DIALOGUE.read_text(encoding="utf-8"))
+    if args.dataset == "typeset":
+        ctx = {"contexts": {r["id"]: r["context"] for r in rows}, "questions": {r["id"]: r["id"] for r in rows}}
+        dialogue = {"questions": {r["id"]: {"behavior": "answer_directly"} for r in rows}}
+    else:
+        ctx = json.loads(CONTEXT.read_text(encoding="utf-8"))
+        dialogue = json.loads(DIALOGUE.read_text(encoding="utf-8"))
     gen = generator()
     config = {"date": dt.date.today().isoformat(), "generator": gen.name, "model": gen.model, "effort": gen.effort,
               "prompt_version": P.PROMPT_VERSION, "router": ROUTER_VERSION, "route_version": ROUTE_VERSION,
               "checks": CHECK_VERSION, "k": K, "sources": "real+synthetic-v0+v1", "methods": args.methods.split(","),
-              "path": "api.ask.AskService"}
+              "path": "api.ask.AskService", "dataset": src.name}
     drv = driver()
     try:
         svc = AskService(drv)

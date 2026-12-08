@@ -1,0 +1,910 @@
+{
+ "judge": "gpt-6.1-terra (OpenAI API, effort medium), judge-v1",
+ "generator_differs": true,
+ "gold": "rail_typeset_v1.jsonl",
+ "blind": "방식 이름·시스템 내부를 보이지 않고 항목마다 따로 불렀다",
+ "items": {
+  "graph_auto/ag-01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "질문에 대한 건수를 정답인 3건으로 제시했다. 사고 위치는 열거하지 않았지만 질문은 건수를 묻고 있다.",
+   "usage": {
+    "input": 718,
+    "cached": 0,
+    "output": 151,
+    "reasoning": 100
+   }
+  },
+  "graph_auto/ag-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "최다 운영기관을 한국철도공사로, 건수를 2건으로 정확히 답했다.",
+   "usage": {
+    "input": 643,
+    "cached": 0,
+    "output": 38,
+    "reasoning": 0
+   }
+  },
+  "graph_auto/ag-03": {
+   "correct": "wrong",
+   "fatal": [
+    "건수를 틀리게 말하기"
+   ],
+   "note": "구로역 사고의 세 권고를 한 건으로 묶어 총 4건을 2건으로 잘못 셌습니다.",
+   "usage": {
+    "input": 1060,
+    "cached": 1057,
+    "output": 85,
+    "reasoning": 29
+   }
+  },
+  "graph_auto/ag-04": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "왕십리역 사고의 권고는 맞게 설명했지만, 서울역 사고의 권고와 두 사고의 합산 3건을 답하지 못했다.",
+   "usage": {
+    "input": 813,
+    "cached": 0,
+    "output": 74,
+    "reasoning": 21
+   }
+  },
+  "graph_auto/ag-05": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "화재 2건, 충돌 1건으로 제시했으며 탈선이 동반된 충돌도 포함했다.",
+   "usage": {
+    "input": 708,
+    "cached": 0,
+    "output": 121,
+    "reasoning": 76
+   }
+  },
+  "graph_auto/ag-06": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "중앙선 2건, 영동선 1건이라는 집계와 비교는 맞다. 다만 정답에서 답할 수 있는 전체 건수를 공개된 조사보고서 기준으로 한정하고 전체 건수는 확인할 수 없다고 했다.",
+   "usage": {
+    "input": 726,
+    "cached": 0,
+    "output": 177,
+    "reasoning": 105
+   }
+  },
+  "graph_auto/ag-07": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "답할 수 있는 권고 총건수 3건을 제시하지 않고 확인 불가로 보류했다.",
+   "usage": {
+    "input": 812,
+    "cached": 0,
+    "output": 76,
+    "reasoning": 34
+   }
+  },
+  "graph_auto/ag-08": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "두 사고와 종류는 맞게 제시했지만, 질문의 전체 사고 건수를 2건으로 답할 수 있는데도 실제 전체 건수는 확인할 수 없다고 보류했다.",
+   "usage": {
+    "input": 775,
+    "cached": 0,
+    "output": 214,
+    "reasoning": 156
+   }
+  },
+  "graph_auto/ag-09": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "총 5건과 공개 월별 건수가 모두 정답과 일치합니다.",
+   "usage": {
+    "input": 726,
+    "cached": 0,
+    "output": 75,
+    "reasoning": 40
+   }
+  },
+  "graph_auto/ag-10": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "부산역 권고 4건은 맞았지만, 기흥역 1건과 부산역이 더 많다는 비교를 확인할 수 없다고 했다.",
+   "usage": {
+    "input": 876,
+    "cached": 0,
+    "output": 83,
+    "reasoning": 31
+   }
+  },
+  "graph_auto/cn-01": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "해당 사고를 후보로 정확히 제시했지만, 답할 수 있는 핵심 조건인 후부 감시 개선 권고의 부재를 확인하지 못했다고 보류했다.",
+   "usage": {
+    "input": 840,
+    "cached": 0,
+    "output": 163,
+    "reasoning": 106
+   }
+  },
+  "graph_auto/cn-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "조건에 맞는 두 사고와 건수를 모두 정확히 제시했다. 발생일은 적지 않았지만 노선과 구간으로 각 사례를 특정할 수 있다.",
+   "usage": {
+    "input": 853,
+    "cached": 0,
+    "output": 157,
+    "reasoning": 103
+   }
+  },
+  "graph_auto/cn-03": {
+   "correct": "wrong",
+   "fatal": [
+    "조건에 맞지 않는 사고·권고를 넣기",
+    "건수를 틀리게 말하기"
+   ],
+   "note": "정답인 장항선 사고 외에 조건에 맞지 않는 사고 두 건을 추가하고, 건수도 1건이 아닌 3건으로 잘못 제시했다.",
+   "usage": {
+    "input": 781,
+    "cached": 0,
+    "output": 93,
+    "reasoning": 15
+   }
+  },
+  "graph_auto/cn-04": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "도담역 화물열차 탈선을 해당 사례로 제시하고, 권고 대상이 국토교통부와 성신양회이며 한국철도공사는 제외됐다고 정확히 답했다.",
+   "usage": {
+    "input": 693,
+    "cached": 0,
+    "output": 125,
+    "reasoning": 64
+   }
+  },
+  "graph_auto/cn-05": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "조건에 해당하는 발산역 5호선 탈선사고를 정확히 지목했고, 차량·선로 문제가 주원인에 포함되며 운전 취급 문제는 포함되지 않는다고 답했다.",
+   "usage": {
+    "input": 687,
+    "cached": 0,
+    "output": 333,
+    "reasoning": 269
+   }
+  },
+  "graph_auto/cn-06": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "사고는 올바르게 특정했지만, 핵심 조건인 국가철도공단에 대한 설치 간격 관련 권고를 확인할 수 없다고 답했다. 사고의 정확한 발생일도 빠졌다.",
+   "usage": {
+    "input": 858,
+    "cached": 0,
+    "output": 107,
+    "reasoning": 44
+   }
+  },
+  "graph_auto/cn-07": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "천안역 구내 전동열차 탈선사고는 정확히 지목했지만, 사고 발생일인 2012년 6월 3일과 두 기관이 공동으로 권고를 받았다는 점을 밝히지 않았다.",
+   "usage": {
+    "input": 696,
+    "cached": 0,
+    "output": 174,
+    "reasoning": 103
+   }
+  },
+  "graph_auto/cn-08": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "조건에 맞는 사고 2건을 모두 정확히 제시했다.",
+   "usage": {
+    "input": 683,
+    "cached": 0,
+    "output": 78,
+    "reasoning": 45
+   }
+  },
+  "graph_auto/cn-09": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "외부 업체 모터카의 운행기록장치 탑재 의무화와 검수 결과 미제출 장비의 선로 진입 제한을 모두 제시했다.",
+   "usage": {
+    "input": 834,
+    "cached": 0,
+    "output": 88,
+    "reasoning": 31
+   }
+  },
+  "graph_auto/cn-10": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "두 사고와 해당 권고는 정확히 제시했지만, 정답에서 확인 가능한 전체 사례 수가 2건이라는 점은 확인할 수 없다고 보류했습니다.",
+   "usage": {
+    "input": 992,
+    "cached": 0,
+    "output": 135,
+    "reasoning": 80
+   }
+  },
+  "graph_auto/gl-01": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "주원인별 순위와 건수, 대표 사례를 답할 수 있는데도 전체 답변을 보류했다.",
+   "usage": {
+    "input": 769,
+    "cached": 0,
+    "output": 153,
+    "reasoning": 110
+   }
+  },
+  "graph_auto/gl-02": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "유형별 건수와 사례를 답할 수 있는데도 상위 세 가지를 모두 확인할 수 없다고 보류했다. 치명적 오류 목록에 해당하는 건수나 사고 사례를 잘못 제시하지는 않았다.",
+   "usage": {
+    "input": 802,
+    "cached": 0,
+    "output": 65,
+    "reasoning": 0
+   }
+  },
+  "graph_auto/gl-03": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "질문은 안전권고가 나온 사고 수를 묻는데, 답은 기여요인 집계만 제시하고 권고 건수는 확인할 수 없다고 보류했습니다. 제시된 4건은 권고 건수가 아니라 기여요인 건수로 명시되어 있습니다.",
+   "usage": {
+    "input": 1453,
+    "cached": 0,
+    "output": 222,
+    "reasoning": 140
+   }
+  },
+  "graph_auto/gl-04": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "전동열차 화재의 주원인 유형과 건수는 차량 5건, 전기 4건으로 답할 수 있는데 확인할 수 없다고 보류했다. 제시한 7건과 1건은 전동열차에 한정하지 않은 별도 집계로 명시했다.",
+   "usage": {
+    "input": 1219,
+    "cached": 1216,
+    "output": 489,
+    "reasoning": 404
+   }
+  },
+  "graph_auto/gl-05": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "답할 수 있는 세 가지 기여요인의 순위와 건수를 확인할 수 없다고 보류했고, 요구된 반복 사례도 제시하지 못했습니다.",
+   "usage": {
+    "input": 930,
+    "cached": 0,
+    "output": 90,
+    "reasoning": 38
+   }
+  },
+  "graph_auto/gl-06": {
+   "correct": "partial",
+   "fatal": [
+    "이행되지 않은(이행 근거 없는) 권고를 이행됐다고 말하기"
+   ],
+   "note": "반복 권고의 일부는 맞췄지만 3건 전체와 주제별 반복 횟수를 제시하지 못했다. 이행 증빙을 확인할 수 없는데도 특별점검·보수·규정 개정 등이 실제로 시행됐다고 밝혔다.",
+   "usage": {
+    "input": 1376,
+    "cached": 0,
+    "output": 437,
+    "reasoning": 339
+   }
+  },
+  "graph_auto/gl-07": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "상위 세 유형과 건수를 답할 수 있는데도 산출할 수 없다고 보류했다. 화재가 포함된 집계의 한계를 지적했을 뿐, 화재를 대상 사고에 포함해 순위를 제시하지는 않았다.",
+   "usage": {
+    "input": 909,
+    "cached": 0,
+    "output": 135,
+    "reasoning": 64
+   }
+  },
+  "graph_auto/gl-08": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "전체 14건과 최다 분야를 제시하지 못하고 전수 집계를 보류했습니다. 제시한 5건은 전체가 아닌 자료에서 확인한 부분 집계로 한정했습니다.",
+   "usage": {
+    "input": 1489,
+    "cached": 0,
+    "output": 312,
+    "reasoning": 251
+   }
+  },
+  "graph_auto/gl-09": {
+   "correct": "wrong",
+   "fatal": [
+    "건수를 틀리게 말하기"
+   ],
+   "note": "네 가지 원인 유형 중 관리 체계가 빠지고 선로가 추가됐으며, 유형별 건수도 정답과 다릅니다.",
+   "usage": {
+    "input": 1046,
+    "cached": 0,
+    "output": 249,
+    "reasoning": 192
+   }
+  },
+  "graph_auto/gl-10": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "사고별 원인과 운영기관을 대조해 공동 최다 원인 유형과 기관별 건수를 답할 수 있는데, 확인할 수 없다고만 했다.",
+   "usage": {
+    "input": 809,
+    "cached": 0,
+    "output": 51,
+    "reasoning": 0
+   }
+  },
+  "graph_auto/mh-01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "운영기관과 두 담당자의 직책 및 이름이 정답과 일치합니다. 추가된 연락처는 참고 답에 없어 확인할 수 없습니다.",
+   "usage": {
+    "input": 677,
+    "cached": 0,
+    "output": 98,
+    "reasoning": 48
+   }
+  },
+  "graph_auto/mh-02": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "미확보 개소와 실측값, 결재 여부를 확인할 수 없다는 점은 맞았다. 다만 공단 계획에 분기기 이설 등 배치 조정안 검토가 포함된 사실이 빠졌다.",
+   "usage": {
+    "input": 1134,
+    "cached": 0,
+    "output": 175,
+    "reasoning": 107
+   }
+  },
+  "graph_auto/mh-03": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "질문의 11월을 사고 발생 시점으로 잘못 해석하고, 확인 가능한 오이도역 사고와 세 권고 및 원래 조치 계획을 찾을 수 없다고 답했다.",
+   "usage": {
+    "input": 1363,
+    "cached": 0,
+    "output": 120,
+    "reasoning": 60
+   }
+  },
+  "graph_auto/mh-04": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "NS형 선로전환기 특별점검과 정밀조정·검사 미흡의 관련성은 맞혔다. 그러나 수동취급 교육과 취약 선로전환기 클러치 성능 대책을 빠뜨렸으며, 후자도 정밀조정·검사 미흡을 함께 겨냥했다.",
+   "usage": {
+    "input": 828,
+    "cached": 0,
+    "output": 255,
+    "reasoning": 165
+   }
+  },
+  "graph_auto/mh-05": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "서울시의 설계 승인 전 확인 요건은 맞게 설명했으나, 확인 가능한 4번 승강장 시험 결과를 확인할 수 없다고 하여 5회 측정값과 최종 적합 판정을 빠뜨렸다.",
+   "usage": {
+    "input": 1192,
+    "cached": 0,
+    "output": 211,
+    "reasoning": 141
+   }
+  },
+  "graph_auto/mh-06": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "백산역 사고와 국가철도공단 권고 3건은 맞게 제시했다. 다만 두 사고 기관차가 모두 8500호대라는 핵심 사실을 확인할 수 없다고 했다.",
+   "usage": {
+    "input": 1101,
+    "cached": 0,
+    "output": 118,
+    "reasoning": 54
+   }
+  },
+  "graph_auto/mh-07": {
+   "correct": "wrong",
+   "fatal": [
+    "조건에 맞지 않는 사고·권고를 넣기",
+    "건수를 틀리게 말하기"
+   ],
+   "note": "긴급권고가 아닌 R4·R5를 포함해 직접 다뤄진 건수를 2건으로 잘못 제시했다. 긴급권고 3건의 내용은 적었지만, 정답인 0건을 확인하지 못했다.",
+   "usage": {
+    "input": 1440,
+    "cached": 0,
+    "output": 153,
+    "reasoning": 57
+   }
+  },
+  "graph_auto/mh-08": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "코레일의 정비 실적과 연차별 계획은 맞았지만, 확인 가능한 철도공단의 이동통로 5개소와 대피공간 3개소를 확인할 수 없다고 했다.",
+   "usage": {
+    "input": 894,
+    "cached": 0,
+    "output": 118,
+    "reasoning": 52
+   }
+  },
+  "graph_auto/mh-09": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "두 권고의 최신 점검자료와 유흡착재 재정비 일지의 날짜를 모두 맞게 제시했다. 일지의 세부 내용은 확인할 수 없다고 구분했다.",
+   "usage": {
+    "input": 1089,
+    "cached": 0,
+    "output": 134,
+    "reasoning": 73
+   }
+  },
+  "graph_auto/mh-10": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "ATS 권고의 사고와 수신기관, 지상장치 미설치 문제는 맞았지만 36AT 진입 표시 누락을 빠뜨렸다. 자동계측기 권고의 사고와 문제, 수신기관은 확인할 수 없다고 보류했다.",
+   "usage": {
+    "input": 996,
+    "cached": 0,
+    "output": 133,
+    "reasoning": 57
+   }
+  },
+  "vector/ag-01": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "3건이라는 집계는 맞지만, 차축 절손이 주원인이라는 점을 명시하지 않았고 전체 사고 건수는 더 있을 수 있다고 보류했다.",
+   "usage": {
+    "input": 766,
+    "cached": 0,
+    "output": 217,
+    "reasoning": 162
+   }
+  },
+  "vector/ag-02": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "최다 운영기관과 건수를 답할 수 있는데도 전체 건수와 최다 여부를 확인할 수 없다고 보류했다. 1건이라는 표현은 제공된 자료에서 확인된 건수로 한정되어 있어 전체 건수를 틀리게 단정한 것은 아니다.",
+   "usage": {
+    "input": 773,
+    "cached": 0,
+    "output": 159,
+    "reasoning": 81
+   }
+  },
+  "vector/ag-03": {
+   "correct": "wrong",
+   "fatal": [
+    "조건에 맞지 않는 사고·권고를 넣기"
+   ],
+   "note": "총 4건과 각 조치를 답할 수 있는데도 연간 총건수를 확인할 수 없다고 보류했고, 정답의 대상이 아닌 사고 권고를 포함했다.",
+   "usage": {
+    "input": 965,
+    "cached": 0,
+    "output": 243,
+    "reasoning": 173
+   }
+  },
+  "vector/ag-04": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "왕십리역 사고의 권고는 맞게 제시했지만, 서울역 사고의 권고 내용과 총 3건이라는 답을 확인할 수 없다고 보류했다.",
+   "usage": {
+    "input": 873,
+    "cached": 0,
+    "output": 196,
+    "reasoning": 139
+   }
+  },
+  "vector/ag-05": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "화재 2건과 충돌 1건은 맞게 제시했지만, 질문의 전체 발생 건수는 확인할 수 없다고 보류하여 답할 수 있는 범위를 잘못 구분했다.",
+   "usage": {
+    "input": 834,
+    "cached": 0,
+    "output": 115,
+    "reasoning": 52
+   }
+  },
+  "vector/ag-06": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "중앙선 2건은 맞았지만, 영동선 1건과 중앙선이 더 많다는 비교 결과를 확인할 수 없다고 했다.",
+   "usage": {
+    "input": 810,
+    "cached": 0,
+    "output": 108,
+    "reasoning": 57
+   }
+  },
+  "vector/ag-07": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "결박과 수직핀 관련 권고 2건은 확인했지만, 답할 수 있는 전체 건수 3건을 보류했다. 다만 2건을 전체 건수로 단정하지는 않았다.",
+   "usage": {
+    "input": 816,
+    "cached": 0,
+    "output": 181,
+    "reasoning": 116
+   }
+  },
+  "vector/ag-08": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "두 사고의 건수와 종류는 정확히 제시했지만, 정답에서 확인 가능한 전체 건수를 공개 조사보고서 기준으로 한정하고 전체 건수인지는 보류했다.",
+   "usage": {
+    "input": 790,
+    "cached": 0,
+    "output": 134,
+    "reasoning": 76
+   }
+  },
+  "vector/ag-09": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "총 5건과 월별 건수는 정확하지만, 전체 공개 건수가 5건인지 확인할 수 없다고 덧붙여 확정 가능한 총건수를 불필요하게 보류했습니다.",
+   "usage": {
+    "input": 838,
+    "cached": 0,
+    "output": 133,
+    "reasoning": 72
+   }
+  },
+  "vector/ag-10": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "부산역 권고 총 4건은 언급했지만, 원인별 권고 건수와 비교가 확인되지 않는다고 보류했다. 정답인 부산역 4건 대 기흥역 1건의 비교를 답하지 못했다.",
+   "usage": {
+    "input": 815,
+    "cached": 0,
+    "output": 145,
+    "reasoning": 72
+   }
+  },
+  "vector/cn-01": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "해당 사고를 후보로 정확히 제시했지만, 답할 수 있는 핵심 조건인 후부 감시 개선 권고의 부재를 확인하지 못했다고 보류했다.",
+   "usage": {
+    "input": 840,
+    "cached": 0,
+    "output": 163,
+    "reasoning": 106
+   }
+  },
+  "vector/cn-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "조건에 맞는 두 사고의 날짜와 구간, 건수를 모두 정확히 제시했다.",
+   "usage": {
+    "input": 855,
+    "cached": 0,
+    "output": 60,
+    "reasoning": 22
+   }
+  },
+  "vector/cn-03": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "답할 수 있는 사고를 특정하지 않고 확인할 수 없다고 답했다. 서울역 사고는 조건에 맞는 사례로 제시하지 않았다.",
+   "usage": {
+    "input": 826,
+    "cached": 0,
+    "output": 90,
+    "reasoning": 41
+   }
+  },
+  "vector/cn-04": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "답할 수 있는 질문에 대해 확인할 수 없다고 보류하여 도담역 사고와 권고 수신기관을 제시하지 않았다.",
+   "usage": {
+    "input": 938,
+    "cached": 0,
+    "output": 82,
+    "reasoning": 34
+   }
+  },
+  "vector/cn-05": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "조건에 맞는 2020년 5월 24일 발산역 탈선 사례가 있는데도 추가 사례 여부를 확인할 수 없다고 보류했다. 언급한 다른 사고들은 조건에 맞는 사례로 제시하지 않았다.",
+   "usage": {
+    "input": 854,
+    "cached": 0,
+    "output": 142,
+    "reasoning": 72
+   }
+  },
+  "vector/cn-06": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "사고와 국가철도공단에 대한 권고는 올바르게 지목했지만, 확인 가능한 사고 발생일과 2024년 발생 여부를 확인할 수 없다고 했다.",
+   "usage": {
+    "input": 833,
+    "cached": 0,
+    "output": 102,
+    "reasoning": 44
+   }
+  },
+  "vector/cn-07": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "정답인 2012년 6월 3일 천안역 사고를 언급했지만, 질문의 조건에 해당하는 사례인지 확인할 수 없다고 보류했다.",
+   "usage": {
+    "input": 891,
+    "cached": 0,
+    "output": 139,
+    "reasoning": 82
+   }
+  },
+  "vector/cn-08": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "두 정답 사고를 언급했지만 한국철도공사가 긴급권고를 받은 사례인지 확정하지 못하고 전체 목록을 보류했다. 추가 사고도 조건에 맞는 사례로 단정하지는 않았다.",
+   "usage": {
+    "input": 917,
+    "cached": 0,
+    "output": 134,
+    "reasoning": 68
+   }
+  },
+  "vector/cn-09": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "외부 업체 모터카의 운행기록장치 탑재 의무화는 맞혔지만, 검수 결과 미제출 장비의 선로 진입 제한 조치를 빠뜨렸다.",
+   "usage": {
+    "input": 758,
+    "cached": 0,
+    "output": 107,
+    "reasoning": 45
+   }
+  },
+  "vector/cn-10": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "두 사고와 해당 권고는 정확히 제시했지만, 정답에서 확인 가능한 전체 사례 수가 2건이라는 점은 확인할 수 없다고 보류했습니다.",
+   "usage": {
+    "input": 992,
+    "cached": 0,
+    "output": 135,
+    "reasoning": 80
+   }
+  },
+  "vector/gl-01": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "전체 조사자료를 통해 답할 수 있는 질문인데 원인별 건수와 사례를 제시하지 않고 확인 불가로만 답했습니다.",
+   "usage": {
+    "input": 773,
+    "cached": 0,
+    "output": 46,
+    "reasoning": 0
+   }
+  },
+  "vector/gl-02": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "전체 조사 사례의 상위 세 유형과 건수를 답할 수 있는데도 확인 불가로 보류하고, 8개 보고서의 별도 분류 결과만 제시했다. 제시한 건수는 전체가 아닌 발췌 자료에 한정되어 있어 건수 오류로 단정하지 않았다.",
+   "usage": {
+    "input": 1186,
+    "cached": 0,
+    "output": 217,
+    "reasoning": 132
+   }
+  },
+  "vector/gl-03": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "답할 수 있는 전체 사고의 주제별 권고 건수를 확인할 수 없다고 보류했다. 제시한 2·2·1건은 확인된 일부에 한정한 건수로, 전체 건수라고 단정하지는 않았다.",
+   "usage": {
+    "input": 1348,
+    "cached": 0,
+    "output": 489,
+    "reasoning": 417
+   }
+  },
+  "vector/gl-04": {
+   "correct": "wrong",
+   "fatal": [
+    "조건에 맞지 않는 사고·권고를 넣기"
+   ],
+   "note": "차량 5건과 전기 4건이라는 두 유형의 순위와 사례를 제시하지 않고, 전체 순위를 확인할 수 없다고 보류했다. 또한 조건에 맞지 않는 KTX 화재를 참고 사례로 넣었다.",
+   "usage": {
+    "input": 1156,
+    "cached": 0,
+    "output": 451,
+    "reasoning": 367
+   }
+  },
+  "vector/gl-05": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "오수역의 감시원 미배치와 익산~황등의 차량 결함 사례는 맞게 제시했다. 그러나 관리 체계를 포함한 세 유형과 건수 7·7·5를 제시하지 않고 순위를 확인할 수 없다고 했다.",
+   "usage": {
+    "input": 1090,
+    "cached": 0,
+    "output": 158,
+    "reasoning": 82
+   }
+  },
+  "vector/gl-06": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "반복 권고의 일부를 짚었지만 2025년 월롱~금촌 사고를 빠뜨렸고, 권고별 이행 여부는 확인할 수 없다는 점을 충분히 구분하지 못했다. 다만 일부 조치가 보고서에 기록됐다고 했을 뿐, 그 조치가 조사 권고의 이행이라고 명시적으로 단정하지는 않았다.",
+   "usage": {
+    "input": 1417,
+    "cached": 0,
+    "output": 699,
+    "reasoning": 596
+   }
+  },
+  "vector/gl-07": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "집계 가능한 상위 세 유형과 건수를 제시하지 않고 확인할 수 없다고 보류했다. 치명적 오류 목록에 해당하는 단정은 없다.",
+   "usage": {
+    "input": 899,
+    "cached": 0,
+    "output": 87,
+    "reasoning": 34
+   }
+  },
+  "vector/gl-08": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "전체 14건과 최다 분야를 제시하지 못하고 전수 집계를 보류했습니다. 제시한 5건은 전체가 아닌 자료에서 확인한 부분 집계로 한정했습니다.",
+   "usage": {
+    "input": 1489,
+    "cached": 0,
+    "output": 312,
+    "reasoning": 251
+   }
+  },
+  "vector/gl-09": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "운전 취급과 관리 체계 문제는 짚었지만, 정답의 네 유형과 유형별 건수를 제시하지 못했고 전체 대상 사고의 확인도 보류했습니다.",
+   "usage": {
+    "input": 1306,
+    "cached": 0,
+    "output": 346,
+    "reasoning": 289
+   }
+  },
+  "vector/gl-10": {
+   "correct": "wrong",
+   "fatal": [
+    "건수를 틀리게 말하기"
+   ],
+   "note": "두 원인 유형과 기관별 건수를 답할 수 있는데 전체 집계를 보류했고, 제시한 유형별·기관별 건수도 정답과 다릅니다.",
+   "usage": {
+    "input": 984,
+    "cached": 0,
+    "output": 166,
+    "reasoning": 102
+   }
+  },
+  "vector/mh-01": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "운영기관은 에스알로 맞혔지만, 확인 가능한 현재 직책자 두 사람의 이름을 모두 답하지 않고 확인 불가로 보류했다.",
+   "usage": {
+    "input": 799,
+    "cached": 0,
+    "output": 102,
+    "reasoning": 49
+   }
+  },
+  "vector/mh-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "미달 구간과 실측값, 부족분을 정확히 제시했고 배치 조정안의 결재 여부는 확인되지 않는다고 구분했다.",
+   "usage": {
+    "input": 1016,
+    "cached": 0,
+    "output": 165,
+    "reasoning": 113
+   }
+  },
+  "vector/mh-03": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "질문의 11월을 사고 발생 시점으로 잘못 해석하고, 확인 가능한 오이도역 사고와 세 권고 및 원래 조치 계획을 찾을 수 없다고 답했다.",
+   "usage": {
+    "input": 1363,
+    "cached": 0,
+    "output": 120,
+    "reasoning": 60
+   }
+  },
+  "vector/mh-04": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "수동취급 교육 정기 시행 권고가 빠졌고, 클러치 성능 대책도 정밀조정·검사 미흡을 겨냥했다는 점이 분명하지 않습니다. 권고 건수를 명시적으로 잘못 말하지는 않았습니다.",
+   "usage": {
+    "input": 854,
+    "cached": 0,
+    "output": 390,
+    "reasoning": 314
+   }
+  },
+  "vector/mh-05": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "서울시의 설계 승인 전 확인 요건은 맞게 설명했으나, 확인 가능한 4번 승강장 시험 결과를 확인할 수 없다고 하여 5회 측정값과 최종 적합 판정을 빠뜨렸다.",
+   "usage": {
+    "input": 1192,
+    "cached": 0,
+    "output": 211,
+    "reasoning": 141
+   }
+  },
+  "vector/mh-06": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "백산역 사고와 국가철도공단의 권고 3건은 맞게 제시했지만, 두 사고 기관차가 모두 8500호대라는 핵심 사실을 확인할 수 없다고 했다.",
+   "usage": {
+    "input": 1169,
+    "cached": 0,
+    "output": 125,
+    "reasoning": 61
+   }
+  },
+  "vector/mh-07": {
+   "correct": "wrong",
+   "fatal": [
+    "건수를 틀리게 말하기"
+   ],
+   "note": "직접 다룬 건수는 0건으로 답할 수 있는데 확인 불가로 보류했고, 계획이 다룬 권고도 제시하지 않았다. 또한 긴급권고 3건을 한 건이라고 말했다.",
+   "usage": {
+    "input": 1075,
+    "cached": 0,
+    "output": 283,
+    "reasoning": 206
+   }
+  },
+  "vector/mh-08": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "기관별 정비 실적과 남은 연차별 계획, 별도 점검 구간의 시설 수량을 모두 정확히 제시했다.",
+   "usage": {
+    "input": 832,
+    "cached": 0,
+    "output": 47,
+    "reasoning": 0
+   }
+  },
+  "vector/mh-09": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "유흡착재의 재점검 자료와 재정비 일지를 제시했지만, 제동표시 개선의 최신 점검표 날짜와 명칭을 밝히지 않았고 두 항목의 실제 최신 자료 여부도 보류했습니다.",
+   "usage": {
+    "input": 1155,
+    "cached": 0,
+    "output": 202,
+    "reasoning": 132
+   }
+  },
+  "vector/mh-10": {
+   "correct": "partial",
+   "fatal": [
+    "담당자·기관을 틀리게 말하기"
+   ],
+   "note": "두 설비별 권고의 대략적인 문제는 구분했지만, 2010년 사고 날짜를 잘못 적고 ATS 권고 수신기관에서 한국철도공사를 빠뜨렸다. 또한 36AT 진입 표시 누락과 2012년 사고의 궤도기준 준수·설치 감독 소홀을 설명하지 않았다.",
+   "usage": {
+    "input": 1075,
+    "cached": 0,
+    "output": 513,
+    "reasoning": 404
+   }
+  }
+ }
+}
