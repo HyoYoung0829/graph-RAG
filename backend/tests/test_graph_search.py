@@ -586,3 +586,29 @@ def test_drop_titles_keeps_lone_title_and_report_chunks():
                 "r": {"doc_no": "A", "text": "| 10-24 | 작업 |"}, "solo": {"doc_no": "B", "text": "점검표"}}
     runner = SimpleNamespace(internal=internal)
     assert drop_titles(runner, ["rep1", "t", "h", "r", "solo"]) == ["rep1", "h", "r", "solo"]
+
+
+def test_status_ignores_inspection_without_verdict():
+    from app.graph_search.temporal import status
+    plan = {"date": "2026-01-01", "kind": "plan", "verdict": None}
+    work = {"date": "2026-02-01", "kind": "maintenance", "verdict": None}
+    unread = {"date": "2026-03-01", "kind": "inspection", "verdict": None}
+    assert status([plan, work, unread]) == "작업 기록, 점검 전"     # 판정을 못 읽었다고 미흡으로 단정하지 않는다
+    assert status([plan, work, {**unread, "verdict": "미흡"}]) == "미흡 판정"
+    assert status([plan, work, {**unread, "verdict": "적합"}, {**unread, "date": "2026-04-01"}]).startswith("점검 적합")
+
+
+def test_followup_reload_stops_when_result_file_missing(monkeypatch, tmp_path):
+    import pytest
+    import app.followup.load as L
+    monkeypatch.setattr(L, "SCOPES", tmp_path / "missing_scope.jsonl")
+    with pytest.raises(SystemExit, match="missing_scope"):
+        L.require_results()
+    L.require_results(allow_old=True)   # 비교 실험은 명시적으로 켤 때만
+
+
+def test_verify_org_names_follow_graph_rules():
+    from app.verify.rules import _norm
+    assert _norm("건설교통부") == _norm("국토해양부") == "국토교통부"   # 그래프 적재(graph/orgs.py)와 같은 정식 이름
+    assert _norm("대구도시철도공사") == "대구교통공사"
+    assert _norm("공사") == "공사"   # 줄임말은 보고서의 '이하' 정의로 푼다

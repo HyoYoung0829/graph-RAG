@@ -26,8 +26,8 @@ import sys
 
 from ..ingest.stages.load import driver
 from .docs import embed_text, load_all
-from .link import Vectors, scoped
-from .parent import raw_links
+from .link import LINKS, Vectors, scoped
+from .parent import PARENTS, raw_links
 from .scope import SCOPES
 from .orgchart import build
 
@@ -38,6 +38,19 @@ REC_LINKS = """UNWIND $lk AS l MATCH (d:InternalDoc {doc_id: l.doc_id})
 FOLLOWS = """UNWIND $lk AS l MATCH (d:InternalDoc {doc_id: l.doc_id})
                      UNWIND l.follows AS f MATCH (p:InternalDoc {doc_id: f.doc_id})
                      MERGE (d)-[e:FOLLOWS]->(p) SET e.basis = f.basis"""
+
+
+def require_results(allow_old: bool = False) -> None:
+    """재적재에 쓰는 추출 결과 파일(권고 연결·앞 문서·권고 범위)이 모두 있는지 먼저 본다(2026-12-08, 외부 검토 지적 4).
+
+    앞 문서·권고 범위 파일이 없으면 parent·scope가 예전 연결(link-v1의 앞 문서, 규칙만의 범위)로 돌아가는데, 그 연결이
+    계획의 권고를 일지에 모두 퍼뜨린 적이 있다(vd-14). 기본 재적재는 멈추고, 예전 결과로 비교할 때만 --allow-old로 켠다.
+    """
+    need = [LINKS] + ([] if allow_old else [PARENTS, SCOPES])
+    missing = [str(p) for p in need if not p.exists()]
+    if missing:
+        raise SystemExit("재적재에 필요한 결과 파일이 없다(예전 연결로 돌아가지 않으려면 먼저 만든다. "
+                         "예전 결과로 비교하려면 --allow-old):\n  " + "\n  ".join(missing))
 
 
 def links_for(docs) -> dict[str, dict]:
@@ -73,7 +86,10 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--links-only", action="store_true")
-    if ap.parse_args().links_only:
+    ap.add_argument("--allow-old", action="store_true", help="앞 문서·권고 범위 결과 파일이 없으면 예전 연결로 넣는다(비교 실험용)")
+    args = ap.parse_args()
+    require_results(args.allow_old)
+    if args.links_only:
         relink()
         return
     docs = load_all()
@@ -88,7 +104,6 @@ def main() -> None:
         units, asg, issues = build([d for d in docs if d.source == "synthetic-v1"], places)
         from .orgchart import header
         with drv.session() as s:
-            s.run("MATCH (n) WHERE n.source STARTS WITH 'synthetic' DETACH DELETE n")
             s.run("CREATE CONSTRAINT internal_doc IF NOT EXISTS FOR (n:InternalDoc) REQUIRE n.doc_id IS UNIQUE")
             s.run("CREATE CONSTRAINT unit_key IF NOT EXISTS FOR (n:Unit) REQUIRE n.unit_key IS UNIQUE")
             s.run("CREATE CONSTRAINT person_key IF NOT EXISTS FOR (n:Person) REQUIRE n.person_key IS UNIQUE")
@@ -99,36 +114,41 @@ def main() -> None:
                              "verdict": d.verdict, "scope": d.scope, "org": org, "source": d.source, "file": d.file,
                              "chunks": [{"chunk_id": c["chunk_id"], "order": c["order"], "text": c["text"],
                                          "embedding": embs[c["chunk_id"]]} for c in d.chunks]})
-            s.run("""UNWIND $rows AS r
-                     CREATE (n:InternalDoc {doc_id: r.doc_id, doc_no: r.doc_no, date: r.date, kind: r.kind, title: r.title,
-                                            verdict: r.verdict, scope: r.scope, org: r.org, source: r.source, file: r.file})
-                     WITH n, r
-                     OPTIONAL MATCH (o:Organization {name: r.org})
-                     FOREACH (_ IN CASE WHEN o IS NULL THEN [] ELSE [1] END | MERGE (n)-[:BY]->(o))
-                     WITH n, r
-                     UNWIND r.chunks AS c
-                     CREATE (n)-[:HAS_CHUNK]->(:Chunk {chunk_id: c.chunk_id, text: c.text, order: c.order, kind: 'internal',
-                                                      source: r.source, page_start: null, embedding: c.embedding})""",
-                  rows=rows)
-            lk = [{"doc_id": k, "recs": v["recs"], "follows": v["follows"]} for k, v in links.items()]
-            s.run(REC_LINKS, lk=lk)
-            s.run(FOLLOWS, lk=lk)
-            s.run("""UNWIND $us AS u
-                     CREATE (n:Unit {unit_key: u.key, org: u.org, hq: u.hq, name: u.name, source: 'synthetic-v1'})
-                     WITH n, u OPTIONAL MATCH (o:Organization {name: u.org})
-                     FOREACH (_ IN CASE WHEN o IS NULL THEN [] ELSE [1] END | MERGE (n)-[:PART_OF]->(o))
-                     WITH n, u UNWIND u.covers AS p MATCH (pl:Place {name: p})
-                     MERGE (n)-[c:COVERS]->(pl) SET c.date = u.date, c.doc_id = u.doc_id""",
-                  us=[{"key": u.key, "org": u.org, "hq": u.hq, "name": u.name, "covers": u.covers,
-                       "date": next((a.date for a in asg if a.unit_key == u.key), None),
-                       "doc_id": next((a.doc_id for a in asg if a.unit_key == u.key), None)} for u in units.values()])
-            s.run("""UNWIND $asg AS a
-                     MERGE (p:Person {person_key: a.org + '|' + a.name})
-                       ON CREATE SET p.name = a.name, p.org = a.org, p.source = 'synthetic-v1'
-                     WITH p, a MATCH (u:Unit {unit_key: a.unit_key})
-                     CREATE (p)-[:ASSIGNED {role: a.role, title: a.title, date: a.date, doc_id: a.doc_id,
-                                            chunk_id: a.chunk_id, office: a.office, mobile: a.mobile, email: a.email}]->(u)""",
-                  asg=[a.__dict__ for a in asg])
+            # 지우기와 다시 만들기를 한 트랜잭션으로 한다(2026-12-08, 외부 검토 지적 3). 중간에 실패하면 모두 되돌아가
+            # 예전 합성 자료가 그대로 남는다. 입력(문서·임베딩·연결·조직)은 이 앞에서 모두 준비했다.
+            def tx(t):
+                t.run("MATCH (n) WHERE n.source STARTS WITH 'synthetic' DETACH DELETE n")
+                t.run("""UNWIND $rows AS r
+                         CREATE (n:InternalDoc {doc_id: r.doc_id, doc_no: r.doc_no, date: r.date, kind: r.kind, title: r.title,
+                                                verdict: r.verdict, scope: r.scope, org: r.org, source: r.source, file: r.file})
+                         WITH n, r
+                         OPTIONAL MATCH (o:Organization {name: r.org})
+                         FOREACH (_ IN CASE WHEN o IS NULL THEN [] ELSE [1] END | MERGE (n)-[:BY]->(o))
+                         WITH n, r
+                         UNWIND r.chunks AS c
+                         CREATE (n)-[:HAS_CHUNK]->(:Chunk {chunk_id: c.chunk_id, text: c.text, order: c.order, kind: 'internal',
+                                                          source: r.source, page_start: null, embedding: c.embedding})""",
+                      rows=rows)
+                lk = [{"doc_id": k, "recs": v["recs"], "follows": v["follows"]} for k, v in links.items()]
+                t.run(REC_LINKS, lk=lk)
+                t.run(FOLLOWS, lk=lk)
+                t.run("""UNWIND $us AS u
+                         CREATE (n:Unit {unit_key: u.key, org: u.org, hq: u.hq, name: u.name, source: 'synthetic-v1'})
+                         WITH n, u OPTIONAL MATCH (o:Organization {name: u.org})
+                         FOREACH (_ IN CASE WHEN o IS NULL THEN [] ELSE [1] END | MERGE (n)-[:PART_OF]->(o))
+                         WITH n, u UNWIND u.covers AS p MATCH (pl:Place {name: p})
+                         MERGE (n)-[c:COVERS]->(pl) SET c.date = u.date, c.doc_id = u.doc_id""",
+                      us=[{"key": u.key, "org": u.org, "hq": u.hq, "name": u.name, "covers": u.covers,
+                           "date": next((a.date for a in asg if a.unit_key == u.key), None),
+                           "doc_id": next((a.doc_id for a in asg if a.unit_key == u.key), None)} for u in units.values()])
+                t.run("""UNWIND $asg AS a
+                         MERGE (p:Person {person_key: a.org + '|' + a.name})
+                           ON CREATE SET p.name = a.name, p.org = a.org, p.source = 'synthetic-v1'
+                         WITH p, a MATCH (u:Unit {unit_key: a.unit_key})
+                         CREATE (p)-[:ASSIGNED {role: a.role, title: a.title, date: a.date, doc_id: a.doc_id,
+                                                chunk_id: a.chunk_id, office: a.office, mobile: a.mobile, email: a.email}]->(u)""",
+                      asg=[a.__dict__ for a in asg])
+            s.execute_write(tx)
             counts = s.run("""MATCH (n) WHERE n.source STARTS WITH 'synthetic'
                               RETURN n.source AS src, labels(n)[0] AS label, count(*) AS n ORDER BY src, label""").data()
             rels = s.run("""MATCH (a)-[r]->(b) WHERE a.source STARTS WITH 'synthetic'

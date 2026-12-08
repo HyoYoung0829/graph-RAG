@@ -52,11 +52,19 @@ UNCERTAIN_NOTE = ("'권고별 범위 미확인' 문서는 이 권고의 계획�
 SCOPE_NOTE = "점검 적합은 점검표의 점검 대상 범위만 이행이 확인됐다는 뜻이다. 권고 전체의 이행 완료로 읽지 않는다"
 
 
+VERDICTS = ("적합", "미흡")
+NO_VERDICT_NOTE = "판정을 읽지 못한 점검표는 적합·미흡 어느 쪽으로도 세지 않고 상태 판단에서 뺐다(원문 확인 필요)"
+
+
 def status(timeline: list[dict]) -> str:
-    """날짜순 문서 목록 → 상태. 순수 함수라 그래프 없이 시험한다."""
+    """날짜순 문서 목록 → 상태. 순수 함수라 그래프 없이 시험한다.
+
+    점검표는 판정이 '적합'·'미흡'으로 읽힌 것만 상태를 정한다. 판정을 읽지 못한 점검표(verdict 없음)를 미흡으로
+    단정하지 않는다(2026-12-08, 외부 검토 지적 1). 그런 점검표는 없는 것처럼 보고 rec_status가 메모를 단다.
+    """
     if not timeline:
         return "기록 없음"
-    insp = [d for d in timeline if d["kind"] == "inspection"]
+    insp = [d for d in timeline if d["kind"] == "inspection" and d.get("verdict") in VERDICTS]
     if not insp:
         if any(d["kind"] == "maintenance" for d in timeline):
             return "작업 기록, 점검 전"
@@ -123,6 +131,8 @@ def rec_status(drv, recs: list[str] | None = None, reports: list[str] | None = N
         notes.append(SCOPE_NOTE)
     if any(t["uncertain"] for c in out for t in c.data["timeline"]):
         notes.append(UNCERTAIN_NOTE)
+    if any(t["kind"] == "inspection" and t.get("verdict") not in VERDICTS for c in out for t in c.data["timeline"]):
+        notes.append(NO_VERDICT_NOTE)
     if all(c.data["status"] == "기록 없음" for c in out):
         notes.append("권고를 다룬 사내 문서가 없다")
     return BranchResult("temporal", out, notes)
@@ -141,9 +151,10 @@ RETURN pl.name AS place, u.unit_key AS unit, u.name AS unit_name, u.hq AS hq, u.
        last.a.email AS email
 ORDER BY place, unit_name, role
 """
+# 휴대전화만 적힌 연락처도 찾는다(2026-12-08, 외부 검토 지적 8). 담당자가 몇 명뿐이라 사람마다 한 번 묻는 것은 그대로 둔다.
 CONTACT = """
 MATCH (p:Person {person_key: $person})-[a:ASSIGNED]->(:Unit)
-WHERE ($as_of IS NULL OR a.date <= $as_of) AND (a.office IS NOT NULL OR a.email IS NOT NULL)
+WHERE ($as_of IS NULL OR a.date <= $as_of) AND (a.office IS NOT NULL OR a.mobile IS NOT NULL OR a.email IS NOT NULL)
 RETURN a.office AS office, a.mobile AS mobile, a.email AS email, a.date AS date, a.chunk_id AS chunk
 ORDER BY a.date DESC LIMIT 1
 """

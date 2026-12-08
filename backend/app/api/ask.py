@@ -43,18 +43,31 @@ class AskService:
         self.drv = drv
         self.lock = threading.Lock()
         self.runner: Runner | None = None
+        self.stamp: tuple | None = None
+
+    def data_stamp(self) -> tuple:
+        """그래프에 든 자료의 수(보고서·사내 문서·조각·권고). 준비한 뒤 자료를 다시 넣어 수가 바뀌면 다시 준비한다
+        (2026-12-08, 외부 검토 지적 2). 같은 수로 내용만 바꾼 재적재는 잡지 못하므로, 그때는 서버를 다시 켠다(README)."""
+        with self.drv.session() as s:
+            return tuple(s.run(f"MATCH (n:{label}) RETURN count(n) AS n").single()["n"]
+                         for label in ("Report", "InternalDoc", "Chunk", "Recommendation"))
+
+    def reset(self) -> None:
+        """준비한 목록(보고서·사내 문서·조각·기관)을 버린다. 다음 질문에서 DB를 다시 읽는다."""
+        self.runner, self.stamp = None, None
 
     def _ready(self) -> None:
         """첫 질문 때 한 번 준비한다. 모두 지역 변수로 만든 뒤 runner를 마지막에 넣는다. 중간에 실패하면(임베딩 서버가
         안 뜸 등) runner가 None으로 남아 다음 질문에서 처음부터 다시 준비한다(반쯤 준비된 상태로 굳지 않는다)."""
-        if self.runner is not None:
+        stamp = self.data_stamp()
+        if self.runner is not None and stamp == self.stamp:
             return
         runner = Runner(self.drv, Retriever(self.drv))
         router = Router()
         gen = generator("codex")
         published = published_dates()
         self.router, self.gen, self.published = router, gen, published
-        self.runner = runner
+        self.runner, self.stamp = runner, stamp
 
     def _evidence(self, ev: list[P.Evidence]) -> list[S.Evidence]:
         out = []

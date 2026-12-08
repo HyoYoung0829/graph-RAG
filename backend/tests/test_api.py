@@ -128,6 +128,7 @@ def test_aggregate_branch_passes_cause_kind(monkeypatch):
 def test_ready_failure_leaves_service_retryable(monkeypatch):
     import app.api.ask as A
     svc = A.AskService(None)
+    svc.data_stamp = lambda: (1, 1, 1, 1)
     calls = []
 
     def broken_router():
@@ -142,6 +143,21 @@ def test_ready_failure_leaves_service_retryable(monkeypatch):
         except RuntimeError:
             pass
     assert svc.runner is None and len(calls) == 2   # 반쯤 준비된 채 굳지 않고 다시 시도한다
+
+
+def test_ready_reloads_when_data_counts_change(monkeypatch):
+    import app.api.ask as A
+    svc = A.AskService(None)
+    stamps, built = iter([(1, 1, 1, 1), (1, 1, 1, 1), (1, 2, 3, 1)]), []
+    svc.data_stamp = lambda: next(stamps)
+    monkeypatch.setattr(A, "Runner", lambda drv, ret: built.append(1) or object())
+    monkeypatch.setattr(A, "Retriever", lambda drv: None)
+    monkeypatch.setattr(A, "Router", lambda: None)
+    monkeypatch.setattr(A, "generator", lambda name: None)
+    monkeypatch.setattr(A, "published_dates", lambda: {})
+    for _ in range(3):
+        svc._ready()
+    assert len(built) == 2   # 같은 수면 다시 쓰고, 사내 문서·조각 수가 바뀌면 다시 준비한다
 
 
 def test_cache_write_is_atomic(tmp_path):
