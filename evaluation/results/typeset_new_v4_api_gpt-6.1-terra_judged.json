@@ -1,0 +1,211 @@
+{
+ "judge": "gpt-6.1-terra (OpenAI API, effort medium), judge-v1",
+ "generator_differs": true,
+ "gold": "rail_typeset_new.jsonl",
+ "blind": "방식 이름·시스템 내부를 보이지 않고 항목마다 따로 불렀다",
+ "items": {
+  "graph_auto/nag-01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "노선별 건수와 사고 구간을 모두 정확히 제시했고, 경부선이 더 많다는 판단도 맞습니다.",
+   "usage": {
+    "input": 748,
+    "cached": 0,
+    "output": 70,
+    "reasoning": 24
+   }
+  },
+  "graph_auto/nag-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "전체 4건과 기관별 한국철도공사 2건, 국가철도공단 4건을 정확히 제시했다. 보고서 원문 근거의 확인 한계를 별도로 밝힌 것도 건수 답변과 모순되지 않는다.",
+   "usage": {
+    "input": 1105,
+    "cached": 0,
+    "output": 317,
+    "reasoning": 244
+   }
+  },
+  "graph_auto/nag-03": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "총 4건과 사고별 권고 조치를 모두 맞게 제시했다. 서울메트로는 당시 기관명으로, 서울교통공사의 전신이다.",
+   "usage": {
+    "input": 991,
+    "cached": 0,
+    "output": 352,
+    "reasoning": 298
+   }
+  },
+  "graph_auto/nag-04": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "운영기관별 건수와 최다 기관, 해당 사고 사례를 모두 정답과 일치하게 제시했습니다.",
+   "usage": {
+    "input": 805,
+    "cached": 0,
+    "output": 41,
+    "reasoning": 0
+   }
+  },
+  "graph_auto/nag-05": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "총 3건과 장애·사상·탈선별 사례를 정답과 일치하게 제시했다.",
+   "usage": {
+    "input": 929,
+    "cached": 0,
+    "output": 93,
+    "reasoning": 51
+   }
+  },
+  "graph_auto/ncn-01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "범내골역과 시청역 화재 2건을 모두 제시하고 권고 대상 조건도 정확히 설명했다.",
+   "usage": {
+    "input": 704,
+    "cached": 0,
+    "output": 43,
+    "reasoning": 0
+   }
+  },
+  "graph_auto/ncn-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "조건에 맞는 두 사고를 모두 정확히 제시했다.",
+   "usage": {
+    "input": 782,
+    "cached": 0,
+    "output": 57,
+    "reasoning": 26
+   }
+  },
+  "graph_auto/ncn-03": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "조건에 해당하는 사고 3건과 건수를 모두 정확히 제시했다.",
+   "usage": {
+    "input": 1106,
+    "cached": 0,
+    "output": 530,
+    "reasoning": 495
+   }
+  },
+  "graph_auto/ncn-04": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "조건에 맞는 두 탈선사고를 모두 제시했으며, 추가 사례나 잘못된 건수는 없다.",
+   "usage": {
+    "input": 787,
+    "cached": 0,
+    "output": 91,
+    "reasoning": 47
+   }
+  },
+  "graph_auto/ncn-05": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "조건에 맞는 두 사고를 모두 제시하고 폭우, 비탈면 붕괴, 차량 문제 및 국가철도공단 권고를 구분했다.",
+   "usage": {
+    "input": 946,
+    "cached": 0,
+    "output": 87,
+    "reasoning": 34
+   }
+  },
+  "graph_auto/ngl-01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "전체 11건과 세 주원인 유형의 건수를 모두 맞췄고, 각 유형의 사례도 제시했다. 유형별 건수가 중복 집계될 수 있다는 점도 설명했다.",
+   "usage": {
+    "input": 1144,
+    "cached": 0,
+    "output": 220,
+    "reasoning": 158
+   }
+  },
+  "graph_auto/ngl-02": {
+   "correct": "wrong",
+   "fatal": [
+    "건수를 틀리게 말하기"
+   ],
+   "note": "대상 사고는 5건이고 두 주제의 권고는 각각 4건인데, 모두 잘못된 건수를 제시했다. 삭정·교체 권고 사례인 오산~송탄역 사고도 빠졌다.",
+   "usage": {
+    "input": 1221,
+    "cached": 0,
+    "output": 127,
+    "reasoning": 49
+   }
+  },
+  "graph_auto/ngl-03": {
+   "correct": "wrong",
+   "fatal": [
+    "건수를 틀리게 말하기",
+    "조건에 맞지 않는 사고·권고를 넣기"
+   ],
+   "note": "두 대책의 건수를 모두 틀렸고, 탈선 자체가 아닌 일반 이상 감지 후 정지 교육 권고를 집계에 포함했다. 또한 제공 자료로 확인할 수 없는 용산역의 정비 및 점검 기록을 확인된 사실처럼 제시했다.",
+   "usage": {
+    "input": 1537,
+    "cached": 0,
+    "output": 503,
+    "reasoning": 403
+   }
+  },
+  "graph_auto/nmh-01": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "경보 수신 결과, 확대 설치 여부의 불확실성, 코레일 계획은 맞게 설명했지만 공단이 시범구간 2곳에 감지기를 설치했다는 사실이 빠졌습니다.",
+   "usage": {
+    "input": 1286,
+    "cached": 0,
+    "output": 101,
+    "reasoning": 36
+   }
+  },
+  "graph_auto/nmh-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "그리스 주입량 부족과 권고 내용, 후속 계량·확인 절차 및 A·B차의 좌우 계량값을 모두 맞게 제시했습니다.",
+   "usage": {
+    "input": 1246,
+    "cached": 0,
+    "output": 135,
+    "reasoning": 79
+   }
+  },
+  "graph_auto/nmh-03": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "매뉴얼 개정과 합동훈련 완료 여부를 확인할 수 없다는 판단과 훈련 계획은 맞다. 다만 실제 점검의 화재감지·경보, 자동소화 회로, 온도 표시·냉각팬 및 충돌 후 검수 등 구체적 항목과 담당 부서를 빠뜨렸다.",
+   "usage": {
+    "input": 1293,
+    "cached": 0,
+    "output": 210,
+    "reasoning": 117
+   }
+  },
+  "graph_auto/nmh-04": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "사고 건수와 두 사고의 구간별 권고 내용을 모두 정확히 제시했다.",
+   "usage": {
+    "input": 890,
+    "cached": 0,
+    "output": 36,
+    "reasoning": 0
+   }
+  },
+  "graph_auto/nmh-05": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "권고 수신 기관과 두 역장, 관할 시설사업소 소장을 모두 맞게 제시했다. 한국철도시설공단은 국가철도공단의 과거 명칭이다.",
+   "usage": {
+    "input": 808,
+    "cached": 0,
+    "output": 106,
+    "reasoning": 46
+   }
+  }
+ }
+}

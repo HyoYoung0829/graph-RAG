@@ -14,7 +14,7 @@ from . import schemas as S
 
 SCORE = {"correct": 1.0, "partial": 0.5, "wrong": 0.0}
 TYPESET = ROOT / "evaluation/datasets/rail_typeset_v1.jsonl"
-TYPESETS = {p.name: p for p in (TYPESET, ROOT / "evaluation/datasets/rail_typeset_new.jsonl")}   # 유형별 평가 질문(typeset/finalize.py). 결과 config.dataset이 이 이름이다
+TYPESETS = {p.name: p for p in (TYPESET, ROOT / "evaluation/datasets/rail_typeset_new.jsonl", ROOT / "evaluation/datasets/rail_typeset_new2.jsonl")}   # 유형별 평가 질문(typeset/finalize.py). 결과 config.dataset이 이 이름이다
 JUDGES = ("gpt-6.2-sol", "gpt-6-sol", "gpt-6.1-terra")
 
 # 탭에 보일 평가. 위에서부터 먼저 보일 순서. 화면은 면접관·처음 보는 사람이 읽는다: 무엇을 알고 싶었나, 무엇을 비교했나,
@@ -36,54 +36,17 @@ TYPES = [
 ]
 
 RUNS: dict[str, dict] = {
-    "typeset_new": {
-        "title": "기존 RAG가 약한 질문에서 그래프 RAG가 나은가",
-        "conclusion": "처음 보는 질문 18개에서 그래프 RAG 72점, 일반 RAG 28점. 네 유형 모두 그래프 RAG가 앞섰고, 집계와 전체 요약에서 차이가 가장 컸다.",
+    # 2026-12-09: 탭은 '단계별 기술 선택과 근거' 다음에 마지막 비교 하나만 보인다. 개선 전·후 회차(typeset_v1_base·v2·v5, typeset_new·
+    # new_v5)와 이전 업무 상황 21문항 결과는 파일과 docs/research/type_eval_design.md에만 둔다.
+    "typeset_new2": {
+        "title": "일반 RAG가 약한 질문에서 그래프 RAG가 나은가",
+        "conclusion": "처음 보는 질문 16개에서 그래프 RAG 63점, 일반 RAG 38점. 조건을 여러 개 거는 질문(75 대 13)과 집계·전체 요약에서 "
+                      "크게 앞섰다. 여러 단계 연결은 일반 RAG와 비슷했다(40 대 50): 사내 후속 문서의 세부(목표일·담당자)를 근거에 싣지 못했다.",
         "goal": "일반 RAG가 약하다고 알려진 네 가지 질문 유형에서, 그래프를 쓰면 실제로 더 정확하게 답하는지 확인한다.",
         "compare": [GENERAL_RAG, GRAPH_RAG],
-        "questions": "철도사고 조사보고서 142건과 사내 후속 문서로 답할 수 있는 질문 18개. 시스템 구조를 모르는 별도 모델이 썼고, "
-                     "다른 모델이 정답을 따로 써서 핵심이 맞는 질문만 남겼다. 시스템을 고칠 때는 쓰지 않은 새 질문이다.",
+        "questions": "철도사고 조사보고서 142건과 사내 후속 문서로 답할 수 있는 질문 16개. 시스템 구조를 모르는 별도 모델이 썼고, "
+                     "다른 모델이 정답을 따로 써서 핵심이 맞는 질문만 남겼다. 시스템을 고칠 때 한 번도 쓰지 않은 질문이다.",
         "types": TYPES,
-        "scoring": SCORING,
-    },
-    "typeset_v2": {
-        "title": "개선 후: 같은 40문항",
-        "conclusion": "그래프 RAG 45점 → 81점. 실패 원인(두 사고 중 하나만 찾기, 원인 종류 잘못 읽기, 근거가 부족한 집계)을 고친 결과다.",
-        "goal": "처음 40문항에서 틀린 이유를 찾아 고친 뒤 같은 질문으로 다시 잰다. 처음 보는 질문으로 잰 결과는 맨 위 평가다.",
-        "compare": [GENERAL_RAG, GRAPH_RAG],
-        "questions": "네 유형 10개씩 40문항. 질문 작성 방식은 맨 위 평가와 같다.",
-        "types": TYPES,
-        "scoring": SCORING,
-    },
-    "typeset_v1_base": {
-        "title": "개선 전: 40문항 첫 측정",
-        "conclusion": "그래프 RAG 45점, 일반 RAG 29점. 전체 요약은 그래프 RAG도 0점이었다.",
-        "goal": "네 유형 질문을 처음 만들어, 고치기 전의 실력을 잰다.",
-        "compare": [GENERAL_RAG, GRAPH_RAG],
-        "questions": "네 유형 10개씩 40문항.",
-        "types": TYPES,
-        "scoring": SCORING,
-    },
-    "final_api_route": {
-        "title": "업무 상황 21문항: 그래프 RAG와 일반 RAG (이전 버전)",
-        "conclusion": "그래프 RAG 62점, 일반 RAG 45점. 유형별 평가 전의 시스템으로 잰 결과다.",
-        "goal": "새 사고 대응·장치 도입 검토·안전회의 준비라는 세 업무 상황에서 쓸 만한지 본다.",
-        "compare": [GENERAL_RAG, GRAPH_RAG,
-                    ("그래프 RAG (사람이 경로 지정)", "질문마다 어떤 연결을 따라갈지 사람이 정해 준 경우. 모델이 고르는 방식의 상한을 보려고 넣었다.")],
-        "questions": "세 업무 상황의 대화형 질문 21개. 앞 질문을 이어받는 질문과 자료가 없어 답하면 안 되는 질문이 섞여 있다.",
-        "types": [],
-        "scoring": SCORING,
-    },
-    "final_api_baseline": {
-        "title": "업무 상황 21문항: 검색 방법만 바꾼 기준선",
-        "conclusion": "그래프 없이 검색 방법만 바꾸면 57~64점에서 거의 차이가 없다. 정답 근거를 직접 줘도 74점이다.",
-        "goal": "그래프 없이 검색 방법만 바꿨을 때 얼마나 달라지는지, 검색이 완벽하면 어디까지 가는지 본다.",
-        "compare": [("낱말 검색", "질문의 낱말이 많이 겹치는 문서 조각을 찾는다(BM25)."),
-                    ("일반 RAG", "질문과 뜻이 비슷한 문서 조각을 찾는다."),
-                    ("낱말+뜻 검색", "두 검색 결과를 섞는다."),
-                    ("정답 근거 제공", "정답 근거 조각을 직접 준다. 검색이 완벽할 때의 상한이다.")],
-        "questions": "위와 같은 업무 상황 21문항. 실제 보고서만 쓴다.",
-        "types": [],
         "scoring": SCORING,
     },
 }

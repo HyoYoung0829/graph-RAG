@@ -21,7 +21,7 @@ export function verdictOf(item: { judgement: Judgement | null }): Verdict {
 
 /** 질문 ID 앞부분(s1-3 → s1, mh-04 → mh). 형식이 다르면 '기타'. */
 export function scenarioOf(questionId: string) {
-  const m = /^(s\d+)-/.exec(questionId) ?? /^n?(mh|gl|ag|cn)-/.exec(questionId);
+  const m = /^(s\d+)-/.exec(questionId) ?? /^[nx]?(mh|gl|ag|cn)-/.exec(questionId);
   return m?.[1] ?? "기타";
 }
 

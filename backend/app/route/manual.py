@@ -115,6 +115,26 @@ class Runner:
         cands = lk.break_ties(self.drv, cands, text, self.vec.embedder, as_of)
         return linked, cands, missing
 
+    def year_starts(self, question: str, as_of: str) -> list[str]:
+        """질문이 연도를 붙인 사고 여럿을 나열하면("2016년 영동선 … 탈선과 2023년 경부선 … 탈선") 연도마다 잘라 따로 찾는다.
+
+        2026-12-09(확인용 nag-02): 통째로 찾으면 장소가 같은 다른 해 사고(2016년 신탄진~매포 화물)까지 같은 점수로 묶여
+        첫 사고 하나만 출발점이 됐다. 조각마다 그 해에 일어나고 장소가 맞은 1순위 후보만 쓴다. 기간("2010년부터 2016년까지")은 뺀다.
+        """
+        if RANGE.search(question):
+            return []
+        marks = list(YEAR.finditer(question))
+        if len(marks) < 2:
+            return []
+        out = []
+        for m, nxt in zip(marks, marks[1:] + [None]):
+            seg = question[m.start(): nxt.start() if nxt else len(question)]
+            _, cands, missing = self.seed(seg, as_of)
+            hit = next((c for c in cands[:3] if not missing and c.get("places") and str(c.get("date", "")).startswith(m.group(1))), None)
+            if hit and hit["incident"] not in out:
+                out.append(hit["incident"])
+        return out if len(out) > 1 else []
+
     def anchor(self, linked: lk.Linked, cands: list[dict], missing: bool, query: str | None,
                as_of: str) -> tuple[dict | None, list[str]]:
         """권고 가지의 사내 문서 출발점(link-v5) → (출발점, 근거 메모).
@@ -281,7 +301,8 @@ class Runner:
                 report_notes = doc_notes + report_notes
             if missing or not cands:
                 return BranchResult(name, [], ["질문의 사고는 기준일에 그래프에 없다(대상 사고 없음)"] + report_notes), trace
-            start = by_report if len(by_report) > 1 else starts(cands, query)
+            start = by_report if len(by_report) > 1 else (self.year_starts(item.get("question") or "", as_of)
+                                                          or starts(cands, query))
             if name == "recs_seed":
                 recs = sorted({p["path"][2]["key"] for p in expand(self.drv, start, "recs", as_of)})
                 trace["recs"] = recs
@@ -292,6 +313,14 @@ class Runner:
                     start = start + [comp["incident"]]
                     trace["companion"] = comp["incident"]
                 res = from_paths(expand(self.drv, start, name.split(":")[1], as_of))
+                if name in ("metapath:recs", "metapath:rec_causes"):
+                    # 2026-12-09(확인용 nag-02): 경로 줄에는 권고가 겨냥한 원인이 주원인인지 없어 "주원인에 직접 연결된 권고"를
+                    # 잘못 셌다. 출발 사고마다 원인 번호와 권고별 연결 원인을 한 줄로 더한다(집계 가지와 같은 줄).
+                    reps = [k for k, v in self.reports.items() if v["inc"] in start and (v["pub"] or "9999") <= as_of]
+                    if reps and not any(c.kind == "Incident" for c in res.candidates):
+                        res.candidates += incident_details(self.drv, reps)
+                        res.notes.append("출발 사고마다 원인(주원인·기여요인)과 권고별로 조사보고서가 연결한 원인을 한 줄씩 더했다. "
+                                         "권고가 어느 원인을 겨냥했는지는 이 줄의 [연결 원인]을 따른다")
                 if comp:
                     res.notes.append(f"질문이 구분해 달라고 한 다른 사고 {comp['incident']}({comp['date']} {comp['title']})도 "
                                      f"함께 따라갔다. 출발 사고 {start[0]}와 섞지 않는다")
@@ -325,6 +354,11 @@ class Runner:
                 basis = {"accident": "사고 발생일", "published": "보고서 공개일"}.get(cond.get("date_basis"), "기준 미정")
                 notes.append(f"건수·기간 기준: {basis} {cond.get('date_from') or '처음'} ~ {cond.get('date_to') or '기준일'}")
             notes += subset_notes(t.get("subsets"), target)   # 둘째 수: 따로 조회한 집합(첫째 수를 옮겨 쓰지 않음)
+            kw = [f"{k}={cond[k]}" for k in ("cause_keywords", "rec_keywords") if cond.get(k)] +                  [f"하위 집계 {sub['label']}: {sub['conditions'][k]}" for sub in t.get("subsets") or []
+                  for k in ("cause_keywords", "rec_keywords") if (sub.get("conditions") or {}).get(k)]
+            if kw:   # 2026-12-09(확인용 ngl-02·03): 낱말 조건은 후보다. 낱말이 들어 있어도 주제가 아닌 것, 다른 말로 쓴 것이 있다
+                notes.append(f"낱말 조건({'; '.join(kw)})으로 고른 집합은 후보다. 각 권고·원인 글을 읽고 질문의 주제를 직접 다룬 것만 "
+                             "골라 세고, 고른 기준을 답에 밝힌다. 후보 수를 그대로 답의 건수로 쓰지 않는다")
             if name == "aggregate":
                 reports = sorted(ids_in(t["rows"], "reports"))
                 trace["reports"] = reports
@@ -332,7 +366,9 @@ class Runner:
                     return BranchResult("aggregate", [], notes + ["조건에 맞는 보고서 없음"]), trace
                 # 원인 집계는 조건 칸의 원인 종류를 따른다(all이면 모든 종류, 기여요인이면 기여요인만, 그 밖에는 주원인. build_cypher와 같은 규칙)
                 ck = cond.get("cause_kind")
-                kind = ({"all": None, "기여요인": "기여요인"}.get(ck, "주원인")) if target == "causes" else None
+                # 2026-12-09(확인용 ngl-01): 사고 집합(incidents)이어도 질문이 주원인을 말했으면 원인 유형 줄을 주원인으로 센다.
+                # 예전에는 causes가 아닐 때 모든 종류를 세어 "주원인으로 가장 자주 지목된 문제"에 기여요인이 섞였다.
+                kind = {"all": None, "기여요인": "기여요인"}.get(ck, "주원인") if (target == "causes" or ck in ("주원인", "기여요인")) else None
                 # 2026-12-08: 원인을 물으면 원인 유형 묶음을 맨 앞에 둔다. 예전에는 사고 종류·노선 묶음 뒤에 있어
                 # 사고 141건 집계에서 근거 글 길이 한도에 걸려 원인 유형이 통째로 잘렸다(유형별 평가 gl-01).
                 dims = AGG_DIMS_CAUSES if target == "causes" else AGG_DIMS
@@ -340,12 +376,29 @@ class Runner:
                 if target == "recs":   # 권고를 물으면 권고 하나하나(글·받은 기관·긴급)를 싣는다(ag-03·07)
                     recs = sorted(ids_in(t["rows"], "recs"))
                     trace["recs"] = recs
-                    res.candidates = rec_list(self.drv, recs) + res.candidates
-                    notes.append(f"조건에 맞는 권고 {len(recs)}건(권고 하나를 한 건으로 셈, 여러 기관이 함께 받아도 한 건)")
+                    # 2026-12-09(확인용 ngl-03): 주제별로 따로 센 둘째 집합의 권고도 글을 싣는다. 번호만 있으면 대표 사례를 못 댔다
+                    sub_recs = sorted({x for sub in t.get("subsets") or [] if sub.get("status") == "ok"
+                                       for x in ids_in(sub["rows"], "recs")} - set(recs))
+                    trace["recs"] = recs
+                    res.candidates = rec_list(self.drv, recs + sub_recs[:SUB_RECS]) + res.candidates
+                    notes.append(f"조건에 맞는 권고 {len(recs)}건(권고 하나를 한 건으로 셈, 여러 기관이 함께 받아도 한 건)"
+                                 + (". 하위 집계의 권고도 아래 목록에 함께 적었다(건수는 하위 집계 줄을 따른다)" if sub_recs else ""))
                 if len({self.report_incident.get(r, r) for r in reports}) <= DETAIL_MAX:
                     res.candidates += incident_details(self.drv, reports)
                     notes.append("집합이 작아 사고마다 원인(주원인·기여요인, 유형)과 권고(긴급 여부, 받은 기관)를 아래에 모두 적었다. "
                                  "조건에 맞는 사고·권고를 고르거나 다시 셀 때는 이 목록을 따른다")
+                if target == "causes":
+                    # 2026-12-09(gl-02): "전체 조사 사례"를 물었는데 원인이 있는 보고서 수(111)를 전체(142)로 답했다.
+                    # 같은 조건에서 원인을 따지지 않은 사고 수를 함께 적는다.
+                    allc = execute(self.drv, *build_cypher({**cond, "target": "incidents", "cause_kind": None},
+                                                          item.get("as_of")), max_rows=SLOT_ROWS)
+                    if allc.get("status") == "ok":
+                        n_all = len(ids_in(allc["rows"], "incidents"))
+                        n_hit = len({self.report_incident.get(r, r) for r in reports})
+                        notes.append(f"같은 조건의 전체 사고는 {n_all}건이고, 그중 이 종류의 원인이 기록된 사고가 {n_hit}건이다. "
+                                     "'전체 사례'의 수를 물으면 전체 사고 수를 쓴다")
+                if target != "causes" and kind:
+                    notes.append(f"원인 유형 줄은 {kind}만 셌다")
                 if target == "causes" and kind is None:
                     notes.append("원인은 주원인과 기여요인을 함께 셌다")
                 elif target == "causes":
@@ -383,6 +436,8 @@ class Runner:
         return [ev[c] for c in ids if c in ev]
 
 
+YEAR = re.compile(r"(?<!\d)((?:19|20)\d{2})년")
+RANGE = re.compile(r"(?<!\d)(?:19|20)\d{2}년\s*(?:부터|~|-|에서|이후|까지)")
 MANY = re.compile(r"각각|두 사고|세 사고|양쪽|어느 쪽|어느 사고|사례 중|하고\s|랑\s")
 
 
@@ -440,6 +495,7 @@ def shared_name(f: str) -> str:
 
 
 DOC_WHOLE = 3500   # 사내 문서가 이 글자 수 이하면 문서 전체를 근거 하나로 싣는다
+SUB_RECS = 30   # 둘째 집합 권고를 글과 함께 싣는 최대 수
 DETAIL_MAX = 15   # 집계 집합의 사고가 이 수 이하면 사고마다 원인·권고를 싣는다
 
 DETAIL = """
@@ -447,13 +503,16 @@ MATCH (r:Report)-[:ABOUT]->(i:Incident) WHERE r.report_id IN $reports
 OPTIONAL MATCH (r)-[:FOUND_CAUSE]->(c:Cause)
 OPTIONAL MATCH (c)-[:OF_TYPE]->(t:CauseType)
 WITH r, i, c, collect(DISTINCT t.name) AS types
+ORDER BY c.cause_id
 WITH r, i, collect(CASE WHEN c IS NULL THEN NULL ELSE
-       {kind: c.kind, types: types, name: coalesce(c.short_name, left(c.text, 60))} END) AS causes
+       {id: c.cause_id, kind: c.kind, types: types, name: coalesce(c.short_name, left(c.text, 60))} END) AS causes
 OPTIONAL MATCH (r)-[:ISSUED]->(x:Recommendation)
 OPTIONAL MATCH (x)-[:TO]->(o:Organization)
-WITH r, i, causes, x, collect(DISTINCT o.name) AS orgs
+OPTIONAL MATCH (x)-[:ADDRESSES]->(ac:Cause)
+WITH r, i, causes, x, collect(DISTINCT o.name) AS orgs, collect(DISTINCT ac.cause_id) AS targets
+ORDER BY x.rec_id
 WITH r, i, causes, collect(CASE WHEN x IS NULL THEN NULL ELSE
-       {urgent: x.urgent, orgs: orgs, name: coalesce(x.short_name, left(x.text, 70))} END) AS recs
+       {urgent: x.urgent, orgs: orgs, targets: targets, name: coalesce(x.short_name, left(x.text, 70))} END) AS recs
 RETURN i.incident_id AS incident, i.accident_date AS date, i.title AS title, i.operator AS operator,
        r.report_id AS report, causes, recs
 ORDER BY date"""
@@ -473,8 +532,23 @@ def incident_details(drv, reports: list[str]) -> list:
 
 
 def detail_line(d: dict) -> str:
-    causes = "; ".join(f"({c['kind']}·{'/'.join(c['types']) or '유형 없음'}) {c['name']}" for c in d["causes"]) or "원인 기록 없음"
-    recs = "; ".join(f"{'[긴급] ' if r['urgent'] is True else ''}→ {', '.join(r['orgs']) or '받은 기관 기록 없음'}: {r['name']}"
+    """사고 한 줄. 원인에 번호(원인1…)를 달고, 권고마다 조사보고서가 그 권고를 연결한 원인 번호를 적는다.
+
+    2026-12-09(확인용 nag-02·ncn-03·04): "주원인에 직접 연결된 권고", "원인과 연결되지 않은 긴급권고"를 묻는데
+    권고→원인 연결(ADDRESSES)이 결과에 없어 답 모델이 권고 글을 읽고 짐작하거나 보류했다.
+    """
+    num = {c["id"]: n for n, c in enumerate(d["causes"], 1)}
+    causes = "; ".join(f"원인{n} ({c['kind']}·{'/'.join(c['types']) or '유형 없음'}) {c['name']}"
+                       for n, c in enumerate(d["causes"], 1)) or "원인 기록 없음"
+
+    def target(r) -> str:
+        hit = sorted(num[t] for t in r.get("targets") or [] if t in num)
+        if not hit:
+            return " [연결된 원인 없음]"
+        kinds = {d["causes"][h - 1]["kind"] for h in hit}
+        return f" [연결 원인: {', '.join(f'원인{h}' for h in hit)} ({'·'.join(sorted(kinds))})]"
+
+    recs = "; ".join(f"{'[긴급] ' if r['urgent'] is True else ''}→ {', '.join(r['orgs']) or '받은 기관 기록 없음'}: {r['name']}{target(r)}"
                      for r in d["recs"]) or "권고 없음"
     urgent = sum(r["urgent"] is True for r in d["recs"])
     return (f"- 사고 {d['incident']} {d['date']} {d['title']} [운영 {d['operator'] or '-'}] | 원인: {causes} | "

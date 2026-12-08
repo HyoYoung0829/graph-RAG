@@ -343,6 +343,29 @@ class EvaluationDesign(BaseModel):
     scoring: str = Field(description="어떻게 채점했나")
 
 
+class DecisionOption(BaseModel):
+    name: str = Field(description="선택지 이름")
+    value: float = Field(description="막대 길이에 쓰는 값")
+    display: str = Field(description="화면에 쓰는 값(단위 포함)")
+    chosen: bool = Field(description="이 선택지를 골랐나")
+    note: str = Field(description="한 줄 설명(왜 골랐나·왜 안 골랐나)")
+
+
+class Decision(BaseModel):
+    """개발 단계의 갈림길 하나: 무엇을 두고 고민했고, 무엇으로 시험했고, 결과로 무엇을 골랐나."""
+    id: str
+    stage: str = Field(description="개발 단계 이름")
+    title: str = Field(description="갈림길을 질문 꼴로")
+    why: str = Field(description="왜 이 갈림길이 생겼나")
+    test: str = Field(description="어떻게 시험했나")
+    metric: str = Field(description="막대가 보이는 값의 뜻")
+    lower_is_better: bool = False
+    scale_max: float = Field(description="막대 축의 최댓값")
+    options: list[DecisionOption]
+    conclusion: str = Field(description="그래서 무엇을 골랐나")
+    doc: str = Field(description="자세한 기록(저장소 경로)")
+
+
 class EvaluationRun(BaseModel):
     run_id: str = Field(description="결과 파일 이름(확장자 없음)")
     date: str | None
