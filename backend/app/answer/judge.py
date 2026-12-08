@@ -10,7 +10,7 @@
 출력: 결과 파일과 같은 이름에 _api_{모델}_judged.json (score.py가 읽는 _judged.json 모양). 판정 응답은 캐시한다.
 
 실행 (저장소 루트):
-    cd backend && uv run --env-file ../.env python -m app.answer.judge --model gpt-6.2-sol evaluation/results/final_api_route.jsonl
+    cd backend && uv run --env-file ../.env python -m app.answer.judge evaluation/results/final_api_route.jsonl
 """
 from __future__ import annotations
 
@@ -137,7 +137,7 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("results", nargs="+")
-    ap.add_argument("--model", default="gpt-6.2-sol")
+    ap.add_argument("--model", default="gpt-6.1-terra")  # 2026-12-08부터 기본 채점 모델(Sol의 절반 단가)
     ap.add_argument("--effort", default="medium")
     ap.add_argument("--workers", type=int, default=6)
     args = ap.parse_args()
