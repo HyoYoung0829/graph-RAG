@@ -112,6 +112,7 @@ export function branchName(branch: string) {
 export const REC_STATUS_TONE: Record<RecStatus, BadgeTone> = {
   "기록 없음": "neutral",
   "계획만 있음": "outline",
+  "규정 개정 있음": "outline",
   "작업 기록, 점검 전": "info",
   "미흡 판정": "danger",
   "재조치 중": "warning",
@@ -120,7 +121,8 @@ export const REC_STATUS_TONE: Record<RecStatus, BadgeTone> = {
 
 export const REC_STATUS_DESCRIPTION: Record<RecStatus, string> = {
   "기록 없음": "기준일까지 이 권고를 다룬 사내 문서가 없다",
-  "계획만 있음": "이행 계획이나 규정 개정은 있으나 작업 기록은 없다",
+  "계획만 있음": "이행 계획은 있으나 규정 개정·작업 기록은 없다",
+  "규정 개정 있음": "규정 개정 공문은 있으나 현장 작업·점검 기록은 없다",
   "작업 기록, 점검 전": "작업 기록은 있으나 점검표가 없다",
   "미흡 판정": "가장 최근 점검표가 미흡으로 판정했다",
   "재조치 중": "미흡 판정 뒤 다시 작업한 기록이 있고 재점검 전이다",

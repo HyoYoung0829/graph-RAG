@@ -94,7 +94,8 @@ def test_temporal_status_from_timeline():
     from app.graph_search.temporal import status
     d = lambda date, kind, verdict=None: {"date": date, "kind": kind, "verdict": verdict}
     assert status([]) == "기록 없음"
-    assert status([d("2025-01-01", "plan"), d("2025-02-01", "regulation")]) == "계획만 있음"
+    assert status([d("2025-01-01", "plan"), d("2025-02-01", "regulation")]) == "규정 개정 있음"
+    assert status([d("2025-01-01", "plan")]) == "계획만 있음"
     assert status([d("2025-01-01", "plan"), d("2025-02-01", "maintenance")]) == "작업 기록, 점검 전"
     tl = [d("2025-01-01", "plan"), d("2025-02-01", "maintenance"), d("2025-03-01", "inspection", "미흡")]
     assert status(tl) == "미흡 판정"
@@ -291,9 +292,12 @@ def test_scoped_keeps_only_recs_in_parent_scope():
     out = scoped(raw, kinds)
     assert [(x["rec_id"], x["how"]) for x in out["plan"]["recs"]] == [(f"A:R{i}", "direct") for i in range(1, 8)]
     assert [(x["rec_id"], x["how"]) for x in out["log"]["recs"]] == [("A:R5", "scoped")]
-    assert [(x["rec_id"], x["how"]) for x in out["insp"]["recs"]] == [("A:R5", "inherited")]
+    assert [(x["rec_id"], x["how"]) for x in out["insp"]["recs"]] == [("A:R5", "single")]   # 앞 문서 범위가 하나면 그대로 이어받음
     picked = {"log": [{"rec_id": "A:R6", "basis": ""}, {"rec_id": "A:R5", "basis": ""}]}
     assert {x["rec_id"] for x in scoped(raw, kinds, picked)["log"]["recs"]} == {"A:R5", "A:R6"}
+    raw["log2"] = {"recs": [], "follows": [{"doc_id": "plan", "doc_no": "p"}]}       # 범위가 여럿이면 미확인
+    kinds["log2"] = "maintenance"
+    assert {x["how"] for x in scoped(raw, kinds)["log2"]["recs"]} == {"inherited"}
 
 
 def test_scope_verify_needs_quote_in_text():
@@ -506,3 +510,13 @@ def test_keep_deciding_keeps_work_log_before_deciding_inspection():
     ids = [e.chunk_id for e in evidence(r, [BranchResult("temporal", [rec])], "2026-10-01", {})][1:]
     assert len(ids) == 10 and {"w0", "w1"} <= set(ids) and sum(c.startswith("i") for c in ids) == 5
     assert ids == [c for c in plan + work + insp if c in ids]                                       # 원래 순서
+
+
+def test_sub_items_reads_lines_under_recommendation_until_next_number():
+    from app.followup.scope import sub_items
+    chunk = ("4.3.1 필터 규격서에 난연재료를 반영할 것\n4.3.2 재난 안전 관련 기관과 다음 사항에 대해 개선 방안을 마련할 것\n"
+             "- 소방 시설물 정보를 상호 공유할 것\n- 재난안전통신망 공동 훈련을 시행할 것\n4.3.3 매뉴얼을 개선할 것")
+    assert sub_items("4.3.2 재난 안전 관련 기관과 다음 사항에 대해 개선 방안을 마련할 것", chunk) == [
+        "- 소방 시설물 정보를 상호 공유할 것", "- 재난안전통신망 공동 훈련을 시행할 것"]
+    assert sub_items("4.3.3 매뉴얼을 개선할 것", chunk) == []
+    assert sub_items("없는 권고", chunk) == []

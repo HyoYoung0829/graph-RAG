@@ -8,7 +8,8 @@
    연결의 how가 inherited(권고별 범위 미확인)인 문서는 타임라인에 표시만 하고 상태 계산에는 넣지 않는다.
    점검표의 판정은 연결의 verdict(그 권고를 점검한 표 행의 판정, 2026-12-08)를 먼저 쓰고, 없으면 문서의 종합 판정을 쓴다.
    - 기록 없음: 권고를 다룬 사내 문서가 없다. 이행 여부를 알 수 없다.
-   - 계획만 있음: 계획서·규정 공문만 있고 작업·점검 기록이 없다.
+   - 계획만 있음: 계획서만 있고 규정 개정·작업·점검 기록이 없다.
+   - 규정 개정 있음: 규정 개정 공문은 있고 작업·점검 기록이 없다(2026-12-08 전에는 '계획만 있음'으로 셌다).
    - 작업 기록, 점검 전: 작업 일지는 있지만 그 뒤 점검표가 없다.
    - 미흡 판정: 마지막 점검표가 미흡이고 그 뒤 작업 기록이 없다.
    - 재조치 중: 미흡 판정 뒤 작업 기록은 있지만 재점검이 없다.
@@ -43,6 +44,7 @@ ORDER BY rec
 
 
 INSPECTED = "점검 적합(점검 범위만 확인)"
+REGULATED = "규정 개정 있음"
 UNCERTAIN_NOTE = ("'권고별 범위 미확인' 문서는 이 권고의 계획을 이어받았지만 어느 권고를 다뤘는지 확인되지 않아 "
                   "상태 판단에 넣지 않았다")
 SCOPE_NOTE = "점검 적합은 점검표의 점검 대상 범위만 이행이 확인됐다는 뜻이다. 권고 전체의 이행 완료로 읽지 않는다"
@@ -54,7 +56,9 @@ def status(timeline: list[dict]) -> str:
         return "기록 없음"
     insp = [d for d in timeline if d["kind"] == "inspection"]
     if not insp:
-        return "작업 기록, 점검 전" if any(d["kind"] == "maintenance" for d in timeline) else "계획만 있음"
+        if any(d["kind"] == "maintenance" for d in timeline):
+            return "작업 기록, 점검 전"
+        return REGULATED if any(d["kind"] == "regulation" for d in timeline) else "계획만 있음"
     last = insp[-1]
     if last["verdict"] == "적합":
         return INSPECTED

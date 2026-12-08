@@ -16,6 +16,11 @@ followup-scope-v2 (2026-12-08):
   배정되지 않았으면 나누지 않고 모든 권고에 종합 판정(진행돼 보이는 쪽 오류를 막는 보수 규칙). 종합 '미흡'이 그 점검표의 모든
   권고에 퍼지던 문제(261009: 교육 항목 적합인데 미흡)를 막는다.
 
+followup-scope-v3 (2026-12-08):
+- "다음 사항에 대해 개선할 것"처럼 세부 항목이 본문 밖에 있는 권고는 후보에 원문 청크의 세부 항목(- , ①, 가. 줄)을
+  붙인다(`sub_items`). 267918 4.3.2(재난안전통신망·CCTV)를 다룬 일지 0400·점검표 0417이 권고 본문만으로는
+  고를 수 없어 '범위 미확인'으로 남았다.
+
 생성 설정(정답)과 파일 이름은 쓰지 않는다. 정답 대조는 check.py(rec_scope)가 한다.
 
 실행 (저장소 루트):
@@ -39,8 +44,9 @@ from .docs import SynDoc, inspection_rows, load_all
 from .link import CACHE, body, recommendations
 from .parent import raw_links
 
-PROMPT_VERSION = "followup-scope-v2"
+PROMPT_VERSION = "followup-scope-v3"
 SCOPES = ROOT / "evaluation/results" / f"followup_scope_{PROMPT_VERSION}.jsonl"
+SCOPES_V2 = ROOT / "evaluation/results" / "followup_scope_followup-scope-v2.jsonl"
 SCOPES_V1 = ROOT / "evaluation/results" / "followup_scope_followup-scope-v1.jsonl"   # 비교용(앞 문서 link-v1)
 
 SYSTEM = """너는 철도 운영기관의 사내 후속 문서가 안전권고 가운데 어느 것을 실제로 다뤘는지 가리는 작업자다.
@@ -56,11 +62,46 @@ JSON 하나만 출력한다:
 {"recs": [{"rec_id": "...", "quotes": ["...", "..."], "basis": "한 문장"}]}"""
 
 
+_ITEM = re.compile(r"^\s*(?:[-‐–ㆍ·•]|[①-⑳]|[가-하]\.|\(\d+\)|\d+\))\s*")
+_REC_NO = re.compile(r"^\s*\d+(?:\.\d+)+\.?\s")
+
+
+def sub_items(text: str, chunk: str) -> list[str]:
+    """권고 본문 바로 뒤에 이어지는 세부 항목 줄(다음 번호 권고 전까지). 본문을 청크에서 못 찾으면 빈 목록."""
+    head = re.sub(r"\s+", "", text)[:30]
+    lines = chunk.splitlines()
+    for i, line in enumerate(lines):
+        if head and head in re.sub(r"\s+", "", line):
+            out = []
+            for nxt in lines[i + 1:]:
+                if _REC_NO.match(nxt) or not _ITEM.match(nxt):
+                    break
+                out.append(nxt.strip())
+            return out
+    return []
+
+
+def rec_details(drv) -> dict[str, list[str]]:
+    with drv.session() as s:
+        rows = s.run("""MATCH (x:Recommendation)-[:EVIDENCE]->(c:Chunk)
+                        RETURN x.rec_id AS rec_id, x.text AS text, collect(c.text) AS chunks""").data()
+    out = {}
+    for r in rows:
+        for c in r["chunks"]:
+            items = sub_items(r["text"] or "", c or "")
+            if items:
+                out[r["rec_id"]] = items
+                break
+    return out
+
+
 def build_user(doc: SynDoc, cands: list[dict]) -> str:
     lines = [f"[문서] 문서번호 {doc.doc_no} · 작성 {doc.date} · 기관 {doc.org}", body(doc, 4000), "", "[후보 권고]"]
     for r in cands:
         lines.append(f"- rec_id {r['rec_id']} | 보고서 {r['report_no']} {r['title']} | 권고 {r['number'] or '번호 없음'}: "
                      f"{r['text'][:400]}")
+        for item in r.get("items", [])[:8]:
+            lines.append(f"    {item[:200]}")
     return "\n".join(lines)
 
 
@@ -119,7 +160,8 @@ def main() -> None:
     links = raw_links()
     drv = driver()
     try:
-        recs = {r["rec_id"]: r for r in recommendations(drv)}
+        details = rec_details(drv)
+        recs = {r["rec_id"]: {**r, "items": details.get(r["rec_id"], [])} for r in recommendations(drv)}
     finally:
         drv.close()
     gen = CodexGenerator()

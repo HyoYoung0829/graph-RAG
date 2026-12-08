@@ -153,8 +153,8 @@ def check_rec_scope() -> list[str]:
         methods["r3 좁힌 후보 + 범위 미확인 포함"] = lambda k: {x["rec_id"] for x in b[k]["recs"]}
     nw = new_links(kinds)
     if nw:
-        methods["r3 앞 문서 parent-v1 + scope-v2"] = lambda k: {x["rec_id"] for x in nw[k]["recs"] if x["how"] != "inherited"}
-        methods["r3 parent-v1 + scope-v2 + 범위 미확인 포함"] = lambda k: {x["rec_id"] for x in nw[k]["recs"]}
+        methods["r3 앞 문서 parent-v1 + scope-v3"] = lambda k: {x["rec_id"] for x in nw[k]["recs"] if x["how"] != "inherited"}
+        methods["r3 parent-v1 + scope-v3 + 범위 미확인 포함"] = lambda k: {x["rec_id"] for x in nw[k]["recs"]}
     for kind_set in (("maintenance", "inspection", "regulation"), ("maintenance",), ("inspection",), ("regulation",)):
         out.append("- " + "/".join(kind_set))
         for name, fn in methods.items():
@@ -171,7 +171,7 @@ def check_rec_scope() -> list[str]:
         out.append(f"범위 미확인(inherited) 문서 scope-v1 {sum(any(x['how'] == 'inherited' for x in v['recs']) for v in b.values())}")
     if nw:
         inh = [docs[k].doc_no for k, v in nw.items() if any(x['how'] == 'inherited' for x in v['recs'])]
-        out.append(f"범위 미확인(inherited) 문서 parent-v1+scope-v2 {len(inh)} {inh}")
+        out.append(f"범위 미확인(inherited) 문서 parent-v1+scope-v3 {len(inh)} {inh}")
     return out
 
 
@@ -182,23 +182,23 @@ def _picked(path) -> dict[str, list[dict]] | None:
 
 
 def new_links(kinds: dict[str, str]) -> dict[str, dict] | None:
-    """적재 기준(parent-v1 앞 문서 + scope-v2 권고). 둘 중 하나라도 없으면 None."""
+    """적재 기준(parent-v1 앞 문서 + scope-v3 권고). 둘 중 하나라도 없으면 None."""
     picked = _picked(SCOPES)
     if picked is None or load_parents() is None:
         return None
     return scoped(raw_links(), kinds, picked)
 
 
-STATUS_RANK = {"기록 없음": 0, "계획만 있음": 1, "작업 기록, 점검 전": 2, "미흡 판정": 3, "재조치 중": 4,
-               "점검 적합(점검 범위만 확인)": 5}
+STATUS_RANK = {"기록 없음": 0, "계획만 있음": 1, "규정 개정 있음": 2, "작업 기록, 점검 전": 3, "미흡 판정": 4, "재조치 중": 5,
+               "점검 적합(점검 범위만 확인)": 6}
 
 
 def check_rec_status() -> list[str]:
     """권고마다 이행 상태(temporal.status, 기준일 없음)를 정답 범위로 계산한 상태와 비교한다.
 
     정답 상태: 정답 범위(rec_scope_gold)에 그 권고가 든 문서들, 점검표 판정은 생성 기록의 문서 판정.
-    '진행돼 보임'은 상태 순서(기록 없음 < 계획만 < 작업 기록 < 미흡 < 재조치 < 점검 적합)에서 정답보다 앞선 것.
-    정답 판정은 문서 단위라, 권고별 판정(scope-v2)이 문서 판정과 달라 갈린 것은 따로 센다(원문 표의 항목 판정이 근거).
+    '진행돼 보임'은 상태 순서(기록 없음 < 계획만 < 규정 개정 < 작업 기록 < 미흡 < 재조치 < 점검 적합)에서 정답보다 앞선 것.
+    정답 판정은 문서 단위라, 권고별 판정(scope-v3)이 문서 판정과 달라 갈린 것은 따로 센다(원문 표의 항목 판정이 근거).
     """
     from ..graph_search.temporal import status
     out = ["[권고별 이행 상태: 정답 범위로 계산한 상태와 비교]"]
@@ -219,8 +219,8 @@ def check_rec_status() -> list[str]:
     variants = {"scope-v1 (앞 문서 link-v1, 문서 판정)": (old, False)}
     n = new_links(kinds)
     if n:
-        variants["parent-v1 + scope-v2, 문서 판정"] = (n, False)
-        variants["parent-v1 + scope-v2, 권고별 판정 (적재 기준)"] = (n, True)
+        variants["parent-v1 + scope-v3, 문서 판정"] = (n, False)
+        variants["parent-v1 + scope-v3, 권고별 판정 (적재 기준)"] = (n, True)
     for name, (links, per_rec) in variants.items():
         same = ahead = behind = 0
         diff = []

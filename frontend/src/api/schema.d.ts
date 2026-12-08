@@ -902,7 +902,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "기록 없음" | "계획만 있음" | "작업 기록, 점검 전" | "미흡 판정" | "재조치 중" | "점검 적합(점검 범위만 확인)";
+            status: "기록 없음" | "계획만 있음" | "규정 개정 있음" | "작업 기록, 점검 전" | "미흡 판정" | "재조치 중" | "점검 적합(점검 범위만 확인)";
             /** Timeline */
             timeline: components["schemas"]["TimelineDoc"][];
             /** Notes */
@@ -1371,7 +1371,7 @@ export interface operations {
                 /** @description 주면 이날까지 공개된 권고만, 이날 기준 이행 상태를 붙여 낸다 */
                 as_of?: string | null;
                 /** @description as_of와 함께 쓴다 */
-                status?: ("기록 없음" | "계획만 있음" | "작업 기록, 점검 전" | "미흡 판정" | "재조치 중" | "점검 적합(점검 범위만 확인)") | null;
+                status?: ("기록 없음" | "계획만 있음" | "규정 개정 있음" | "작업 기록, 점검 전" | "미흡 판정" | "재조치 중" | "점검 적합(점검 범위만 확인)") | null;
                 sort?: "published_date" | "rec_id";
                 order?: "asc" | "desc";
                 page?: number;

@@ -183,7 +183,8 @@ def scoped(raw: dict[str, dict], kinds: dict[str, str], picked: dict[str, list[d
     r3는 Luna가 내용으로 고른 권고 가운데 앞 문서의 권고 범위 안에 드는 것만 남긴다. 범위 밖(옛 사고의 비슷한
     권고 등, r2를 만든 이유)은 버린다. 겹치는 것이 없으면 앞 문서의 범위를 물려받되 how='inherited'로 표시해,
     시점 추적이 그 문서를 권고별 이행 기록으로 세지 않게 한다.
-    how: direct(앞 문서 없음, Luna가 고른 그대로) | scoped(Luna ∩ 앞 문서 범위) | inherited(범위 미확인)
+    how: direct(앞 문서 없음, Luna가 고른 그대로) | scoped(Luna ∩ 앞 문서 범위) | single(앞 문서 범위가 권고 하나라
+    그대로 이어받음, 2026-12-08) | inherited(범위 미확인)
     picked: scope.py가 앞 문서 범위만 후보로 주고 다시 고른 권고. 있으면 앞 문서가 있는 문서는 이것을 쓴다.
     """
     memo: dict[str, dict] = {}
@@ -204,6 +205,8 @@ def scoped(raw: dict[str, dict], kinds: dict[str, str], picked: dict[str, list[d
                     for x in go(f["doc_id"], seen | {doc_id})["recs"]:
                         parent.setdefault(x["rec_id"], x)
             keep = [{**own[i], "how": "scoped"} for i in own if i in parent]
+            if not keep and len(parent) == 1:   # 앞 문서가 권고 하나만 다뤘으면 이어받은 문서의 범위도 그 하나다
+                keep = [{"rec_id": i, "basis": "앞 문서의 권고 범위가 이 권고 하나뿐", "how": "single"} for i in parent]
             if not keep:
                 keep = [{"rec_id": i, "basis": "앞 문서에서 물려받음(권고별 범위 미확인)", "how": "inherited"}
                         for i in parent]
