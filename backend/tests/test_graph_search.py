@@ -557,3 +557,23 @@ def test_spread_recs_round_robin_internal_slots():
     out = spread_recs(runner, ids, sources, 4)
     assert set(out[:4]) == {"p0", "w1", "w4", "w5"}      # 권고마다 한 조각씩 먼저
     assert sorted(out) == sorted(ids)
+
+
+def test_split_other_detaches_only_later_cue_sentence():
+    from app.graph_search.link import split_other
+    q = "2023년 경부선 신탄진~매포 사이 탈선 원인이 뭔가요? 같은 구간에서 2016년에 난 사고와는 구분해 주세요."
+    main, other = split_other(q)
+    assert main == "2023년 경부선 신탄진~매포 사이 탈선 원인이 뭔가요?"
+    assert other.startswith("같은 구간에서")
+    # 첫 문장에만 신호 말이 있으면 떼지 않는다
+    q2 = "상계역 충돌과 다른 사고를 구분해 원인을 알려 주세요."
+    assert split_other(q2) == (q2, None)
+    q3 = "청량신호소 탈선 원인을 정리해 주세요."
+    assert split_other(q3) == (q3, None)
+
+
+def test_same_spot_and_train_cues():
+    from app.graph_search.link import SAME_SPOT, TRAIN
+    assert SAME_SPOT.search("같은 구간에서 화물열차가")
+    assert not SAME_SPOT.search("같은 해 경부고속선")
+    assert sorted(set(TRAIN.findall("4호선 구간에서 회송열차가 탈선"))) == ["회송"]

@@ -56,7 +56,7 @@ ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
 # v4: 모르는 이름이면 조회 안 함, 조회 실패·잘림 표시, 원인 종류 전달(검사 B).
 # v7: 사고를 특정하지 않고 사내 계획 이름·문서 번호로 물은 권고는 사내 문서에서 권고로 거슬러 출발(link-v5, vd-12·ns-01~03),
 #     상태를 정한 점검표를 앞당길 때 그 앞 작업 일지 조각도 남기기(vd-15) (docs/research/routing_doc_anchor.md)
-ROUTE_VERSION = "route-manual-v7"   # v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
+ROUTE_VERSION = "route-manual-v8"   # v8(2026-12-08): 권고별 근거 자리 나누기(spread_recs), 점검표 미흡 행 우선, 두 번째 사고(link.companion). v7까지: v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
 
 # 질문 → 가지. 가지 이름: vector, metapath:<종류>, similar, aggregate, recs_t2c(가지 3, Text2Cypher 집합의 권고 상태),
 # recs_seed(가지 3, 출발 사고 보고서의 권고 상태), responsible(가지 3, 장소의 그날 담당자)
@@ -233,7 +233,10 @@ class Runner:
             res.notes = notes
             return res, trace
         if name in ("similar", "responsible") or name.startswith("metapath") or name == "recs_seed":
-            linked, cands, missing = self.seed(query, as_of)
+            other = None
+            if name.startswith("metapath"):   # "그거랑 구분해서": 두 번째 사고를 가리킨 문장은 출발 사고 찾기에서 뺀다(v2)
+                query_main, other = lk.split_other(query)
+            linked, cands, missing = self.seed(query_main if other else query, as_of)
             # 보고서 번호를 여럿 적었으면 번호로 짚힌 사고 모두에서 출발한다(rn-04: 두 보고서 비교에서 하나만 봄)
             by_report = [c["incident"] for c in cands if c.get("reports")] if not missing else []
             trace.update(linked={k2: v for k2, v in linked.__dict__.items() if v}, missing=missing,
@@ -278,7 +281,7 @@ class Runner:
                 trace["recs"] = recs
                 res = rec_status(self.drv, recs=recs or ["-"], as_of=as_of)
             else:
-                comp = lk.companion(self.drv, query, start[0], as_of) if len(start) == 1 else None
+                comp = lk.companion(self.drv, other, start[0], as_of, self.cat) if len(start) == 1 else None
                 if comp:   # "그거랑 구분해서": 두 번째 사고도 같은 경로로 따라간다(vd-09)
                     start = start + [comp["incident"]]
                     trace["companion"] = comp["incident"]

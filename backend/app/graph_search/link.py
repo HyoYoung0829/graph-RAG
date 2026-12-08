@@ -370,38 +370,79 @@ def anchor_note(anchor: dict) -> str:
             f"(유사도 {anchor['sim']}). 질문이 가리킨 계획이 이 문서가 아니면 이 결과는 해당하지 않는다")
 
 
-# 질문이 출발 사고와 다른 사고를 함께 가리키는 말(2026-12-08, vd-09: "같은 해 경부고속선 사고가 또 있었던 것 같은데 그거랑 구분해서")
-OTHER_CUE = re.compile(r"구분|또 있|다른 사고|헷갈|별개|혼동")
+# 질문이 출발 사고와 다른 사고를 함께 가리키는 말(2026-12-08, vd-09: "같은 해 경부고속선 사고가 또 있었던 것 같은데 그거랑 구분해서").
+# v2(같은 날 저녁): 새 질문 8개(companion_holdout, 코드를 보지 않은 서브에이전트가 씀)에서 규칙이 1건만 잡아 고쳤다.
+# "섞이지 않게·따로 봐" 같은 말을 놓쳤고, 두 번째 사고를 묘사한 말이 출발 사고 찾기에 섞여 출발 사고부터 틀렸다.
+OTHER_CUE = re.compile(r"구분|또 있|다른 사고|헷갈|별개|혼동|섞이|섞지|따로|말고")
 SAME_YEAR = re.compile(r"같은 해|그해|그 해|같은 년도|같은 연도")
+BEFORE = re.compile(r"몇 년 전|예전|이전에|전에도|과거에")
+NEAR = re.compile(r"비슷한 시기|같은 시기|그 무렵|그즈음|그 즈음|비슷한 때")
+YEAR = re.compile(r"((?:19|20)\d\d)년")
+# v3(같은 날 밤, 같은 8개 중 틀린 둘을 보고 고침): "같은 구간에서"는 출발 사고의 노선·장소를 물려받고,
+# 열차 종류 말(회송·화물…)이 제목에 있으면 동점을 가른다. 종류 값이 비어 있는 사고의 점수가 null이 되어 맨 위로 가던 것도 고쳤다.
+SAME_SPOT = re.compile(r"같은 (?:구간|역|곳|장소|노선|선로|자리|지점)|그 (?:구간|역|노선|자리)")
+TRAIN = re.compile(r"회송|화물|무궁화|KTX|SRT|ITX|새마을|전동|구원|입환|모터카|궤도")
 
 
-def companion(drv, text: str, start: str, as_of: str | None = None) -> dict | None:
-    """출발 사고와 구분해 달라고 한 두 번째 사고 하나. 없거나 하나로 정해지지 않으면 None.
+def split_other(text: str) -> tuple[str, str | None]:
+    """질문 → (출발 사고를 찾을 글, 두 번째 사고를 가리킨 문장). 첫 문장 뒤의 문장에 OTHER_CUE가 있을 때만 뗀다.
+    한 문장 안에서 두 사고를 함께 말하면 떼지 않는다(어느 쪽이 출발인지 문장 구조에 달려 보수적으로 둔다)."""
+    sents = [x for x in re.split(r"(?<=[.?!。])\s+", text.strip()) if x]
+    for i, sent in enumerate(sents):
+        if i and OTHER_CUE.search(sent):
+            return " ".join(sents[:i] + sents[i + 1:]), sent
+    return text, None
 
-    조건: 글에 다른 사고를 가리키는 말(OTHER_CUE)이 있고, 두 번째 사고를 좁힐 말이 하나 이상 있다
-    (노선 이름, 장소, "같은 해"). 노선은 이름으로 맞춘다. 운영기관이 둘인 노선 이름('경부고속선')은 link()가
-    받지 않아서다. 후보는 기준일까지 보고서가 공개된 사고 중 출발 사고를 뺀 것이고, 가장 많이 맞는 사고가 하나일 때만 낸다.
+
+def companion(drv, clause: str | None, start: str, as_of: str | None = None, cat: "Catalog | None" = None) -> dict | None:
+    """두 번째 사고를 가리킨 문장(split_other) → 그 사고 하나. 없거나 하나로 정해지지 않으면 None.
+
+    문장 안의 노선 이름(운영기관이 둘인 이름도 받음), 장소, 기관, 사고 종류와 때 말("같은 해", "몇 년 전", "비슷한 시기",
+    "2016년")로 찾는다. 노선·장소·기관 중 하나는 맞아야 한다. 출발 사고는 뺀다. 점수가 가장 높은 사고가 하나일 때만 낸다.
     """
-    if not OTHER_CUE.search(text):
+    if not clause:
         return None
-    same_year = bool(SAME_YEAR.search(text))
     with drv.session() as s:
-        names = [r["n"] for r in s.run("MATCH (l:Line) RETURN DISTINCT l.name AS n") if r["n"] and len(r["n"]) >= 3 and r["n"] in text]
-        names = [n for n in names if not any(n != m and n in m for m in names)]   # '경부선'이 '경부고속선' 안에 들면 긴 것만
-        places = [r["n"] for r in s.run("MATCH (p:Place) RETURN p.name AS n") if r["n"] and r["n"] in text]
-        if not (names or places or same_year):
+        st = s.run("MATCH (i:Incident {incident_id: $id}) RETURN i.accident_date AS d", id=start).single()
+        if not st or not st["d"]:
             return None
+        names = [r["n"] for r in s.run("MATCH (l:Line) RETURN DISTINCT l.name AS n") if r["n"] and len(r["n"]) >= 3 and r["n"] in clause]
+        names = [n for n in names if not any(n != m and n in m for m in names)]
+        lk = link(clause, cat, as_of) if cat else Linked()
+        places, orgs, types = list(lk.places), lk.orgs, lk.accident_types
+        if SAME_SPOT.search(clause) and not (names or places):
+            sp = s.run("""MATCH (i:Incident {incident_id: $id}) OPTIONAL MATCH (i)-[:ON_LINE]->(l:Line)
+                          OPTIONAL MATCH (i)-[:AT]->(p:Place)
+                          RETURN collect(DISTINCT l.name) AS l, collect(DISTINCT p.name) AS p""", id=start).single()
+            names, places = sp["l"], sp["p"]
+        kinds = sorted(set(TRAIN.findall(clause)))
+        if not (names or places or orgs):
+            return None
+        sy = int(st["d"][:4])
+        years = [int(y) for y in YEAR.findall(clause)]
+        lo, hi, before = None, None, bool(BEFORE.search(clause))
+        if years:
+            lo, hi = min(years), max(years)
+        elif SAME_YEAR.search(clause):
+            lo = hi = sy
+        elif NEAR.search(clause):
+            lo, hi = sy - 1, sy + 1
         rows = s.run("""
-            MATCH (st:Incident {incident_id: $start})
             MATCH (i:Incident) WHERE i.incident_id <> $start AND ($as_of IS NULL OR i.first_published <= $as_of)
-              AND (NOT $same_year OR left(i.accident_date, 4) = left(st.accident_date, 4))
+              AND ($lo IS NULL OR toInteger(left(i.accident_date, 4)) >= $lo) AND ($hi IS NULL OR toInteger(left(i.accident_date, 4)) <= $hi)
+              AND (NOT $before OR i.accident_date < $sd)
             OPTIONAL MATCH (i)-[:ON_LINE]->(l:Line) WHERE l.name IN $names
-            OPTIONAL MATCH (i)-[:AT]->(p:Place) WHERE p.name IN $places AND NOT (st)-[:AT]->(p)
-            WITH i, count(DISTINCT l) > 0 AS line_hit, count(DISTINCT p) > 0 AS place_hit
-            WHERE line_hit OR place_hit OR (size($names) = 0 AND size($places) = 0)
+            OPTIONAL MATCH (i)-[:AT]->(p:Place) WHERE p.name IN $places
+            WITH i, count(DISTINCT l) > 0 AS line_hit, count(DISTINCT p) > 0 AS place_hit,
+                 coalesce(any(o IN $orgs WHERE i.title STARTS WITH o), false) AS org_hit,
+                 coalesce(any(t IN $types WHERE i.accident_type CONTAINS t), false) AS type_hit,
+                 coalesce(any(k IN $kinds WHERE i.title CONTAINS k), false) AS kind_hit
+            WHERE line_hit OR place_hit OR org_hit
             RETURN i.incident_id AS incident, i.title AS title, i.accident_date AS date,
-                   toInteger(line_hit) + toInteger(place_hit) AS score
-            ORDER BY score DESC, date""", start=start, as_of=as_of, same_year=same_year, names=names, places=places).data()
+                   2 * toInteger(line_hit) + 2 * toInteger(place_hit) + toInteger(org_hit) + toInteger(type_hit)
+                   + toInteger(kind_hit) AS score
+            ORDER BY score DESC, date""", start=start, as_of=as_of, names=names, places=places, orgs=orgs, types=types, kinds=kinds,
+                     lo=lo, hi=hi, before=before, sd=st["d"]).data()
     if not rows or (len(rows) > 1 and rows[1]["score"] == rows[0]["score"]):
         return None
     return rows[0]
