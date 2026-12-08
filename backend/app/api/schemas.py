@@ -348,6 +348,7 @@ class EvaluationCase(BaseModel):
     question: str
     as_of: str
     answerability: str = Field(description="A 답, B 일부 답, C 보류, D 단정 금지")
+    split: str | None = Field(None, description="유형별 평가의 나눔: dev(개선용, 보며 고침) · test(봉인용). 다른 평가는 없음")
     expected_dialogue: str | None
     branches: list[str]
     first_action: str | None
