@@ -36,7 +36,7 @@ from ..retrieval.keyword import KeywordIndex, place_names
 from ..retrieval.vector import VectorSearch
 from ..ingest.stages.chunk import embed_text
 from . import prompt as P
-from .generate import generator
+from .generate import USAGE, generator
 
 DIALOGUE = ROOT / "evaluation/datasets/rail_scenario_final_dialogue.json"
 CACHE = ROOT / "data/processed/answer_cache"
@@ -102,7 +102,9 @@ def _call(gen, system: str, user: str) -> dict:
     key = hashlib.sha256(f"{gen.name}|{gen.model}|{gen.effort}|{system}|{user}".encode()).hexdigest()[:24]
     path = CACHE / f"{key}.json"
     if path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))
+        rec = json.loads(path.read_text(encoding="utf-8"))
+        USAGE.hit(rec)
+        return rec
     r = gen(system, user)
     rec = {"raw": r.text, "seconds": round(r.seconds, 1), "usage": r.usage}
     CACHE.mkdir(parents=True, exist_ok=True)

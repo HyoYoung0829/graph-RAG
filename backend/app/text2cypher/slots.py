@@ -35,7 +35,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from ..answer.generate import CodexGenerator
+from ..answer.generate import generator
 from ..ingest.cache import write_text_atomic
 from ..ingest.config import ROOT
 from ..ingest.stages.load import driver
@@ -622,7 +622,7 @@ def main() -> None:
     try:
         system = SYSTEM + "\n\n" + GLOSSARY + "\n\n" + value_lists(drv)
         cat = catalog(drv)
-        gen = CodexGenerator()
+        gen = generator()
         fs = FewShot(args.fewshot) if args.fewshot else None
 
         def job(item):
