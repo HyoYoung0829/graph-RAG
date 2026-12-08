@@ -14,7 +14,8 @@
 원인·권고의 short_name은 화면 표시용 한 줄 요약(summary.py, Luna)이다. 검색·답변에는 쓰지 않는다.
 Report에는 공개일·발생일·보고서 종류를, Incident에는 발생일·종류·화물 여부·노선·장소를 둔다.
 
-같은 입력으로 다시 돌리면 그래프가 바뀌지 않는다. 보고서마다 이전 원인·권고를 지우고 다시 만든다.
+같은 입력으로 다시 돌리면 그래프가 바뀌지 않는다. 보고서마다 이전 원인을 지우고 다시 만들고, 권고는 rec_id로 남겨
+사내 문서→권고 연결(ADDRESSES_REC)을 지키며 보고서 쪽 관계만 다시 만든다(2026-12-08, `_write_report`).
 
 실행 (저장소 루트):
     cd backend && uv run --env-file ../.env python -m app.graph.load
@@ -112,23 +113,10 @@ def main() -> None:
                 MATCH (l:Line {line_id: r.line_id})
                 MERGE (i)-[:ON_LINE]->(l)
             """, rows=at)
-            n_rec = n_cause = n_link = 0
+            n_rec = n_cause = n_link = n_cut = 0
             for b, x in sorted(extracted.items()):
-                causes = [{"cause_id": f"{b}:{c['id']}", "kind": c["kind"], "text": c["text"], "page": c["page"],
-                           "chunk_id": c["chunk_id"]} for c in x["causes"]]
-                recs = []
-                for i, r in enumerate(x["recommendations"], 1):
-                    to = []
-                    for raw in r["recipients"]:
-                        name, note = orgs.normalize(raw)
-                        to.append({"name": name, "raw": raw, "note": note})
-                    recs.append({"rec_id": f"{b}:R{i}", "local": r["id"], "number": r.get("number") or "",
-                                 "text": r["text"], "parts": r.get("parts", [r["text"]]), "urgent": bool(r.get("urgent")), "page": r["page"],
-                                 "chunk_id": r["chunk_id"], "to": to})
-                local = {r["local"]: r["rec_id"] for r in recs}
-                links = [{"rec_id": local[l["rec"]], "cause_id": f"{b}:{l['cause']}", "basis": l.get("basis", "")}
-                         for l in x["links"]]
-                s.execute_write(_write_report, b, causes, recs, links)
+                causes, recs, links = report_rows(b, x)
+                n_cut += s.execute_write(_write_report, b, causes, recs, links)
                 f = facts.get(b, {})
                 vehicles = [{"vehicle_id": f"{b}:{v['id']}", **{k: v.get(k) for k in (
                     "role", "train_no", "train_type", "model", "formation", "vehicle_class", "page", "chunk_id")}}
@@ -137,19 +125,57 @@ def main() -> None:
                          for c in f.get("cause_types", [])]
                 s.execute_write(_write_facts, b, vehicles, types)
                 n_rec, n_cause, n_link = n_rec + len(recs), n_cause + len(causes), n_link + len(links)
-            s.run("MATCH (o:Organization) WHERE NOT (o)<-[:TO|OPERATED_BY]-() DETACH DELETE o")
+            # 사내 문서(BY)·조직 단위(PART_OF)만 가리키는 기관도 남긴다(예전에는 지워져 합성 자료 연결이 끊길 수 있었다)
+            s.run("MATCH (o:Organization) WHERE NOT (o)<-[:TO|OPERATED_BY|BY|PART_OF]-() DETACH DELETE o")
             s.run("MATCH (n) WHERE (n:VehicleClass OR n:CauseType OR n:Place OR n:Line) AND NOT (n)<--() DETACH DELETE n")
             n_short = summary.apply(s)  # 원인·권고를 다시 만들었으니 화면용 요약(summary.py 출력)을 다시 붙인다
         print(f"화면용 요약 {n_short}개")
         print(f"사고 {len(incidents)} · 보고서 {len(reports)} · 원인 {n_cause} · 권고 {n_rec} · 권고→원인 {n_link}")
+        if n_cut:
+            print(f"본문이 바뀐 권고의 사내 문서 연결 {n_cut}개를 끊음: followup.load --links-only로 다시 이을 것")
     finally:
         drv.close()
 
 
-def _write_report(tx, board_id: str, causes: list, recs: list, links: list) -> None:
+def report_rows(b: str, x: dict) -> tuple[list, list, list]:
+    """추출 결과 한 줄 → 적재할 원인·권고·권고→원인 행."""
+    causes = [{"cause_id": f"{b}:{c['id']}", "kind": c["kind"], "text": c["text"], "page": c["page"],
+               "chunk_id": c["chunk_id"]} for c in x["causes"]]
+    recs = []
+    for i, r in enumerate(x["recommendations"], 1):
+        to = []
+        for raw in r["recipients"]:
+            name, note = orgs.normalize(raw)
+            to.append({"name": name, "raw": raw, "note": note})
+        recs.append({"rec_id": f"{b}:R{i}", "local": r["id"], "number": r.get("number") or "",
+                     "text": r["text"], "parts": r.get("parts", [r["text"]]), "urgent": bool(r.get("urgent")), "page": r["page"],
+                     "chunk_id": r["chunk_id"], "to": to})
+    local = {r["local"]: r["rec_id"] for r in recs}
+    links = [{"rec_id": local[l["rec"]], "cause_id": f"{b}:{l['cause']}", "basis": l.get("basis", "")}
+             for l in x["links"]]
+    return causes, recs, links
+
+
+def _write_report(tx, board_id: str, causes: list, recs: list, links: list) -> int:
+    """보고서 하나의 원인·권고를 다시 쓴다. 돌려주는 값: 본문이 바뀌어 끊은 사내 문서 연결 수.
+
+    2026-12-08: 예전에는 권고 노드를 지우고 새로 만들어, 같은 보고서를 다시 넣으면 사내 문서→권고 연결
+    (ADDRESSES_REC, 이행 기록)이 모두 사라졌다(재입력 멱등성 깨짐). 권고는 rec_id로 MERGE해 노드를 남기고,
+    보고서 쪽에서 오는 관계(EVIDENCE·TO·ADDRESSES)만 다시 만든다. 이번 입력에 없는 권고와, 본문이 바뀐 권고로 오는
+    사내 문서 연결은 지운다(번호가 다른 권고를 가리키게 되므로 followup.load --links-only로 다시 잇는다).
+    """
     tx.run("""
         MATCH (rep:Report {report_id: $b})
-        OPTIONAL MATCH (rep)-[:FOUND_CAUSE|ISSUED]->(n) DETACH DELETE n
+        OPTIONAL MATCH (rep)-[:FOUND_CAUSE]->(n) DETACH DELETE n
+    """, b=board_id)
+    tx.run("""
+        MATCH (rep:Report {report_id: $b})-[:ISSUED]->(x:Recommendation)
+        WHERE NOT x.rec_id IN $ids
+        DETACH DELETE x
+    """, b=board_id, ids=[r["rec_id"] for r in recs])
+    tx.run("""
+        MATCH (rep:Report {report_id: $b})-[:ISSUED]->(x:Recommendation)-[e:EVIDENCE|TO|ADDRESSES]->()
+        DELETE e
     """, b=board_id)
     tx.run("""
         MATCH (rep:Report {report_id: $b})
@@ -158,12 +184,19 @@ def _write_report(tx, board_id: str, causes: list, recs: list, links: list) -> N
         CREATE (rep)-[:FOUND_CAUSE]->(n)
         WITH n, c MATCH (ch:Chunk {chunk_id: c.chunk_id}) CREATE (n)-[:EVIDENCE]->(ch)
     """, b=board_id, causes=causes, v=PROMPT_VERSION)
+    cut = tx.run("""
+        UNWIND $recs AS r
+        MATCH (n:Recommendation {rec_id: r.rec_id})<-[e:ADDRESSES_REC]-()
+        WHERE n.text <> r.text
+        DELETE e
+        RETURN count(e) AS n
+    """, recs=recs).single()["n"]
     tx.run("""
         MATCH (rep:Report {report_id: $b})
         UNWIND $recs AS r
-        CREATE (n:Recommendation {rec_id: r.rec_id, number: r.number, text: r.text, parts: r.parts, urgent: r.urgent,
-                                  page: r.page, extractor: $v})
-        CREATE (rep)-[:ISSUED]->(n)
+        MERGE (n:Recommendation {rec_id: r.rec_id})
+        SET n.number = r.number, n.text = r.text, n.parts = r.parts, n.urgent = r.urgent, n.page = r.page, n.extractor = $v
+        MERGE (rep)-[:ISSUED]->(n)
         WITH n, r
         CALL (n, r) { MATCH (ch:Chunk {chunk_id: r.chunk_id}) CREATE (n)-[:EVIDENCE]->(ch) }
         WITH n, r UNWIND r.to AS t
@@ -175,6 +208,7 @@ def _write_report(tx, board_id: str, causes: list, recs: list, links: list) -> N
         MATCH (r:Recommendation {rec_id: l.rec_id}), (c:Cause {cause_id: l.cause_id})
         CREATE (r)-[:ADDRESSES {basis: l.basis}]->(c)
     """, links=links)
+    return cut
 
 
 def _write_facts(tx, board_id: str, vehicles: list, types: list) -> None:
