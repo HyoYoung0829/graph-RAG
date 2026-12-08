@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 
 import { api, unwrap, type IncidentDetail } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { Card, CauseList, DetailSection, DetailState, Fact, GraphLink, Recommend
 
 function Body({ data }: { data: IncidentDetail }) {
   const { incident, reports, causes, recommendations, vehicles, similar } = data;
+  const hasInterimAndFinal = reports.some((report) => report.report_kind === "중간") && reports.some((report) => report.report_kind === "최종");
   return (
     <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-10">
@@ -31,7 +33,7 @@ function Body({ data }: { data: IncidentDetail }) {
           </p>
         </header>
 
-        <DetailSection id="reports" title="보고서" count={reports.length} description="이 사고를 다룬 조사보고서입니다. 공개일 기준일 전에는 답에 쓰이지 않습니다.">
+        <DetailSection id="reports" title="보고서" count={reports.length} description="이 사고를 다룬 조사보고서입니다.">
           <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
             {reports.map((report) => (
               <li key={report.report_id}>
@@ -39,13 +41,14 @@ function Body({ data }: { data: IncidentDetail }) {
                   <ReportKindBadge kind={report.report_kind} />
                   <span className="min-w-0 flex-1 text-sm font-medium">{report.title}</span>
                   <span className="tabular text-xs text-ink-subtle">공개 {formatDate(report.published_date)} · {report.report_no ?? report.report_id}</span>
+                  <ArrowUpRight className="size-4 shrink-0 text-ink-subtle" aria-hidden />
                 </Link>
               </li>
             ))}
           </ul>
         </DetailSection>
 
-        <DetailSection id="causes" title="원인" count={causes.length} description="보고서가 밝힌 주원인과 기여요인입니다. 중간 보고서와 최종 보고서의 원인은 따로 나옵니다.">
+        <DetailSection id="causes" title="원인" count={causes.length} description={hasInterimAndFinal ? "보고서가 밝힌 주원인과 기여요인입니다. 조사 진행에 따라 최종 보고서의 내용이 중간 보고서와 다를 수 있습니다." : "보고서가 밝힌 주원인과 기여요인입니다."}>
           <CauseList causes={causes} showReport={reports.length > 1} />
         </DetailSection>
 
