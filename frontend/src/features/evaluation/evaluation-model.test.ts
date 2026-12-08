@@ -81,7 +81,7 @@ test("buildMatrix는 질문별로 묶고 판정이 갈린 질문을 표시한다
   assert.deepEqual(filterRows(rows, { scenario: null, answerability: "C", splitOnly: false }).map((r) => r.questionId), ["s2-1"]);
 });
 
-test("유형별 평가: 나눔으로 거르고 묶음별 점수를 낸다", () => {
+test("유형별 평가: 묶음별 점수를 낸다", () => {
   const j = (score: number, fatal: string[] = []) => ({ correct: score === 1 ? ("correct" as const) : ("partial" as const), fatal, note: "", score });
   const cases = [
     { method: "vector", question_id: "mh-01", question: "q1", answerability: "A", split: "dev", judgement: j(1) },
@@ -91,7 +91,7 @@ test("유형별 평가: 나눔으로 거르고 묶음별 점수를 낸다", () =
     { method: "vector", question_id: "gl-01", question: "q3", answerability: "A", split: "test", judgement: null },
   ];
   const rows = buildMatrix(cases);
-  assert.deepEqual(filterRows(rows, { scenario: null, answerability: null, splitOnly: false, part: "test" }).map((r) => r.questionId), ["mh-02", "gl-01"]);
+  assert.equal(scenarioOf("nmh-03"), "mh");
   const g = groupScores(rows, ["vector", "graph"]);
   assert.deepEqual(g.map((x) => [x.group, x.total]), [["mh", 2], ["gl", 1]]);
   assert.deepEqual(g[0].scores, { vector: { score: 1, judged: 2 }, graph: { score: 1.5, judged: 2 } });

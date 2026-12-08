@@ -495,6 +495,13 @@ export interface components {
              */
             detail: string;
         };
+        /** DesignItem */
+        DesignItem: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+        };
         /** EvaluationCase */
         EvaluationCase: {
             /** Method */
@@ -524,6 +531,39 @@ export interface components {
             /** Final Text */
             final_text: string;
             judgement: components["schemas"]["Judgement"] | null;
+        };
+        /** EvaluationDesign */
+        EvaluationDesign: {
+            /**
+             * Conclusion
+             * @description 결론 한 줄
+             */
+            conclusion: string;
+            /**
+             * Goal
+             * @description 무엇을 알고 싶었나
+             */
+            goal: string;
+            /**
+             * Compare
+             * @description 비교한 방식
+             */
+            compare: components["schemas"]["DesignItem"][];
+            /**
+             * Questions
+             * @description 어떤 질문으로
+             */
+            questions: string;
+            /**
+             * Types
+             * @description 질문 유형과 예시(없으면 빈 목록)
+             */
+            types: components["schemas"]["QuestionType"][];
+            /**
+             * Scoring
+             * @description 어떻게 채점했나
+             */
+            scoring: string;
         };
         /** EvaluationQuestion */
         EvaluationQuestion: {
@@ -566,11 +606,8 @@ export interface components {
              * @description 평가 이름(쉬운 말)
              */
             title?: string | null;
-            /**
-             * Purpose
-             * @description 이 평가로 무엇을 알고 싶었는지(쉬운 말)
-             */
-            purpose?: string | null;
+            /** @description 평가 설계(처음 보는 사람용): 결론, 목적, 비교 대상, 질문, 채점 */
+            design?: components["schemas"]["EvaluationDesign"] | null;
         };
         /** EvaluationRunDetail */
         EvaluationRunDetail: {
@@ -833,6 +870,15 @@ export interface components {
              * @description 확인하려면 필요한 자료
              */
             needed: string;
+        };
+        /** QuestionType */
+        QuestionType: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Example */
+            example: string;
         };
         /** Recipient */
         Recipient: {

@@ -128,13 +128,16 @@ def resolve_dates(text: str, as_of: str | None) -> tuple[list[str], list[str], l
     기준일이 없으면 연도를 적은 말("2025년 8월")만 푼다.
     """
     dates, months, pubs = [], [], []
+    last_year = None   # 앞에서 연도를 적었으면 뒤의 "11월 18일"은 같은 해다("2024년 9월 1일 … 11월 18일", 2026-12-08)
     for m in MONTH.finditer(text):
         year, word, mon, day = m.groups()
         mon = int(mon)
         if not 1 <= mon <= 12:
             continue
         if year:
-            y = int(year)
+            y = last_year = int(year)
+        elif last_year:
+            y = last_year
         elif word:
             if not as_of:
                 continue

@@ -1559,6 +1559,24 @@
     ],
     "title": "ClaimTag"
    },
+   "DesignItem": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "description"
+    ],
+    "title": "DesignItem"
+   },
    "EvaluationCase": {
     "properties": {
      "method": {
@@ -1652,6 +1670,56 @@
      "judgement"
     ],
     "title": "EvaluationCase"
+   },
+   "EvaluationDesign": {
+    "properties": {
+     "conclusion": {
+      "type": "string",
+      "title": "Conclusion",
+      "description": "결론 한 줄"
+     },
+     "goal": {
+      "type": "string",
+      "title": "Goal",
+      "description": "무엇을 알고 싶었나"
+     },
+     "compare": {
+      "items": {
+       "$ref": "#/components/schemas/DesignItem"
+      },
+      "type": "array",
+      "title": "Compare",
+      "description": "비교한 방식"
+     },
+     "questions": {
+      "type": "string",
+      "title": "Questions",
+      "description": "어떤 질문으로"
+     },
+     "types": {
+      "items": {
+       "$ref": "#/components/schemas/QuestionType"
+      },
+      "type": "array",
+      "title": "Types",
+      "description": "질문 유형과 예시(없으면 빈 목록)"
+     },
+     "scoring": {
+      "type": "string",
+      "title": "Scoring",
+      "description": "어떻게 채점했나"
+     }
+    },
+    "type": "object",
+    "required": [
+     "conclusion",
+     "goal",
+     "compare",
+     "questions",
+     "types",
+     "scoring"
+    ],
+    "title": "EvaluationDesign"
    },
    "EvaluationQuestion": {
     "properties": {
@@ -1777,17 +1845,16 @@
       "title": "Title",
       "description": "평가 이름(쉬운 말)"
      },
-     "purpose": {
+     "design": {
       "anyOf": [
        {
-        "type": "string"
+        "$ref": "#/components/schemas/EvaluationDesign"
        },
        {
         "type": "null"
        }
       ],
-      "title": "Purpose",
-      "description": "이 평가로 무엇을 알고 싶었는지(쉬운 말)"
+      "description": "평가 설계(처음 보는 사람용): 결론, 목적, 비교 대상, 질문, 채점"
      }
     },
     "type": "object",
@@ -2521,6 +2588,29 @@
      "needed"
     ],
     "title": "Pending"
+   },
+   "QuestionType": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "example": {
+      "type": "string",
+      "title": "Example"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "description",
+     "example"
+    ],
+    "title": "QuestionType"
    },
    "Recipient": {
     "properties": {

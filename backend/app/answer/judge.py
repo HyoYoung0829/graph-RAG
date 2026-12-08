@@ -31,6 +31,7 @@ JUDGE_VERSION = "judge-v1"
 REAL = ROOT / "evaluation/datasets/rail_scenario_final.jsonl"
 SYNTH = ROOT / "evaluation/datasets/rail_scenario_final_synthetic_v1.jsonl"
 TYPESET = ROOT / "evaluation/datasets/rail_typeset_v1.jsonl"   # 유형별 평가(config.dataset이 이 이름일 때)
+TYPESETS = {p.name: p for p in (TYPESET, ROOT / "evaluation/datasets/rail_typeset_new.jsonl")}
 CACHE = ROOT / "data/processed/judge_cache"
 
 SYSTEM = """너는 철도사고 조사 자료 질의응답 시스템의 답을 채점하는 사람이다. 시스템 내부는 모른다.
@@ -97,9 +98,9 @@ def judge_file(path: Path, gen: OpenAIGenerator, workers: int) -> Path:
     lines = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
     config, rows = lines[0]["config"], lines[1:]
     synth = "synthetic" in json.dumps(config.get("sources", ""))
-    gold_path = TYPESET if config.get("dataset") == TYPESET.name else (SYNTH if synth else REAL)
+    gold_path = TYPESETS.get(config.get("dataset")) or (SYNTH if synth else REAL)
     gold = gold_rows(gold_path)
-    if gold_path == TYPESET:
+    if gold_path in TYPESETS.values():
         ctx = {"contexts": {k: g["context"] for k, g in gold.items()}, "questions": {k: k for k in gold}}
     else:
         ctx = json.loads((ROOT / "evaluation/datasets/rail_scenario_final_context.json").read_text(encoding="utf-8"))

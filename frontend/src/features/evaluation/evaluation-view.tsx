@@ -14,16 +14,16 @@ import { useResource } from "@/components/use-resource";
 import { ANSWERABILITY_NAME, answerabilityName, branchName, formatDate } from "@/domain/labels";
 
 import {
-  JUDGE_NOISE,
   VERDICTS,
   buildMatrix,
   filterRows,
+  groupKind,
   groupScores,
   leadOverNoise,
   methodStats,
   noisePoints,
   percent,
-  PART_NAME,
+  methodName,
   scenarioName,
   verdictOf,
   type MatrixRow,
@@ -31,9 +31,82 @@ import {
   type Verdict,
 } from "./evaluation-model";
 
-function runLabel(run: EvaluationRun, latest: boolean) {
+function runLabel(run: EvaluationRun) {
   const name = run.title ?? run.methods.join(" / ");
-  return `${run.date ?? "날짜 없음"} · ${name}${latest ? " (최신)" : ""}${run.judged ? "" : " · 채점 없음"}`;
+  return `${name} · ${run.date ?? "날짜 없음"}${run.judged ? "" : " · 채점 없음"}`;
+}
+
+/** 방식 이름(읽는 말)과 결과 파일의 이름(작은 글씨). */
+function MethodLabel({ method, className }: { method: string; className?: string }) {
+  const name = methodName(method);
+  return (
+    <span className={cn("inline-flex flex-col leading-tight", className)}>
+      <span className="font-semibold">{name}</span>
+      {name !== method && <span className="font-mono text-[0.6875rem] font-normal text-ink-subtle">{method}</span>}
+    </span>
+  );
+}
+
+type Design = NonNullable<EvaluationRun["design"]>;
+
+/** 처음 보는 사람용 평가 설계: 결론 → 무엇을 알고 싶었나 → 무엇을 비교했나 → 어떤 질문으로 → 어떻게 채점했나. */
+function DesignCard({ title, design }: { title: string | null | undefined; design: Design }) {
+  return (
+    <section aria-labelledby="design-heading" className="space-y-4 rounded-2xl bg-surface px-6 py-5 shadow-[var(--shadow-card)] ring-1 ring-line">
+      <div className="space-y-2">
+        {title && (
+          <h2 id="design-heading" className="text-lg font-bold tracking-[-0.02em]">
+            {title}
+          </h2>
+        )}
+        <p className="rounded-xl bg-action-soft/60 px-4 py-3 text-[0.9375rem] font-semibold leading-7 text-ink ring-1 ring-action/25">
+          {design.conclusion}
+        </p>
+      </div>
+      <dl className="grid gap-x-6 gap-y-4 text-sm leading-6 md:grid-cols-2">
+        <div>
+          <dt className="text-xs font-semibold text-ink-subtle">무엇을 알고 싶었나</dt>
+          <dd className="mt-1 text-ink-muted">{design.goal}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-semibold text-ink-subtle">무엇을 비교했나</dt>
+          <dd className="mt-1">
+            <ul className="space-y-1.5">
+              {design.compare.map((c) => (
+                <li key={c.name} className="text-ink-muted">
+                  <strong className="text-ink">{c.name}</strong> — {c.description}
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs font-semibold text-ink-subtle">어떤 질문으로</dt>
+          <dd className="mt-1 text-ink-muted">{design.questions}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-semibold text-ink-subtle">어떻게 채점했나</dt>
+          <dd className="mt-1 text-ink-muted">{design.scoring}</dd>
+        </div>
+      </dl>
+      {design.types.length > 0 && (
+        <div>
+          <h3 className="text-xs font-semibold text-ink-subtle">질문 유형 (일반 RAG가 약하다고 알려진 네 가지)</h3>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+            {design.types.map((t) => (
+              <li key={t.name} className="rounded-xl bg-paper/70 px-4 py-3 ring-1 ring-line">
+                <p className="text-sm font-bold">{t.name}</p>
+                <p className="mt-0.5 text-xs leading-5 text-ink-muted">{t.description}</p>
+                <p className="mt-2 text-xs leading-5 text-ink">
+                  <span className="font-semibold text-ink-subtle">예: </span>“{t.example}”
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
 }
 
 function formatScore(score: number) {
@@ -65,7 +138,7 @@ function MethodCard({ stat }: { stat: MethodStat }) {
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-xs font-semibold text-ink-muted">{stat.method}</p>
+        <MethodLabel method={stat.method} className="text-sm text-ink" />
         {stat.best && (
           <Badge tone="accent" className="font-semibold">
             <Trophy className="size-3" aria-hidden />
@@ -76,15 +149,15 @@ function MethodCard({ stat }: { stat: MethodStat }) {
       <p className="mt-2 flex items-baseline gap-2">
         <span className={cn("text-[2.25rem] font-bold leading-none tracking-[-0.03em] tabular", stat.best && "text-action")}>
           {stat.percent ?? "–"}
-          <span className="text-xl">%</span>
+          <span className="text-xl">점</span>
         </span>
         <span className="text-xs tabular text-ink-subtle">
-          {formatScore(stat.score)} / {stat.judged}점
+          {stat.judged}문항 중 {formatScore(stat.score)}
         </span>
       </p>
       <div
         role="meter"
-        aria-label={`${stat.method} 점수`}
+        aria-label={`${methodName(stat.method)} 점수`}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={stat.percent ?? 0}
@@ -116,10 +189,7 @@ const TICKS = [0, 25, 50, 75, 100];
 
 /** 묶음(업무 상황·유형) × 방식 점수. 유형별 평가는 개선용·봉인용을 나눠 볼 수 있고, 처음에는 봉인용을 보인다. */
 function GroupTable({ rows, methods }: { rows: MatrixRow<EvaluationCase>[]; methods: string[] }) {
-  const parts = useMemo(() => [...new Set(rows.map((r) => r.part).filter((p): p is string => !!p))].sort(), [rows]);
-  const [part, setPart] = useState<string>(parts.includes("test") ? "test" : "all");
-  const shown = part === "all" ? rows : rows.filter((r) => r.part === part);
-  const groups = groupScores(shown, methods);
+  const groups = groupScores(rows, methods);
   if (groups.length < 2) return null;
   const totals = Object.fromEntries(
     methods.map((m) => [m, groups.reduce((a, g) => ({ score: a.score + g.scores[m].score, judged: a.judged + g.scores[m].judged }), { score: 0, judged: 0 })]),
@@ -128,31 +198,19 @@ function GroupTable({ rows, methods }: { rows: MatrixRow<EvaluationCase>[]; meth
     <div className="rounded-2xl bg-surface px-5 py-4 shadow-[var(--shadow-card)] ring-1 ring-line">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div>
-          <h3 className="text-sm font-bold">묶음별 점수 (100점 만점)</h3>
-          <p className="mt-0.5 text-xs text-ink-subtle">점수 ÷ 채점 문항 수 × 100. 옆의 작은 글씨는 원래 점수와 문항 수입니다.</p>
+          <h3 className="text-sm font-bold">{groupKind(groups.map((g) => g.group))}별 점수 (100점 만점)</h3>
+          <p className="mt-0.5 text-xs text-ink-subtle">옆의 작은 글씨는 얻은 점수와 문항 수입니다.</p>
         </div>
-        {parts.length > 1 && (
-          <SegmentedControl
-            legend="나눔"
-            size="sm"
-            value={part}
-            onChange={setPart}
-            options={[...parts.map((p) => ({ value: p, label: PART_NAME[p] ?? p })), { value: "all", label: "전체" }]}
-          />
-        )}
       </div>
-      {parts.includes("test") && (
-        <p className="mt-2 text-xs leading-5 text-ink-subtle">
-          개선용은 결과를 보며 고친 질문이라 점수가 높게 나오기 쉽습니다. 고친 효과는 보지 않고 둔 봉인용으로 읽습니다.
-        </p>
-      )}
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[28rem] border-collapse text-sm">
           <thead>
             <tr className="border-b border-line text-left text-xs text-ink-subtle">
-              <th scope="col" className="py-2 pr-3 font-medium">묶음</th>
+              <th scope="col" className="py-2 pr-3 font-medium">{groupKind(groups.map((g) => g.group))}</th>
               {methods.map((m) => (
-                <th key={m} scope="col" className="px-3 py-2 text-right font-mono font-medium">{m}</th>
+                <th key={m} scope="col" className="px-3 py-2 text-right font-medium">
+                  <MethodLabel method={m} className="items-end" />
+                </th>
               ))}
             </tr>
           </thead>
@@ -195,7 +253,7 @@ function CompareBars({ stats }: { stats: MethodStat[] }) {
         <h3 className="text-sm font-bold">같은 축에서 비교</h3>
         <p className="flex items-center gap-1.5 text-xs text-ink-subtle">
           <span className="inline-block h-3 w-5 rounded-sm bg-[repeating-linear-gradient(135deg,rgb(97_108_128/0.28)_0_3px,rgb(97_108_128/0.12)_3px_6px)] ring-1 ring-ink-subtle/30" aria-hidden />
-          판정 흔들림 ±{JUDGE_NOISE}점 (±{noise}%p)
+          다시 채점하면 흔들리는 폭 ±{noise}점
         </p>
       </div>
       <div className="mt-3 grid grid-cols-[minmax(5.5rem,auto)_1fr_3rem] items-center gap-x-3 gap-y-2.5">
@@ -205,7 +263,7 @@ function CompareBars({ stats }: { stats: MethodStat[] }) {
           const hi = Math.min(100, p + noise);
           return (
             <Fragment key={s.method}>
-              <span className={cn("truncate font-mono text-xs font-semibold", s.best ? "text-action" : "text-ink-muted")}>{s.method}</span>
+              <span className={cn("truncate text-xs font-semibold", s.best ? "text-action" : "text-ink-muted")}>{methodName(s.method)}</span>
               <div className="relative h-6" aria-hidden>
                 {TICKS.map((t) => (
                   <span key={t} className="absolute inset-y-0 w-px bg-line" style={{ left: `${t}%` }} />
@@ -216,7 +274,7 @@ function CompareBars({ stats }: { stats: MethodStat[] }) {
                   style={{ left: `${lo}%`, width: `${hi - lo}%` }}
                 />
               </div>
-              <span className={cn("text-right text-sm font-semibold tabular", s.best && "text-action")}>{s.percent}%</span>
+              <span className={cn("text-right text-sm font-semibold tabular", s.best && "text-action")}>{s.percent}점</span>
             </Fragment>
           );
         })}
@@ -232,15 +290,14 @@ function CompareBars({ stats }: { stats: MethodStat[] }) {
       </div>
       {lead && (
         <p className="mt-3 border-t border-line pt-3 text-xs leading-5 text-ink-muted">
-          1위 <span className="font-mono font-semibold text-ink">{sorted[0].method}</span>, 2위{" "}
-          <span className="font-mono font-semibold text-ink">{sorted[1].method}</span>의 차이는{" "}
-          <span className="font-semibold tabular text-ink">{formatScore(lead.gap)}점</span>
+          <span className="font-semibold text-ink">{methodName(sorted[0].method)}</span>가{" "}
+          <span className="font-semibold text-ink">{methodName(sorted[1].method)}</span>보다{" "}
+          <span className="font-semibold tabular text-ink">{(sorted[0].percent ?? 0) - (sorted[1].percent ?? 0)}점</span> 높습니다.{" "}
           {lead.beyondNoise ? (
-            <>으로 판정 흔들림({JUDGE_NOISE}점)보다 큽니다.</>
+            <>같은 답을 다시 채점해도 흔들리는 폭(회색 구간, ±{noise}점)보다 큰 차이입니다.</>
           ) : (
-            <>으로 판정 흔들림({JUDGE_NOISE}점) 안쪽이라 순위를 읽지 않습니다.</>
-          )}{" "}
-          회색 구간이 겹치는 방식끼리는 차이가 있다고 보지 않습니다.
+            <>같은 답을 다시 채점하면 흔들리는 폭(회색 구간, ±{noise}점) 안쪽이라 우열을 가리지 않습니다.</>
+          )}
         </p>
       )}
     </div>
@@ -303,7 +360,6 @@ function Matrix({ detail, methods }: { detail: EvaluationRunDetail; methods: str
   const [scenario, setScenario] = useState<string>("all");
   const [answerability, setAnswerability] = useState<string | null>(null);
   const [splitOnly, setSplitOnly] = useState(false);
-  const [part, setPart] = useState<string>("all");
   const [selected, setSelected] = useState<Selected>(null);
   const [openQuestions, setOpenQuestions] = useState<Set<string>>(() => new Set());
 
@@ -311,12 +367,10 @@ function Matrix({ detail, methods }: { detail: EvaluationRunDetail; methods: str
   const grades = useMemo(() => [...new Set(rows.map((r) => r.answerability))].sort(), [rows]);
   const splitCount = rows.filter((r) => r.split).length;
   const canSplit = methods.length > 1 && detail.summary.length > 0;
-  const parts = useMemo(() => [...new Set(rows.map((r) => r.part).filter((p): p is string => !!p))].sort(), [rows]);
   const visible = filterRows(rows, {
     scenario: scenario === "all" ? null : scenario,
     answerability,
     splitOnly: canSplit && splitOnly,
-    part: part === "all" ? null : part,
   });
 
   const toggleQuestion = (id: string) =>
@@ -331,21 +385,12 @@ function Matrix({ detail, methods }: { detail: EvaluationRunDetail; methods: str
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-x-5 gap-y-3 rounded-2xl bg-surface px-5 py-3.5 shadow-[var(--shadow-card)] ring-1 ring-line">
         <SegmentedControl
-          legend="질문 묶음"
+          legend={groupKind(scenarios)}
           size="sm"
           value={scenario}
           onChange={setScenario}
           options={[{ value: "all", label: "전체" }, ...scenarios.map((s) => ({ value: s, label: scenarioName(s) }))]}
         />
-        {parts.length > 1 && (
-          <SegmentedControl
-            legend="나눔"
-            size="sm"
-            value={part}
-            onChange={setPart}
-            options={[{ value: "all", label: "전체" }, ...parts.map((p) => ({ value: p, label: PART_NAME[p] ?? p }))]}
-          />
-        )}
         <div className="min-w-0">
           <p className="mb-1.5 text-xs font-medium text-ink-subtle">답할 수 있는 정도</p>
           <FilterSelect
@@ -389,8 +434,8 @@ function Matrix({ detail, methods }: { detail: EvaluationRunDetail; methods: str
               <tr className="border-b border-line bg-paper/70 text-left text-xs text-ink-subtle">
                 <th scope="col" className="px-4 py-2.5 font-semibold">질문</th>
                 {methods.map((m) => (
-                  <th key={m} scope="col" className="w-[6.5rem] px-1.5 py-2.5 text-center font-mono font-semibold text-ink-muted">
-                    {m}
+                  <th key={m} scope="col" className="w-[7.5rem] px-1.5 py-2.5 text-center font-semibold text-ink-muted">
+                    <MethodLabel method={m} className="items-center" />
                   </th>
                 ))}
               </tr>
@@ -482,8 +527,8 @@ function Headline({ stats, splitCount, total }: { stats: MethodStat[]; splitCoun
     <p className="text-[0.9375rem] leading-7 text-ink-muted">
       {stats.length > 1 ? (
         <>
-          가장 높은 방식은 <strong className="font-mono text-ink">{best.map((s) => s.method).join(" · ")}</strong>{" "}
-          <strong className="tabular text-action">{top.percent}%</strong>
+          가장 높은 방식은 <strong className="text-ink">{best.map((s) => methodName(s.method)).join(" · ")}</strong>{" "}
+          <strong className="tabular text-action">{top.percent}점</strong>
           {lead && !lead.beyondNoise && <> (2위와의 차이는 판정 흔들림 안쪽)</>}
           {splitCount > 0 && (
             <>
@@ -494,7 +539,7 @@ function Headline({ stats, splitCount, total }: { stats: MethodStat[]; splitCoun
         </>
       ) : (
         <>
-          <strong className="font-mono text-ink">{top.method}</strong> 한 방식만 돌린 결과로 <strong className="tabular text-action">{top.percent}%</strong>입니다.
+          <strong className="text-ink">{methodName(top.method)}</strong> 한 방식만 돌린 결과로 <strong className="tabular text-action">{top.percent}점</strong>입니다.
         </>
       )}
     </p>
@@ -528,7 +573,7 @@ function RunResult({ detail }: { detail: EvaluationRunDetail }) {
             {stats.length > 1 && <CompareBars stats={stats} />}
             <GroupTable rows={rows} methods={methods} />
             <p className="text-xs leading-5 text-ink-subtle">
-              퍼센트는 점수 ÷ 채점 문항 수입니다. 점수는 문항마다 정답 1, 부분 정답 0.5, 오답 0을 더한 값이며, 치명 오류가 있으면 그 문항은 0점입니다.
+              문항마다 정답 1, 부분 정답 0.5, 오답 0으로 더하고(치명 오류는 0) 100점 만점으로 바꿨습니다.
             </p>
           </>
         ) : (
@@ -573,7 +618,7 @@ export function EvaluationView() {
           label="평가 결과"
           allLabel="결과를 고르세요"
           value={runId ?? undefined}
-          options={list.map((run, i) => ({ value: run.run_id, label: runLabel(run, i === 0) }))}
+          options={list.map((run) => ({ value: run.run_id, label: runLabel(run) }))}
           onChange={(value) => value && router.replace(`${pathname}?run=${encodeURIComponent(value)}`, { scroll: false })}
           className="min-w-0 max-w-full sm:min-w-[18rem]"
         />
@@ -590,15 +635,7 @@ export function EvaluationView() {
         )}
       </section>
 
-      {current?.purpose && (
-        <section aria-labelledby="purpose-heading" className="rounded-2xl bg-action-soft/50 px-5 py-4 ring-1 ring-action/20">
-          <h2 id="purpose-heading" className="text-xs font-semibold text-ink-subtle">
-            이 평가의 목적
-          </h2>
-          {current.title && <p className="mt-1 text-[0.9375rem] font-bold">{current.title}</p>}
-          <p className="mt-1 text-sm leading-6 text-ink-muted">{current.purpose}</p>
-        </section>
-      )}
+      {current?.design && <DesignCard title={current.title} design={current.design} />}
 
       {detail.resource.status === "loading" && <p role="status" className="text-sm text-ink-muted">결과를 불러오는 중…</p>}
       {detail.resource.status === "error" && <StateMessage tone="error" title="결과를 불러오지 못했습니다" onRetry={detail.retry}>{detail.resource.message}</StateMessage>}

@@ -37,6 +37,7 @@ from .ask import AskService
 from .schemas import AskRequest, Turn
 
 TYPESET = ROOT / "evaluation/datasets/rail_typeset_v1.jsonl"
+TYPESET_NEW = ROOT / "evaluation/datasets/rail_typeset_new.jsonl"   # 고친 뒤 확인용 새 질문(typeset/write_new.py)
 
 METHODS = ("vector", "graph_manual", "graph_auto")
 
@@ -91,10 +92,10 @@ def main() -> None:
     ap.add_argument("--methods", default=",".join(METHODS))
     ap.add_argument("--out", required=True, help="결과 파일(저장소 루트 기준)")
     ap.add_argument("--only", help="질문 ID 몇 개만(쉼표). 앞 질문도 함께 돈다. 시험용")
-    ap.add_argument("--dataset", choices=("final", "typeset"), default="final")
+    ap.add_argument("--dataset", choices=("final", "typeset", "typeset_new"), default="final")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    src = TYPESET if args.dataset == "typeset" else FINAL
+    src = {"typeset": TYPESET, "typeset_new": TYPESET_NEW}.get(args.dataset, FINAL)
     rows = [json.loads(l) for l in src.read_text(encoding="utf-8").splitlines() if l.strip()]
     if args.only:
         by_id, keep = {r["id"]: r for r in rows}, set(args.only.split(","))
@@ -103,7 +104,7 @@ def main() -> None:
                 q = by_id[q]["follows"]
                 keep.add(q)
         rows = [r for r in rows if r["id"] in keep]
-    if args.dataset == "typeset":
+    if args.dataset.startswith("typeset"):
         ctx = {"contexts": {r["id"]: r["context"] for r in rows}, "questions": {r["id"]: r["id"] for r in rows}}
         dialogue = {"questions": {r["id"]: {"behavior": "answer_directly"} for r in rows}}
     else:

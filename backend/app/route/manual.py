@@ -19,11 +19,10 @@
 """
 from __future__ import annotations
 
-import re
-
 import argparse
 import datetime as dt
 import json
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -77,7 +76,7 @@ ROUTES: dict[str, list[str]] = {
     "s3-1": ["aggregate"], "s3-2": ["aggregate"],
     "s3-4": ["recs_t2c"], "s3-5": ["recs_t2c"],
 }
-MAX_FACTS_CHARS = 6000
+MAX_FACTS_CHARS = 12000   # 2026-12-08: 6000 → 12000. 작은 집합은 사고마다 원인·권고를 싣는다(DETAIL_MAX)
 DROP_NOTES = ("places에서", "lines에서", "rec_orgs에서", "report_nos에서", "사고 종류")   # clean()이 값을 버린 메모. 근거 메모에 싣는다
 AUTO_ROUTES = OUT / "route_auto-v2_final.jsonl"   # auto.py --set final의 결과. 라우터를 다시 부르지 않고 고정한 선택을 쓴다
 
@@ -98,7 +97,10 @@ class Runner:
             self.internal = {r["id"]: r for r in s.run(
                 """MATCH (d:InternalDoc)-[:HAS_CHUNK]->(c:Chunk)
                    RETURN c.chunk_id AS id, c.text AS text, d.doc_no AS doc_no, d.date AS date, d.title AS title,
-                          d.kind AS kind, d.source AS source""").data()}
+                          d.kind AS kind, d.source AS source, d.doc_id AS doc_id, c.order AS ord""").data()}
+            self.doc_chunks: dict[str, list[str]] = {}
+            for r in sorted(self.internal.values(), key=lambda r: (r["doc_id"] or "", r["ord"] or 0)):
+                self.doc_chunks.setdefault(r["doc_id"], []).append(r["id"])
             self.reports = {r["rep"]: r for r in s.run(
                 "MATCH (r:Report)-[:ABOUT]->(i:Incident) RETURN r.report_id AS rep, i.incident_id AS inc, "
                 "r.report_kind AS kind, r.report_no AS no, r.published_date AS pub, r.title AS title").data()}
@@ -279,7 +281,7 @@ class Runner:
                 report_notes = doc_notes + report_notes
             if missing or not cands:
                 return BranchResult(name, [], ["질문의 사고는 기준일에 그래프에 없다(대상 사고 없음)"] + report_notes), trace
-            start = by_report if len(by_report) > 1 else [cands[0]["incident"]]
+            start = by_report if len(by_report) > 1 else starts(cands, query)
             if name == "recs_seed":
                 recs = sorted({p["path"][2]["key"] for p in expand(self.drv, start, "recs", as_of)})
                 trace["recs"] = recs
@@ -340,6 +342,10 @@ class Runner:
                     trace["recs"] = recs
                     res.candidates = rec_list(self.drv, recs) + res.candidates
                     notes.append(f"조건에 맞는 권고 {len(recs)}건(권고 하나를 한 건으로 셈, 여러 기관이 함께 받아도 한 건)")
+                if len({self.report_incident.get(r, r) for r in reports}) <= DETAIL_MAX:
+                    res.candidates += incident_details(self.drv, reports)
+                    notes.append("집합이 작아 사고마다 원인(주원인·기여요인, 유형)과 권고(긴급 여부, 받은 기관)를 아래에 모두 적었다. "
+                                 "조건에 맞는 사고·권고를 고르거나 다시 셀 때는 이 목록을 따른다")
                 if target == "causes" and kind is None:
                     notes.append("원인은 주원인과 기여요인을 함께 셌다")
                 elif target == "causes":
@@ -360,12 +366,42 @@ class Runner:
     def chunk_evidence(self, ids: list[str], published: dict) -> list[P.Evidence]:
         real = [c for c in ids if c in self.ret.by_id]
         ev = {e.chunk_id: replace(e, report_no=self.report_no.get(e.board_id, "")) for e in _evidence(self.ret, real, published)}
+        # 2026-12-08: 사내 문서는 짧다(평균 1~2천 자). 조각 하나만 실으면 점검표의 측정값·시험 횟수가 다른 조각에 있어 빠졌다
+        # (유형별 평가 mh-05·mh-08·mh-02). 문서가 DOC_WHOLE 글자 이하면 그 문서 전체를 한 근거로 싣는다.
+        seen_docs: set[str] = set()
         for c in ids:
             if c in self.internal:
                 r = self.internal[c]
+                key = r.get("doc_id") or c
+                if key in seen_docs:
+                    continue
+                seen_docs.add(key)
+                whole = [self.internal[x]["text"] for x in getattr(self, "doc_chunks", {}).get(key, [])]
+                text = "\n".join(whole) if whole and sum(map(len, whole)) <= DOC_WHOLE else r["text"]
                 ev[c] = P.Evidence(c, r["doc_no"] or "사내 문서", f"사내 문서(합성 자료) {r['title']}", r["date"] or "",
-                                   "", f"{r['kind']} 문서", r["text"])
+                                   "", f"{r['kind']} 문서" + (" 전체" if text is not r["text"] else ""), text)
         return [ev[c] for c in ids if c in ev]
+
+
+MANY = re.compile(r"각각|두 사고|세 사고|양쪽|어느 쪽|어느 사고|사례 중|하고\s|랑\s")
+
+
+def starts(cands: list[dict], query: str, limit: int = 3) -> list[str]:
+    """출발 사고. 질문이 사고 여럿을 짚으면 모두에서 출발한다(2026-12-08, 유형별 평가 ag-04·ag-10·mh-10).
+
+    - 날짜로 짚힌 후보(pinned)가 서로 다른 날짜로 둘 이상이면 그 후보들 모두.
+    - 날짜가 없어도 1순위와 점수가 같은 후보가 여럿이고 질문이 여럿을 묻는 말("각각", "어느 사고", "A하고 B")을 쓰면 그 후보들.
+    전에는 첫 후보 하나에서만 출발해, 두 사고를 묻는 질문에서 둘째 사고의 권고가 근거에 없었다.
+    """
+    if not cands:
+        return []
+    pins = [c for c in cands if lk.pinned(c)]
+    if len({c["date"] for c in pins}) > 1:
+        return list(dict.fromkeys(c["incident"] for c in pins))[:limit]
+    tied = [c for c in cands if c["score"] == cands[0]["score"]]
+    if len(tied) > 1 and MANY.search(query):
+        return [c["incident"] for c in tied][:limit]
+    return [cands[0]["incident"]]
 
 
 AGG_DIMS = ("accident_type", "operator", "line", "vehicle_class", "cause_type")
@@ -403,6 +439,48 @@ def shared_name(f: str) -> str:
     return f"{SHARED_NAME[head]} {val}" if val and head in SHARED_NAME else ("화물열차" if f == "freight" else f)
 
 
+DOC_WHOLE = 3500   # 사내 문서가 이 글자 수 이하면 문서 전체를 근거 하나로 싣는다
+DETAIL_MAX = 15   # 집계 집합의 사고가 이 수 이하면 사고마다 원인·권고를 싣는다
+
+DETAIL = """
+MATCH (r:Report)-[:ABOUT]->(i:Incident) WHERE r.report_id IN $reports
+OPTIONAL MATCH (r)-[:FOUND_CAUSE]->(c:Cause)
+OPTIONAL MATCH (c)-[:OF_TYPE]->(t:CauseType)
+WITH r, i, c, collect(DISTINCT t.name) AS types
+WITH r, i, collect(CASE WHEN c IS NULL THEN NULL ELSE
+       {kind: c.kind, types: types, name: coalesce(c.short_name, left(c.text, 60))} END) AS causes
+OPTIONAL MATCH (r)-[:ISSUED]->(x:Recommendation)
+OPTIONAL MATCH (x)-[:TO]->(o:Organization)
+WITH r, i, causes, x, collect(DISTINCT o.name) AS orgs
+WITH r, i, causes, collect(CASE WHEN x IS NULL THEN NULL ELSE
+       {urgent: x.urgent, orgs: orgs, name: coalesce(x.short_name, left(x.text, 70))} END) AS recs
+RETURN i.incident_id AS incident, i.accident_date AS date, i.title AS title, i.operator AS operator,
+       r.report_id AS report, causes, recs
+ORDER BY date"""
+
+
+def incident_details(drv, reports: list[str]) -> list:
+    """집계 집합이 작을 때 사고마다 원인·권고 전부(2026-12-08, 유형별 평가 cn-03·04·06, gl-09·10).
+
+    집계 줄만 있으면 "긴급권고가 없는 사고", "공단이 받은 권고", "기관별 원인 건수"를 답 모델이 확인할 수 없어 보류했다.
+    """
+    from ..graph_search.result import Candidate
+    if not reports:
+        return []
+    with drv.session() as s:
+        rows = s.run(DETAIL, reports=reports).data()
+    return [Candidate("aggregate", "Incident", r["incident"], n + 1, start=r["report"], data=r) for n, r in enumerate(rows)]
+
+
+def detail_line(d: dict) -> str:
+    causes = "; ".join(f"({c['kind']}·{'/'.join(c['types']) or '유형 없음'}) {c['name']}" for c in d["causes"]) or "원인 기록 없음"
+    recs = "; ".join(f"{'[긴급] ' if r['urgent'] is True else ''}→ {', '.join(r['orgs']) or '받은 기관 기록 없음'}: {r['name']}"
+                     for r in d["recs"]) or "권고 없음"
+    urgent = sum(r["urgent"] is True for r in d["recs"])
+    return (f"- 사고 {d['incident']} {d['date']} {d['title']} [운영 {d['operator'] or '-'}] | 원인: {causes} | "
+            f"권고 {len(d['recs'])}건(긴급 {urgent}건): {recs}")
+
+
 CUT_MARK = "- (결과 일부만: 그래프 조회 결과가 길어 {}줄 중 {}줄만 실었다. 빠진 줄의 사고·권고는 이 결과로 알 수 없다)"
 
 
@@ -423,13 +501,15 @@ def facts(res: BranchResult, report_no: dict[str, str] | None = None) -> str:
         if c.branch == "aggregate" and c.kind == "Recommendation":
             lines.append(f"- 권고 {c.key}{' [긴급권고]' if d.get('urgent') is True else ''} → {', '.join(d['orgs']) or '받은 기관 기록 없음'} | "
                          f"사고 {d['date']} {d['title']} ({d['incident']}) | {d['name']}")
+        elif c.branch == "aggregate" and c.kind == "Incident":
+            lines.append(detail_line(d))
         elif c.branch == "aggregate":
             ids = f" ({', '.join(d['incidents'])})" if d["count"] <= AGG_IDS else ""
             ex = "; ".join(f"{e['date']} {e['title']}: {e['name']}" for e in d.get("examples") or [])
             name = {"cause_type": "원인 유형", "accident_type": "사고 종류", "operator": "운영기관", "line": "노선",
                     "vehicle_class": "차량 계열"}.get(d["dim"], d["dim"])
-            lines.append(f"- {name} = {d['value']}: 사고 {d['count']}건{ids}"
-                         + (f" | 이 유형의 원인 {d['causes']}개, 대표 사례: {ex}" if ex else ""))
+            # 2026-12-08: "이 유형의 원인 N개"를 함께 적었더니 답 모델이 사고 수 대신 원인 항목 수로 순위를 매겼다(gl-02). 사고 수만 적는다
+            lines.append(f"- {name} = {d['value']}: 사고 {d['count']}건{ids}" + (f" | 대표 사례: {ex}" if ex else ""))
         elif c.branch == "similar":
             lines.append(f"- 비슷한 사고 {c.key} {d['date']} {d['title']} (점수 {c.score}, 공유: {', '.join(map(shared_name, d['shared']))})")
         elif c.branch == "temporal" and c.kind == "Recommendation":

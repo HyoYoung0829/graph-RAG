@@ -21,7 +21,27 @@ export function verdictOf(item: { judgement: Judgement | null }): Verdict {
 
 /** 질문 ID 앞부분(s1-3 → s1, mh-04 → mh). 형식이 다르면 '기타'. */
 export function scenarioOf(questionId: string) {
-  return /^(s\d+|mh|gl|ag|cn)-/.exec(questionId)?.[1] ?? "기타";
+  const m = /^(s\d+)-/.exec(questionId) ?? /^n?(mh|gl|ag|cn)-/.exec(questionId);
+  return m?.[1] ?? "기타";
+}
+
+/** 방식 이름을 처음 보는 사람이 읽는 말로. 결과 파일의 이름(vector 등)은 작은 글씨로 함께 보인다. */
+export const METHOD_NAME: Record<string, string> = {
+  vector: "일반 RAG",
+  graph_auto: "그래프 RAG",
+  graph_manual: "그래프 RAG (사람이 경로 지정)",
+  bm25: "낱말 검색",
+  rrf: "낱말+뜻 검색",
+  gold: "정답 근거 제공",
+};
+
+export function methodName(method: string) {
+  return METHOD_NAME[method] ?? method;
+}
+
+/** 묶음이 질문 유형(유형별 평가)인지 업무 상황인지. */
+export function groupKind(groups: string[]) {
+  return groups.some((g) => TYPE_NAME[g]) ? "질문 유형" : "업무 상황";
 }
 
 /** 평가 세트(evaluation/datasets/rail_scenario_final_context.json)의 업무 상황. */
@@ -35,8 +55,6 @@ export function scenarioName(code: string) {
   return SCENARIO_NAME[code] ? `${code.toUpperCase()} ${SCENARIO_NAME[code]}` : code;
 }
 
-/** 유형별 평가의 나눔. dev는 보며 고친 질문, test는 처음과 마지막에만 돌린 질문이다. */
-export const PART_NAME: Record<string, string> = { dev: "개선용", test: "봉인용" };
 
 /** 점수 ÷ 채점 문항 수를 0~100 정수로. 채점 문항이 없으면 null. */
 export function percent(score: number, judged: number) {
@@ -83,8 +101,6 @@ export type MatrixRow<C extends CaseLike> = {
   question: string;
   scenario: string;
   answerability: string;
-  /** 유형별 평가의 나눔(dev·test). 다른 평가는 null. */
-  part: string | null;
   cells: Record<string, C | undefined>;
   /** 채점된 방식끼리 판정이 다르다. */
   split: boolean;
@@ -101,7 +117,6 @@ export function buildMatrix<C extends CaseLike>(cases: C[]): MatrixRow<C>[] {
         question: item.question,
         scenario: scenarioOf(item.question_id),
         answerability: item.answerability,
-        part: item.split ?? null,
         cells: {},
         split: false,
       };
@@ -120,13 +135,12 @@ export function buildMatrix<C extends CaseLike>(cases: C[]): MatrixRow<C>[] {
   return [...rows.values()];
 }
 
-export type MatrixFilter = { scenario: string | null; answerability: string | null; splitOnly: boolean; part?: string | null };
+export type MatrixFilter = { scenario: string | null; answerability: string | null; splitOnly: boolean };
 
 export function filterRows<C extends CaseLike>(rows: MatrixRow<C>[], filter: MatrixFilter) {
   return rows.filter(
     (row) =>
       (!filter.scenario || row.scenario === filter.scenario) &&
-      (!filter.part || row.part === filter.part) &&
       (!filter.answerability || row.answerability === filter.answerability) &&
       (!filter.splitOnly || row.split),
   );
