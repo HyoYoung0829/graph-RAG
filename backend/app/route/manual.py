@@ -278,7 +278,14 @@ class Runner:
                 trace["recs"] = recs
                 res = rec_status(self.drv, recs=recs or ["-"], as_of=as_of)
             else:
+                comp = lk.companion(self.drv, query, start[0], as_of) if len(start) == 1 else None
+                if comp:   # "그거랑 구분해서": 두 번째 사고도 같은 경로로 따라간다(vd-09)
+                    start = start + [comp["incident"]]
+                    trace["companion"] = comp["incident"]
                 res = from_paths(expand(self.drv, start, name.split(":")[1], as_of))
+                if comp:
+                    res.notes.append(f"질문이 구분해 달라고 한 다른 사고 {comp['incident']}({comp['date']} {comp['title']})도 "
+                                     f"함께 따라갔다. 출발 사고 {start[0]}와 섞지 않는다")
             res.notes += report_notes
             return res, trace
         if name == "recs_t2c":

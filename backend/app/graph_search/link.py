@@ -368,3 +368,40 @@ def anchor_note(anchor: dict) -> str:
         return f"질문에 적힌 사내 문서 {docs}와 그 앞 문서들이 다룬 권고에서 출발했다"
     return (f"질문이 사고를 특정하지 않아, 질문과 가장 가까운 사내 문서 {docs}와 그 앞 문서들이 다룬 권고에서 출발했다"
             f"(유사도 {anchor['sim']}). 질문이 가리킨 계획이 이 문서가 아니면 이 결과는 해당하지 않는다")
+
+
+# 질문이 출발 사고와 다른 사고를 함께 가리키는 말(2026-12-08, vd-09: "같은 해 경부고속선 사고가 또 있었던 것 같은데 그거랑 구분해서")
+OTHER_CUE = re.compile(r"구분|또 있|다른 사고|헷갈|별개|혼동")
+SAME_YEAR = re.compile(r"같은 해|그해|그 해|같은 년도|같은 연도")
+
+
+def companion(drv, text: str, start: str, as_of: str | None = None) -> dict | None:
+    """출발 사고와 구분해 달라고 한 두 번째 사고 하나. 없거나 하나로 정해지지 않으면 None.
+
+    조건: 글에 다른 사고를 가리키는 말(OTHER_CUE)이 있고, 두 번째 사고를 좁힐 말이 하나 이상 있다
+    (노선 이름, 장소, "같은 해"). 노선은 이름으로 맞춘다. 운영기관이 둘인 노선 이름('경부고속선')은 link()가
+    받지 않아서다. 후보는 기준일까지 보고서가 공개된 사고 중 출발 사고를 뺀 것이고, 가장 많이 맞는 사고가 하나일 때만 낸다.
+    """
+    if not OTHER_CUE.search(text):
+        return None
+    same_year = bool(SAME_YEAR.search(text))
+    with drv.session() as s:
+        names = [r["n"] for r in s.run("MATCH (l:Line) RETURN DISTINCT l.name AS n") if r["n"] and len(r["n"]) >= 3 and r["n"] in text]
+        names = [n for n in names if not any(n != m and n in m for m in names)]   # '경부선'이 '경부고속선' 안에 들면 긴 것만
+        places = [r["n"] for r in s.run("MATCH (p:Place) RETURN p.name AS n") if r["n"] and r["n"] in text]
+        if not (names or places or same_year):
+            return None
+        rows = s.run("""
+            MATCH (st:Incident {incident_id: $start})
+            MATCH (i:Incident) WHERE i.incident_id <> $start AND ($as_of IS NULL OR i.first_published <= $as_of)
+              AND (NOT $same_year OR left(i.accident_date, 4) = left(st.accident_date, 4))
+            OPTIONAL MATCH (i)-[:ON_LINE]->(l:Line) WHERE l.name IN $names
+            OPTIONAL MATCH (i)-[:AT]->(p:Place) WHERE p.name IN $places AND NOT (st)-[:AT]->(p)
+            WITH i, count(DISTINCT l) > 0 AS line_hit, count(DISTINCT p) > 0 AS place_hit
+            WHERE line_hit OR place_hit OR (size($names) = 0 AND size($places) = 0)
+            RETURN i.incident_id AS incident, i.title AS title, i.accident_date AS date,
+                   toInteger(line_hit) + toInteger(place_hit) AS score
+            ORDER BY score DESC, date""", start=start, as_of=as_of, same_year=same_year, names=names, places=places).data()
+    if not rows or (len(rows) > 1 and rows[1]["score"] == rows[0]["score"]):
+        return None
+    return rows[0]
