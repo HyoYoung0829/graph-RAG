@@ -1,4 +1,4 @@
-"""최종 비교 채점기(OpenAI API, 2026-12-08). 답을 쓴 모델(gpt-6-luna)과 다른 모델이 정답과 대조한다.
+"""최종 비교 채점기(2026-12-08 OpenAI API → 2026-12-09부터 Claude 서브에이전트 대기열, --api로만 API). 답을 쓴 모델(gpt-6-luna)과 다른 모델이 정답과 대조한다.
 
 - 입력: 결과 파일(answer/score.py와 같은 모양: 첫 줄 config, 다음 줄부터 {method, id, turns...}) 하나 이상.
 - 정답: 실제 문서만 보는 방식(기준선 bm25·vector·rrf·gold)은 rail_scenario_final.jsonl, 합성 문서까지 보는 방식
@@ -25,7 +25,7 @@ from pathlib import Path
 
 from ..ingest.cache import write_text_atomic
 from ..ingest.config import ROOT
-from .generate import OpenAIGenerator
+from .generate import OpenAIGenerator, QueueGenerator
 
 JUDGE_VERSION = "judge-v1"
 REAL = ROOT / "evaluation/datasets/rail_scenario_final.jsonl"
@@ -116,8 +116,10 @@ def judge_file(path: Path, gen: OpenAIGenerator, workers: int) -> Path:
     with ThreadPoolExecutor(workers) as pool:
         recs = list(pool.map(lambda j: call(gen, j[1]), jobs))
     items = {k: {**parse(rec["raw"]), "usage": rec.get("usage")} for (k, _), rec in zip(jobs, recs)}
-    out = path.with_name(f"{path.stem}_api_{gen.model}_judged.json")
-    out.write_text(json.dumps({"judge": f"{gen.model} (OpenAI API, effort {gen.effort}), {JUDGE_VERSION}",
+    tag = "subagent" if gen.name == "claude-subagent" else f"api_{gen.model}"
+    out = path.with_name(f"{path.stem}_{tag}_judged.json")
+    who = "Claude 서브에이전트(대기열, 항목마다 따로)" if gen.name == "claude-subagent" else f"OpenAI API, effort {gen.effort}"
+    out.write_text(json.dumps({"judge": f"{gen.model} ({who}), {JUDGE_VERSION}",
                                "generator_differs": gen.model != config.get("model"),
                                "gold": gold_path.name,
                                "blind": "방식 이름·시스템 내부를 보이지 않고 항목마다 따로 불렀다",
@@ -146,8 +148,9 @@ def main() -> None:
     ap.add_argument("--model", default="gpt-6.1-terra")  # 2026-12-08부터 기본 채점 모델(Sol의 절반 단가)
     ap.add_argument("--effort", default="medium")
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--api", action="store_true", help="OpenAI API로 채점(2026-12-09부터 쓰지 않음). 기본은 서브에이전트 대기열")
     args = ap.parse_args()
-    gen = OpenAIGenerator(args.model, args.effort)
+    gen = OpenAIGenerator(args.model, args.effort) if args.api else QueueGenerator()
     for p in args.results:
         out = judge_file(ROOT / p, gen, args.workers)
         for m, v in summary(out).items():

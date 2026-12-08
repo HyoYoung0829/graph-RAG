@@ -136,7 +136,40 @@ class OpenAIGenerator:
         return Reply(text, seconds, usage)
 
 
+class QueueGenerator:
+    """Claude 서브에이전트가 답하는 호출(2026-12-09부터 API를 쓰지 않는다). 프롬프트를 대기열 폴더에 파일로 두고
+    서브에이전트가 쓴 답 파일을 기다린다. 서브에이전트는 app.answer.queue_worker로 요청을 하나씩 가져가 답을 넣는다.
+
+    폴더(LLM_QUEUE, 기본 evaluation/llm_queue): req/<id>.json(대기) → work/<id>.json(가져감) → res/<id>.txt(답).
+    """
+    name = "claude-subagent"
+
+    def __init__(self, timeout: int = 7200) -> None:
+        from ..ingest.config import ROOT
+        self.root = Path(os.environ.get("LLM_QUEUE") or ROOT / "evaluation/llm_queue")
+        self.model = os.environ.get("LLM_MODEL") or "claude-subagent"
+        self.effort = "-"
+        self.timeout = timeout
+        for d in ("req", "work", "res"):
+            (self.root / d).mkdir(parents=True, exist_ok=True)
+
+    def __call__(self, system: str, user: str) -> Reply:
+        import json
+        import uuid
+        rid = f"{time.strftime('%H%M%S')}-{uuid.uuid4().hex[:8]}"
+        tmp = self.root / "req" / f"{rid}.tmp"
+        tmp.write_text(json.dumps({"id": rid, "system": system, "user": user}, ensure_ascii=False), encoding="utf-8")
+        tmp.rename(self.root / "req" / f"{rid}.json")
+        out = self.root / "res" / f"{rid}.txt"
+        t0 = time.perf_counter()
+        while not out.exists():
+            if time.perf_counter() - t0 > self.timeout:
+                raise RuntimeError(f"서브에이전트 답 없음: {rid}")
+            time.sleep(1)
+        return Reply(out.read_text(encoding="utf-8"), time.perf_counter() - t0)
+
+
 def generator(name: str | None = None):
     """name이 없으면 LLM_GENERATOR(기본 codex)를 쓴다."""
     name = name or os.environ.get("LLM_GENERATOR") or "codex"   # .env에 빈 값이면 codex
-    return {"codex": CodexGenerator, "openai": OpenAIGenerator}[name]()
+    return {"codex": CodexGenerator, "openai": OpenAIGenerator, "queue": QueueGenerator}[name]()

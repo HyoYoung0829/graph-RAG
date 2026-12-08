@@ -350,6 +350,8 @@ class Runner:
             else:
                 start = by_report if len(by_report) > 1 else (self.year_starts(item.get("question") or "", as_of)
                                                               or starts(cands, query))
+                if len(start) > 1:   # 2026-12-09(nag-02): 연도별로 짚은 둘째 사고가 "다른 사고"로 표시됐다. 실제 출발 사고를 남긴다
+                    trace.update(seeds=list(start), multi=True)
             if name == "recs_seed":
                 recs = sorted({p["path"][2]["key"] for p in expand(self.drv, start, "recs", as_of)})
                 trace["recs"] = recs
@@ -682,7 +684,7 @@ def start_incident(traces: list[dict]) -> list[str] | None:
         if (b.startswith("metapath") or b == "recs_seed" or (b == "vector" and tr.get("by_report"))
                 or (b == "recs_t2c" and tr.get("anchor"))) and tr.get("seeds") and not tr.get("missing"):
             # 사내 문서에서 출발했으면(anchor) 그 문서가 다룬 권고의 사고 모두가 출발 사고다
-            return list(tr["seeds"]) if tr.get("by_report") or tr.get("anchor") else tr["seeds"][:1]
+            return list(tr["seeds"]) if tr.get("by_report") or tr.get("anchor") or tr.get("multi") else tr["seeds"][:1]
     return None
 
 
