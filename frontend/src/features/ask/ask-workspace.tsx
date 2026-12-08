@@ -108,12 +108,14 @@ function Welcome({ form, onPick }: { form: React.ReactNode; onPick: (question: E
   return (
     <div className="mx-auto w-full max-w-4xl space-y-10 pb-10 pt-6 sm:pt-[9vh]">
       <div className="mx-auto max-w-3xl space-y-5">
-        <div className="text-center">
-          <BotMark className="mx-auto size-11" />
-          <h1 className="mt-4 text-[1.625rem] font-bold tracking-[-0.035em] sm:text-[1.875rem]">무엇을 찾아드릴까요?</h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-ink-muted">
-            철도사고 조사보고서와 사내 문서를 바탕으로 근거와 함께 답변합니다.<br className="hidden sm:block" /> 상황을 함께 알려주시면 더 정확하게 찾을 수 있어요.
-          </p>
+        <div className="flex items-start gap-4 px-1 sm:gap-5 sm:px-2">
+          <BotMark className="mt-1 size-11 shrink-0 sm:size-12" />
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold tracking-[-0.035em] sm:text-2xl">철도안전 챗봇 에이전트</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-muted">
+              철도사고 조사보고서와 사내 문서를 근거로 답하고, 문장마다 근거 번호를 붙입니다. 상황을 질문에 함께 적으면 더 정확하게 찾고, 답을 받은 뒤 &ldquo;그중 화물열차는?&rdquo;처럼 이어서 물을 수 있습니다.
+            </p>
+          </div>
         </div>
         {form}
       </div>
