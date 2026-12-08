@@ -179,10 +179,12 @@ def report_rows(b: str, x: dict) -> tuple[list, list, list]:
                      "text": r["text"], "parts": r.get("parts", [r["text"]]), "urgent": bool(r.get("urgent")), "page": r["page"],
                      "chunk_id": r["chunk_id"], "to": to})
     local = {r["local"]: r["rec_id"] for r in recs}
-    recs = rec_fixes.apply(recs)   # 번호 빠진 권고에 추정 번호, 따로 뽑힌 세부 항목은 상위 권고에 붙임
+    splits = rec_fixes.split_ids(recs)
+    recs = rec_fixes.apply(recs)   # 번호 빠진 권고에 추정 번호, 세부 항목은 상위 권고에 붙임, 묶인 권고는 나눔
     kept = {r["rec_id"] for r in recs}
-    links = [{"rec_id": rec_fixes.SUB_ITEMS.get(local[l["rec"]], local[l["rec"]]), "cause_id": f"{b}:{l['cause']}",
-              "basis": l.get("basis", "")} for l in x["links"]]
+    links = [{"rec_id": rid, "cause_id": f"{b}:{l['cause']}", "basis": l.get("basis", "")}
+             for l in x["links"]
+             for rid in splits.get(local[l["rec"]], [rec_fixes.SUB_ITEMS.get(local[l["rec"]], local[l["rec"]])])]
     links = [l for l in {(l["rec_id"], l["cause_id"]): l for l in links if l["rec_id"] in kept}.values()]
     return causes, recs, links
 
@@ -226,7 +228,7 @@ def _write_report(tx, board_id: str, causes: list, recs: list, links: list) -> i
         MATCH (rep:Report {report_id: $b})
         UNWIND $recs AS r
         MERGE (n:Recommendation {rec_id: r.rec_id})
-        SET n.number = r.number, n.number_note = r.number_note, n.text = r.text, n.parts = r.parts, n.urgent = r.urgent, n.page = r.page, n.extractor = $v
+        SET n.number = r.number, n.number_note = r.number_note, n.issued = r.issued, n.report_note = r.report_note, n.report_note_chunk = r.report_note_chunk, n.text = r.text, n.parts = r.parts, n.urgent = r.urgent, n.page = r.page, n.extractor = $v
         MERGE (rep)-[:ISSUED]->(n)
         WITH n, r
         CALL (n, r) { MATCH (ch:Chunk {chunk_id: r.chunk_id}) CREATE (n)-[:EVIDENCE]->(ch) }

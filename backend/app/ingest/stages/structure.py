@@ -42,11 +42,13 @@ from dataclasses import asdict, dataclass, field
 from docling_core.types.doc import (ContentLayer, DocItemLabel, DoclingDocument, ListItem, PictureItem,
                                     TableItem, TextItem)
 
-VERSION = "structure-v4"
+VERSION = "structure-v5"   # v5(2026-12-08): 긴 줄표 쪽번호(– 35 –), 뒤표지 문구로 마지막 쪽 판정
 
 NUMBERED = re.compile(r"^\s*(\d{1,2}(?:\s*\.\s*\d{1,2})*)\s*\.?\s*(?=\D)(.*)$")  # 1 . 사고개요, 4. 1 운전구간
 FOOTNOTE_REF = re.compile(r"(?<=[가-힣A-Za-z)])\d{1,2}\)")  # 제목에 붙은 각주 번호: 가드암9) → 가드암
-PRINTED_PAGE = re.compile(r"^\s*-\s*(\d+)\s*-\s*$")
+PRINTED_PAGE = re.compile(r"^\s*[-–—]\s*(\d+)\s*[-–—]\s*$")   # v5: 긴 줄표('– 35 –')도 쪽번호다(229654는 대부분 긴 줄표)
+# 뒤표지 문구. 쪽번호가 찍힌 뒤표지(9d36a28…의 '- 50 –')도 마지막 쪽이 이 문구면 뒤표지로 본다(v5)
+BACK_COVER = re.compile(r"정보의 공개금지|araib\.go\.kr|w w w\.araib")
 REPORT_NO = re.compile(r"ARAIB\s*/\s*R?\s*'?\s*(\d{2,4})\s*[-–]\s*(\d{1,3})", re.I)
 CAPTION_NO = re.compile(r"^\s*[\[<〈]\s*(그림|사진|표)\s*\d")
 UNIT_NOTE = re.compile(r"단위\s*[:：]")
@@ -236,6 +238,11 @@ def structure(doc: DoclingDocument, sha256: str, fallback_title: str) -> Structu
             printed[page] = m.group(1)
     last_numbered_page = max(printed) if printed else None
     last_page = max(doc.pages) if doc.pages else None
+    back_page = last_page if last_page and any(
+        isinstance(it, TextItem) and it.prov and it.prov[0].page_no == last_page and BACK_COVER.search(it.text)
+        for it, _ in doc.iterate_items()) else None
+    if back_page and last_numbered_page == back_page:   # 뒤표지에 찍힌 쪽번호는 본문의 마지막 쪽이 아니다
+        last_numbered_page = max((p for p in printed if p < back_page), default=None)
 
     all_headers = [h for hs in page_headers.values() for h in hs]
     report_no_raw = next((h for h in all_headers if REPORT_NO.search(h)), None)

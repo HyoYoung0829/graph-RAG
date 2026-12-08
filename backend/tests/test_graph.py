@@ -161,3 +161,19 @@ def test_rec_fixes_fill_numbers_and_fold_sub_items():
     assert out[0]["number"] == "4.1" and "추정" in out[0]["number_note"]
     out = apply([{"rec_id": "261009:R1", "number": "", "text": "긴급", "parts": ["긴급"]}])   # 긴급권고는 그대로
     assert out[0]["number"] == "" and "number_note" not in out[0]
+
+
+def test_rec_fixes_split_and_add():
+    from app.graph.rec_fixes import apply, split_ids
+    r = {"rec_id": "229654:R1", "number": "4.1", "text": "a b c d", "parts": ["a", "b", "c", "d"], "urgent": False}
+    assert split_ids([r]) == {"229654:R1": ["229654:R1", "229654:R2", "229654:R3", "229654:R4"]}
+    out = apply([r])
+    assert [(x["rec_id"], x["number"], x["text"]) for x in out] == [
+        ("229654:R1", "4.1.1", "a"), ("229654:R2", "4.1.2", "b"), ("229654:R3", "4.1.3", "c"), ("229654:R4", "4.1.4", "d")]
+    out = apply([{"rec_id": f"269328:R{i}", "number": "4.1.1", "text": "t", "parts": ["t"], "urgent": False} for i in range(1, 10)])
+    assert out[-1]["rec_id"] == "269328:R10" and out[-1]["urgent"] and "1528" in out[-1]["report_note"]
+
+
+def test_printed_page_accepts_en_dash():
+    from app.ingest.stages.structure import PRINTED_PAGE
+    assert PRINTED_PAGE.match("– 35 –").group(1) == "35" and PRINTED_PAGE.match("- 37 –").group(1) == "37"
