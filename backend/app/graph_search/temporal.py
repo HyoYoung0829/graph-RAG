@@ -37,10 +37,10 @@ OPTIONAL MATCH (x)<-[e:ADDRESSES_REC]-(d:InternalDoc)
 WHERE d.source IN $sources AND ($as_of IS NULL OR d.date <= $as_of)
 WITH rep, x, d, e, [(d)-[:HAS_CHUNK]->(c) | {id: c.chunk_id, order: c.order, text: c.text}] AS chunks
 WITH rep, x, collect(CASE WHEN d IS NULL THEN NULL ELSE
-       {doc_id: d.doc_id, doc_no: d.doc_no, date: d.date, kind: d.kind, verdict: coalesce(e.verdict, d.verdict), doc_verdict: d.verdict, scope: d.scope, title: d.title,
+       {doc_id: d.doc_id, doc_no: d.doc_no, date: d.date, kind: d.kind, org: d.org, verdict: coalesce(e.verdict, d.verdict), doc_verdict: d.verdict, scope: d.scope, title: d.title,
         uncertain: coalesce(e.how = 'inherited', false), quotes: coalesce(e.quotes, []), chunks: chunks} END) AS docs
 RETURN rep.report_id AS report, rep.report_no AS report_no, rep.title AS report_title, x.rec_id AS rec, x.number AS number, x.text AS text,
-       docs
+       x.urgent AS urgent, [(x)-[:TO]->(o:Organization) | o.name] AS orgs, docs
 ORDER BY rec
 """
 
@@ -122,7 +122,9 @@ def rec_status(drv, recs: list[str] | None = None, reports: list[str] | None = N
                     for d in tl],
             evidence=ev,
             data={"status": st, "number": r["number"], "text": r["text"], "report_title": r["report_title"],
+                  "urgent": r.get("urgent") is True, "orgs": sorted(set(r.get("orgs") or [])),
                   "timeline": [{**{k: d[k] for k in ("date", "kind", "doc_no", "verdict", "scope", "title")},
+                                "org": d.get("org"),
                                 "doc_verdict": d.get("doc_verdict"), "uncertain": bool(d.get("uncertain"))} for d in tl]}))
     notes = []
     if as_of:

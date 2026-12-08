@@ -46,7 +46,7 @@ from .schema import GLOSSARY, value_lists
 PROMPT_VERSION = "slots-v1"
 EXAMPLES = ROOT / "backend/app/text2cypher/slots_examples.jsonl"
 EMB_CACHE = ROOT / "data/processed/t2c/example_embeddings.json"
-SLOT_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "freight", "places", "lines",
+SLOT_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "accident_types_any", "train_types", "operators", "freight", "places", "lines",
              "report_nos", "rec_orgs", "cause_kind", "recommendation_required", "urgent_only", "final_only", "interpretation",
              "not_in_graph", "subsets")
 TARGETS = {"reports", "incidents", "causes", "recs"}
@@ -62,12 +62,15 @@ SYSTEM = """너는 철도사고 조사보고서 검색 시스템에서 질문의
   "date_from": "YYYY-MM-DD 또는 null",
   "date_to": "YYYY-MM-DD 또는 null",
   "accident_type": "값 목록의 사고 종류 또는 null",
+  "accident_types_any": [],   여러 사고 종류를 합쳐 한 집합으로 볼 때만 그 종류들 (규칙 8)
+  "train_types": [],     사고를 낸 열차의 종류로 좁힐 때만 (값: 화물, 전동, 일반여객, 고속, 작업·장비, 시험·회송)
+  "operators": [],       사고 열차를 운영한 기관으로 좁힐 때만 (값: 한국철도공사, 서울교통공사, 부산교통공사, 공항철도, 서울시메트로9호선, 에스알, 한국중부발전) (규칙 10)
   "freight": true | false | null,                      화물열차 사고만이면 true
   "places": [],          값 목록의 장소 이름 (질문·상황이 특정 장소를 가리킬 때만)
   "lines": [],           값 목록의 노선 line_id (특정 노선으로 좁힐 때만)
   "report_nos": [],      'ARAIB/R 연도-번호' 형식
   "rec_orgs": [],        권고를 받은 기관 이름 (값 목록)
-  "cause_kind": "주원인 | all",
+  "cause_kind": "주원인 | 기여요인 | all",   원인을 셀 때: 주원인만, 기여요인만, 둘 다 (규칙 11)
   "recommendation_required": false,  안전권고가 나온(권고를 받은) 보고서의 사고·보고서만이면 true
   "urgent_only": false,  긴급권고만이면 true
   "final_only": false,   최종보고서만이면 true
@@ -88,8 +91,8 @@ SYSTEM = """너는 철도사고 조사보고서 검색 시스템에서 질문의
    조건은 위 칸에 모두 적고, 둘째 수에만 붙는 조건을 subsets에 하나씩 적는다. 비교·원인 나누기·목록 설명처럼 수를 하나만
    묻거나, 같은 집합을 다른 단위로 세는 것(보고서 수와 그 사고 수, 권고 수와 그 사고 수)은 subsets를 쓰지 않는다.
    원소는 {"label": "그 수를 가리키는 짧은 말", "within": true | false, 조건 칸}이다. 조건 칸은 위와 같은 이름(date_basis,
-   date_from, date_to, accident_type, freight, places, lines, report_nos, rec_orgs, recommendation_required, urgent_only,
-   final_only)만 쓴다.
+   date_from, date_to, accident_type, accident_types_any, train_types, operators, freight, places, lines, report_nos,
+   rec_orgs, recommendation_required, urgent_only, final_only)만 쓴다.
    "그중", "그 가운데"처럼 둘째가 첫째 집합 안이면 within: true로 두고 더 좁히는 칸만 적는다(첫째 조건에 더해 거른다).
    "A는 몇 건이고 B는 몇 건"처럼 둘째가 첫째 집합 안이 아니면 within: false로 두고, 기간처럼 둘이 함께 쓰는 조건까지
    포함해 둘째 집합의 조건을 모두 적는다(그 원소의 칸만으로 거른다).
@@ -100,7 +103,21 @@ SYSTEM = """너는 철도사고 조사보고서 검색 시스템에서 질문의
    복합 종류도 그 종류에 넣어 센다. 복합 값('탈선·충돌')은 질문이 그 복합 종류를 글자 그대로 말할 때만 쓴다.
    "탈선 사고와 충돌 사고"처럼 두 종류를 나눠 물으면 규칙 5대로 첫째는 '탈선', subsets에 '충돌'(within: false)이다.
 7. "권고가 나온 사고", "권고를 받은 보고서"처럼 안전권고가 있는 것만 물으면 recommendation_required: true로 둔다.
-   권고 수신기관이나 긴급권고가 정해져 있으면 rec_orgs·urgent_only만으로 충분하다. 대상이 권고(recs)면 쓰지 않는다."""
+   권고 수신기관이나 긴급권고가 정해져 있으면 rec_orgs·urgent_only만으로 충분하다. 대상이 권고(recs)면 쓰지 않는다.
+8. "탈선하거나 충돌한 사고를 같이 보면", "화재와 폭발을 합쳐"처럼 여러 사고 종류를 하나의 집합으로 합쳐 보면
+   accident_type은 null로 두고 accident_types_any에 그 종류들을 적는다(어느 하나라도 해당하면 넣는다). 종류마다 수를
+   따로 물으면 규칙 6대로 subsets를 쓴다.
+9. "전동열차", "장비열차·작업차", "고속열차", "여객열차"처럼 사고를 낸 열차의 종류로 좁히면 train_types에 적는다
+   (전동열차 → 전동, 장비열차·모터카·작업차 → 작업·장비, KTX·SRT·고속열차 → 고속, 무궁화·새마을 등 여객열차 → 일반여객).
+   화물열차는 freight: true로 적고 train_types에 넣지 않는다.
+10. "부산교통공사에서 발생한", "서울교통공사 전동열차", "코레일 장비열차"처럼 사고가 난 운영기관으로 좁히면 operators에
+   적는다(코레일·철도공사 → 한국철도공사, SR → 에스알). 권고를 받은 기관(rec_orgs)과 다르다. 권고 수신기관을 물을 때만
+   rec_orgs를 쓴다.
+11. 원인을 셀 때 "기여요인 기준", "사고를 키운 요인"처럼 기여요인만 물으면 cause_kind: 기여요인, "주원인과 기여요인을
+   통틀어"면 all, 그 밖에는 주원인이다.
+12. "2016~2025년 장비열차 탈선", "2011년부터 2012년까지 발생한 사고"처럼 연도·날짜 범위가 사고를 꾸미고, 보고서 공개·
+   실적·통계 자료를 말하지 않으면 date_basis는 accident(발생일)다. 용어집의 공개일 규칙은 "이번 분기", "올해"처럼
+   기간을 가리키는 말이 통계·건수·회의 자료에 쓰일 때다."""
 
 
 def catalog(drv) -> dict[str, set]:
@@ -112,6 +129,10 @@ def catalog(drv) -> dict[str, set]:
             "report_nos": {r["v"] for r in s.run("MATCH (r:Report) WHERE r.report_no IS NOT NULL RETURN r.report_no AS v")},
             "accident_types": {r["v"] for r in s.run(
                 "MATCH (i:Incident) WHERE i.accident_type IS NOT NULL RETURN DISTINCT i.accident_type AS v")},
+            "operators": {r["v"] for r in s.run(
+                "MATCH (i:Incident) WHERE i.operator IS NOT NULL RETURN DISTINCT i.operator AS v")},
+            "train_types": {r["v"] for r in s.run(
+                "MATCH (v:Vehicle {role: '사고 열차'}) WHERE v.train_type IS NOT NULL RETURN DISTINCT v.train_type AS v")},
         }
 
 
@@ -131,6 +152,23 @@ def clean(c: dict, cat: dict) -> tuple[dict, list[str]]:
     if t and not any(t in a for a in cat["accident_types"]):
         notes.append(f"사고 종류 {t!r} 버림")
         out["accident_type"] = None
+    anys = [x for x in out.get("accident_types_any") or [] if isinstance(x, str)]
+    keep = [x for x in anys if any(x in a for a in cat["accident_types"])]
+    if len(keep) != len(anys):
+        notes.append(f"합칠 사고 종류에서 그래프에 없는 값 버림: {sorted(set(anys) - set(keep))}")
+    out["accident_types_any"] = keep if len(keep) > 1 else []
+    if len(keep) == 1 and not out.get("accident_type"):   # 하나만 남으면 단일 종류 조건과 같다
+        out["accident_type"] = keep[0]
+    tt = [x for x in out.get("train_types") or [] if isinstance(x, str)]
+    out["train_types"] = [x for x in tt if x in cat.get("train_types", set())]
+    if len(out["train_types"]) != len(tt):
+        notes.append(f"열차 종류에서 그래프에 없는 값 버림: {sorted(set(tt) - set(out['train_types']))}")
+    ops = [x for x in out.get("operators") or [] if isinstance(x, str)]
+    out["operators"] = [x for x in ops if x in cat.get("operators", set())]
+    if len(out["operators"]) != len(ops):
+        notes.append(f"운영기관에서 그래프에 없는 값 버림: {sorted(set(ops) - set(out['operators']))}")
+    if out.get("cause_kind") not in ("주원인", "기여요인", "all"):
+        out["cause_kind"] = "주원인"
     for k in ("date_from", "date_to"):
         if out.get(k) and not DATE.match(str(out[k])):
             notes.append(f"{k} {out[k]!r} 형식이 아니라 버림")
@@ -179,7 +217,7 @@ def promote_separate(c: dict) -> tuple[dict, list[str]]:
     return out, [f"별개 집합이 모두 첫째 조건을 담고 있어 첫째 칸은 공통 범위일 뿐이라, '{first['label']}'을 첫째 집합으로 올림"]
 
 
-SUB_KEYS = ("date_basis", "date_from", "date_to", "accident_type", "freight", "places", "lines", "report_nos", "rec_orgs",
+SUB_KEYS = ("date_basis", "date_from", "date_to", "accident_type", "accident_types_any", "train_types", "operators", "freight", "places", "lines", "report_nos", "rec_orgs",
             "recommendation_required", "urgent_only", "final_only")
 
 
@@ -238,11 +276,14 @@ def unmatched_note(miss: dict[str, list]) -> str:
             "(그 이름을 빼고 나머지나 전체로 세지 않음)")
 
 
-CARRY_VERSION = "slots-v8"   # v8: 별개 집합이 대상마다 붙인 사고 종류·화물 조건을 이어받음(inherit_common). v7: 권고가 나온 사고 조건(recommendation_required), "각각" 두 집합의 짜임 바로잡기
+CARRY_VERSION = "slots-v10"   # v10(2026-12-08, 유형별 평가 개선용): 운영기관(operators) 칸이 없어 "부산교통공사에서 발생한"이 빠졌다(ag-05·gl-05·gl-07). 기여요인만 세기(cause_kind 기여요인, gl-05).
+#   같은 날 고침: 둘째 집합 칸 목록에 operators 등이 없어 "각각" 둘째 집합에서 운영기관이 빠졌다(ag-05). 연도 범위가 사고를 꾸미면 발생일(규칙 12, gl-04·05).
+# v9   # v9(2026-12-08, 유형별 평가): 여러 사고 종류 합집합(accident_types_any), 사고 열차 종류(train_types).
+                             # v8: 별개 집합이 대상마다 붙인 사고 종류·화물 조건을 이어받음(inherit_common). v7: 권고가 나온 사고 조건(recommendation_required), "각각" 두 집합의 짜임 바로잡기
                              # (promote_separate·structure_issue), 용어집에 '탈선·충돌'·"N년 이후" 규칙.
                              # v6: 이름 일부만 찾아도 조회 안 함, 한 질문의 둘째 수를 subsets로 따로 셈, 사고·보고서
                              # 집합에도 긴급권고 조건을 걺, 권고 결과에 사고 ID를 실음. v5: 보고서 번호·긴급·최종만 조건도 넘기고, 화물 아님(False)을 남김. v4: 앞 질문의 조건 + 기준 이어받기
-CARRY_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "freight", "places", "lines",
+CARRY_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "accident_types_any", "train_types", "operators", "freight", "places", "lines",
               "report_nos", "rec_orgs", "cause_kind", "recommendation_required", "urgent_only", "final_only")
 # 기간 기준을 바꾸라는 말. 이 말이 없으면 같은 기간을 묻는 이어진 질문은 앞 질문의 기준을 따른다.
 _BASIS_WORDS = re.compile(r"발생|일어나|일어난|일어났|공개|발표|발간|기준")
@@ -447,6 +488,15 @@ def _filters(c: dict, sfx: str = "") -> tuple[list[str], dict]:
     if c.get("accident_type"):
         where.append(f"i.accident_type CONTAINS $accident_type{sfx}")
         params[f"accident_type{sfx}"] = c["accident_type"]
+    if c.get("accident_types_any"):
+        where.append(f"any(t IN $accident_types_any{sfx} WHERE i.accident_type CONTAINS t)")
+        params[f"accident_types_any{sfx}"] = list(c["accident_types_any"])
+    if c.get("train_types"):
+        where.append(f"EXISTS {{ MATCH (rep)-[:INVOLVED]->(v:Vehicle {{role: '사고 열차'}}) WHERE v.train_type IN $train_types{sfx} }}")
+        params[f"train_types{sfx}"] = list(c["train_types"])
+    if c.get("operators"):
+        where.append(f"i.operator IN $operators{sfx}")
+        params[f"operators{sfx}"] = list(c["operators"])
     if c.get("freight") is not None:
         where.append(f"i.freight = $freight{sfx}")
         params[f"freight{sfx}"] = bool(c["freight"])
@@ -498,7 +548,7 @@ def build_cypher(c: dict, as_of: str | None, sub: dict | None = None) -> tuple[s
         return cy + "\nRETURN i.incident_id AS incident_id, collect(DISTINCT rep.report_id) AS report_ids, " \
                     "i.accident_date AS accident_date, i.title AS title ORDER BY accident_date", params
     if t == "causes":
-        kind = "" if c.get("cause_kind") == "all" else " WHERE c.kind = '주원인'"
+        kind = {"all": "", "기여요인": " WHERE c.kind = '기여요인'"}.get(c.get("cause_kind"), " WHERE c.kind = '주원인'")
         return cy + f"\nMATCH (rep)-[:FOUND_CAUSE]->(c:Cause){kind}" \
                     "\nRETURN rep.report_id AS report_id, i.incident_id AS incident_id, c.cause_id AS cause_id, " \
                     "c.kind AS kind, c.text AS text ORDER BY cause_id", params

@@ -24,7 +24,8 @@ import re
 from ..answer import prompt as P
 from ..graph import orgs
 
-CHECK_VERSION = "check-v1"
+CHECK_VERSION = "check-v2"
+# check-v1 → v2 (2026-12-08): count_scope 고침 문구가 "빠져 있을 수 있다"를 따로 쓰게 해 보류가 늘었다(ag-08). 범위를 숫자 문장 안에 한 번만 붙이게 바꿨다.
 
 OTHER_PREFIX = "[질문의 사고와 다른 사고"
 OTHER_WORDS = re.compile(r"다른 사고|별개|별도의? 사고|참고로|참고할|다른 보고서")
@@ -161,7 +162,7 @@ def count_scope_problems(question: str, out: dict, evidence: list[P.Evidence]) -
         return []
     return [{"type": "count_scope", "claim": ANSWER_NUM.search(text).group(0),
              "why": "그래프 집계는 기준일까지 조사보고서가 공개된 사고만 센 것인데 답에 그 범위가 없다",
-             "fix": "숫자 문장에 '기준일까지 보고서가 공개된 사고 기준'을 밝히고, 보고서가 아직 안 나온 사고는 빠져 있을 수 있다고 쓴다"}]
+             "fix": "숫자 문장 안에 '(기준일까지 보고서가 공개된 사고 기준)'을 한 번 붙인다. 이 범위를 확인할 수 없는 것으로 따로 적지 않는다"}]
 
 
 def problems(question: str, out: dict, evidence: list[P.Evidence]) -> list[dict]:
