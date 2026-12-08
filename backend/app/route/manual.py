@@ -328,10 +328,23 @@ class Runner:
                 trace["reports"] = reports
                 if not reports:
                     return BranchResult("aggregate", [], notes + ["조건에 맞는 보고서 없음"]), trace
-                # 원인 집계는 조건 칸의 원인 종류를 따른다(all이면 모든 종류, 그 밖에는 주원인. build_cypher와 같은 규칙)
-                kind = (None if cond.get("cause_kind") == "all" else "주원인") if target == "causes" else None
-                res = from_aggregate(aggregate(self.drv, reports=reports, as_of=as_of, cause_kind=kind))
-                res.notes = notes + [f"집계 기준: 보고서 {', '.join(reports)}"] + res.notes
+                # 원인 집계는 조건 칸의 원인 종류를 따른다(all이면 모든 종류, 기여요인이면 기여요인만, 그 밖에는 주원인. build_cypher와 같은 규칙)
+                ck = cond.get("cause_kind")
+                kind = ({"all": None, "기여요인": "기여요인"}.get(ck, "주원인")) if target == "causes" else None
+                # 2026-12-08: 원인을 물으면 원인 유형 묶음을 맨 앞에 둔다. 예전에는 사고 종류·노선 묶음 뒤에 있어
+                # 사고 141건 집계에서 근거 글 길이 한도에 걸려 원인 유형이 통째로 잘렸다(유형별 평가 gl-01).
+                dims = AGG_DIMS_CAUSES if target == "causes" else AGG_DIMS
+                res = from_aggregate(aggregate(self.drv, reports=reports, as_of=as_of, cause_kind=kind, dims=dims))
+                if target == "recs":   # 권고를 물으면 권고 하나하나(글·받은 기관·긴급)를 싣는다(ag-03·07)
+                    recs = sorted(ids_in(t["rows"], "recs"))
+                    trace["recs"] = recs
+                    res.candidates = rec_list(self.drv, recs) + res.candidates
+                    notes.append(f"조건에 맞는 권고 {len(recs)}건(권고 하나를 한 건으로 셈, 여러 기관이 함께 받아도 한 건)")
+                if target == "causes" and kind is None:
+                    notes.append("원인은 주원인과 기여요인을 함께 셌다")
+                elif target == "causes":
+                    notes.append(f"원인은 {kind}만 셌다")
+                res.notes = notes + [f"집계 기준: 보고서 {len(reports)}건"] + res.notes
                 return res, trace
             recs = sorted(ids_in(t["rows"], "recs"))
             reports = sorted(ids_in(t["rows"], "reports"))
@@ -355,6 +368,41 @@ class Runner:
         return [ev[c] for c in ids if c in ev]
 
 
+AGG_DIMS = ("accident_type", "operator", "line", "vehicle_class", "cause_type")
+AGG_DIMS_CAUSES = ("cause_type", "accident_type", "operator", "line", "vehicle_class")
+AGG_IDS = 12   # 묶음의 사고 ID는 이 수 이하일 때만 적는다(많으면 건수와 대표 사례만)
+
+REC_LIST = """
+MATCH (r:Report)-[:ISSUED]->(x:Recommendation) WHERE x.rec_id IN $recs
+MATCH (r)-[:ABOUT]->(i:Incident)
+OPTIONAL MATCH (x)-[:TO]->(o:Organization)
+OPTIONAL MATCH (x)-[:EVIDENCE]->(ch:Chunk)
+RETURN x.rec_id AS rec, x.urgent AS urgent, coalesce(x.short_name, left(x.text, 80)) AS name, left(x.text, 200) AS text,
+       i.incident_id AS incident, i.accident_date AS date, i.title AS title, r.report_id AS report,
+       collect(DISTINCT o.name) AS orgs, head(collect(ch.chunk_id)) AS chunk
+ORDER BY date, rec"""
+
+
+def rec_list(drv, recs: list[str]) -> list:
+    """집계 가지가 권고를 물을 때: 권고마다 후보 하나(사고·받은 기관·긴급·내용). 근거는 권고의 원문 조각."""
+    from ..graph_search.result import Candidate
+    if not recs:
+        return []
+    with drv.session() as s:
+        rows = s.run(REC_LIST, recs=recs).data()
+    return [Candidate("aggregate", "Recommendation", r["rec"], n + 1, evidence=[r["chunk"]] if r["chunk"] else [],
+                      start=r["report"], data={**r}) for n, r in enumerate(rows)]
+
+
+SHARED_NAME = {"place": "장소", "line": "노선", "class": "차량 계열", "cause_type": "원인 유형", "type": "사고 종류"}
+
+
+def shared_name(f: str) -> str:
+    """'class:8500호대' → '차량 계열 8500호대'. 답 쓰기가 내부 접두어를 사실로 읽지 못했다(유형별 평가 mh-06)."""
+    head, _, val = f.partition(":")
+    return f"{SHARED_NAME[head]} {val}" if val and head in SHARED_NAME else ("화물열차" if f == "freight" else f)
+
+
 CUT_MARK = "- (결과 일부만: 그래프 조회 결과가 길어 {}줄 중 {}줄만 실었다. 빠진 줄의 사고·권고는 이 결과로 알 수 없다)"
 
 
@@ -372,18 +420,29 @@ def facts(res: BranchResult, report_no: dict[str, str] | None = None) -> str:
     lines = [f"- {n}" for n in res.notes]
     for c in res.candidates:
         d = c.data
-        if c.branch == "aggregate":
-            lines.append(f"- {d['dim']} = {d['value']}: 사고 {d['count']}건 ({', '.join(d['incidents'])})")
+        if c.branch == "aggregate" and c.kind == "Recommendation":
+            lines.append(f"- 권고 {c.key}{' [긴급권고]' if d.get('urgent') is True else ''} → {', '.join(d['orgs']) or '받은 기관 기록 없음'} | "
+                         f"사고 {d['date']} {d['title']} ({d['incident']}) | {d['name']}")
+        elif c.branch == "aggregate":
+            ids = f" ({', '.join(d['incidents'])})" if d["count"] <= AGG_IDS else ""
+            ex = "; ".join(f"{e['date']} {e['title']}: {e['name']}" for e in d.get("examples") or [])
+            name = {"cause_type": "원인 유형", "accident_type": "사고 종류", "operator": "운영기관", "line": "노선",
+                    "vehicle_class": "차량 계열"}.get(d["dim"], d["dim"])
+            lines.append(f"- {name} = {d['value']}: 사고 {d['count']}건{ids}"
+                         + (f" | 이 유형의 원인 {d['causes']}개, 대표 사례: {ex}" if ex else ""))
         elif c.branch == "similar":
-            lines.append(f"- 비슷한 사고 {c.key} {d['date']} {d['title']} (점수 {c.score}, 공유: {', '.join(d['shared'])})")
+            lines.append(f"- 비슷한 사고 {c.key} {d['date']} {d['title']} (점수 {c.score}, 공유: {', '.join(map(shared_name, d['shared']))})")
         elif c.branch == "temporal" and c.kind == "Recommendation":
-            tl = " → ".join(f"{t['date']} {t['kind']}{'(' + t['verdict'] + ')' if t['verdict'] else ''} {t['doc_no']}"
+            tl = " → ".join(f"{t['date']}{' [' + t['org'] + ']' if t.get('org') else ''} {t['kind']}{'(' + t['verdict'] + ')' if t['verdict'] else ''} {t['doc_no']}"
                             + (" [권고별 범위 미확인]" if t.get("uncertain") else "")
                             + (f" [이 권고 항목 판정, 문서 종합 판정은 {t['doc_verdict']}]"
                                if t.get("doc_verdict") and t["doc_verdict"] != t["verdict"] else "")
                             + (f" [점검 대상: {t['scope'][:60]}]" if t.get("scope") else "")
                             for t in d["timeline"]) or "사내 문서 없음"
-            lines.append(f"- 권고 {c.key} ({d['number'] or '번호 없음'}, 보고서 {c.start}{no(c.start)} {d.get('report_title') or ''}) "
+            # 2026-12-08: 긴급 여부·받은 기관을 싣는다. 없을 때 답 쓰기가 일반 권고를 긴급권고로 셌다(유형별 평가 mh-07)
+            lines.append(f"- 권고 {c.key}{' [긴급권고]' if d.get('urgent') else ''} ({d['number'] or '번호 없음'}, "
+                         f"보고서 {c.start}{no(c.start)} {d.get('report_title') or ''}"
+                         f"{', 받은 기관 ' + ', '.join(d['orgs']) if d.get('orgs') else ''}) "
                          f"상태: {d['status']} | {tl} | 권고 내용: {d['text'][:120]}")
         elif c.branch == "temporal" and c.kind == "Person":
             contact = ", ".join(x for x in (d.get("office"), d.get("mobile"), d.get("email")) if x)

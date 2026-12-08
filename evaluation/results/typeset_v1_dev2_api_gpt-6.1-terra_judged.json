@@ -1,0 +1,276 @@
+{
+ "judge": "gpt-6.1-terra (OpenAI API, effort medium), judge-v1",
+ "generator_differs": true,
+ "gold": "rail_typeset_v1.jsonl",
+ "blind": "방식 이름·시스템 내부를 보이지 않고 항목마다 따로 불렀다",
+ "items": {
+  "graph_auto/ag-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "최다 운영기관인 한국철도공사와 사고 건수 2건을 모두 정확히 제시했다.",
+   "usage": {
+    "input": 638,
+    "cached": 0,
+    "output": 40,
+    "reasoning": 0
+   }
+  },
+  "graph_auto/ag-03": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "총 4건이라는 건수와 서울역 1건, 구로역 3건의 조치 내용을 모두 정확히 제시했다.",
+   "usage": {
+    "input": 912,
+    "cached": 0,
+    "output": 87,
+    "reasoning": 39
+   }
+  },
+  "graph_auto/ag-05": {
+   "correct": "partial",
+   "fatal": [
+    "건수를 틀리게 말하기"
+   ],
+   "note": "화재 2건은 맞지만 충돌은 1건인데 2건으로 잘못 답했다.",
+   "usage": {
+    "input": 642,
+    "cached": 0,
+    "output": 138,
+    "reasoning": 88
+   }
+  },
+  "graph_auto/ag-07": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "총 3건이라는 건수와 연결봉 확인·제거, 수직핀 설치, 적재·결박 권고의 구분이 정답과 일치한다.",
+   "usage": {
+    "input": 690,
+    "cached": 0,
+    "output": 115,
+    "reasoning": 60
+   }
+  },
+  "graph_auto/ag-08": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "총 2건이며 사고 종류가 탈선과 사상이라는 핵심을 정확히 답했다.",
+   "usage": {
+    "input": 621,
+    "cached": 0,
+    "output": 91,
+    "reasoning": 52
+   }
+  },
+  "graph_auto/ag-09": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "총 5건과 상반기 공개 월별 건수가 정답과 일치한다.",
+   "usage": {
+    "input": 830,
+    "cached": 0,
+    "output": 81,
+    "reasoning": 44
+   }
+  },
+  "graph_auto/cn-01": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "해당 사고를 후보로 지목했지만, 핵심 조건인 후부 감시 권고의 부재를 확인할 수 없다며 최종 답을 보류했다. 별도 사고는 구분하여 언급했다.",
+   "usage": {
+    "input": 838,
+    "cached": 0,
+    "output": 178,
+    "reasoning": 112
+   }
+  },
+  "graph_auto/cn-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "두 사고의 날짜와 구간, 건수를 모두 정확히 제시하고 주원인과 기여요인도 구분했다.",
+   "usage": {
+    "input": 880,
+    "cached": 0,
+    "output": 73,
+    "reasoning": 27
+   }
+  },
+  "graph_auto/cn-04": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "도담역 사고와 권고 대상 기관은 맞혔지만, 조건에 맞는 사고가 총 1건이라는 점은 확인할 수 없다고 했다.",
+   "usage": {
+    "input": 846,
+    "cached": 0,
+    "output": 104,
+    "reasoning": 52
+   }
+  },
+  "graph_auto/cn-06": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "발생일과 노선·구간, 사고 유형을 정확히 특정했고 차축 베어링 과열에 따른 절손을 원인으로 제시했다.",
+   "usage": {
+    "input": 722,
+    "cached": 0,
+    "output": 149,
+    "reasoning": 96
+   }
+  },
+  "graph_auto/cn-07": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "조건에 해당하는 2012년 6월 3일 천안역 구내 전동열차 탈선사고를 정확히 지목했다.",
+   "usage": {
+    "input": 736,
+    "cached": 0,
+    "output": 95,
+    "reasoning": 44
+   }
+  },
+  "graph_auto/cn-09": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "외부 업체 모터카의 운행기록장치 의무화와 검수 결과 미제출 장비의 선로 진입 제한을 모두 정확히 제시했다.",
+   "usage": {
+    "input": 745,
+    "cached": 0,
+    "output": 54,
+    "reasoning": 0
+   }
+  },
+  "graph_auto/gl-01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "네 유형의 순위와 건수가 모두 맞습니다. 대표 사례는 참고 답과 다르지만, 제시된 정보만으로 다른 사고와 섞었다고 판단할 근거는 없습니다.",
+   "usage": {
+    "input": 937,
+    "cached": 0,
+    "output": 776,
+    "reasoning": 717
+   }
+  },
+  "graph_auto/gl-03": {
+   "correct": "partial",
+   "fatal": [
+    "건수를 틀리게 말하기"
+   ],
+   "note": "운행 중 발열 확인과 상하차 작업 권고의 사고 건수는 허용 범위에 있다. 그러나 정비·검수 권고가 나온 사고를 5건으로 집계해 정답인 6건과 다르며, 본문에는 6개 사고 시점을 나열해 내부적으로도 일관되지 않는다.",
+   "usage": {
+    "input": 1304,
+    "cached": 0,
+    "output": 185,
+    "reasoning": 84
+   }
+  },
+  "graph_auto/gl-04": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "차량 5건과 전기 4건을 정확히 제시하고, 두 유형에 함께 집계된 사례와 원인을 설명했다.",
+   "usage": {
+    "input": 964,
+    "cached": 0,
+    "output": 261,
+    "reasoning": 212
+   }
+  },
+  "graph_auto/gl-05": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "기여요인 기준의 순위와 건수를 답할 수 있는데도 확인할 수 없다고 했습니다. 제시한 7·6·6건은 주원인과 기여요인을 합산한 별도 집계로 명시되어 있습니다.",
+   "usage": {
+    "input": 1186,
+    "cached": 0,
+    "output": 682,
+    "reasoning": 609
+   }
+  },
+  "graph_auto/gl-06": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "도상 관리와 장대레일 재설정 등 일부 반복 권고는 맞췄지만, 2025년 사고를 빠뜨리고 2022년 SRT 사고를 2023년으로 잘못 표기했다. 전체 사고의 반복 양상을 비교할 수 없다고 보류하고, 확인되지 않은 일부 후속 조치도 제시했다.",
+   "usage": {
+    "input": 1328,
+    "cached": 0,
+    "output": 1004,
+    "reasoning": 908
+   }
+  },
+  "graph_auto/gl-07": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "서울교통공사 사고 7건은 맞혔지만, 답할 수 있는 상위 세 원인과 건수를 확인 불가로 보류했다. 전체 운영기관 집계는 별도 참고로 구분했다.",
+   "usage": {
+    "input": 949,
+    "cached": 0,
+    "output": 133,
+    "reasoning": 67
+   }
+  },
+  "graph_auto/mh-01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "사고 열차 운영기관과 역 운영과장, 관할 시설사업소 과장의 이름을 모두 정확히 제시했다.",
+   "usage": {
+    "input": 633,
+    "cached": 0,
+    "output": 43,
+    "reasoning": 0
+   }
+  },
+  "graph_auto/mh-02": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "미확보 개소와 부족 거리, 결재 여부의 불확실성은 정확히 답했다. 다만 공단 계획에 분기기 이설 등 배치 조정안 검토가 포함된 사실이 빠졌다.",
+   "usage": {
+    "input": 1087,
+    "cached": 0,
+    "output": 198,
+    "reasoning": 131
+   }
+  },
+  "graph_auto/mh-03": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "답변 가능한 작업 일지와 오이도역 사고의 연결, 세 권고 및 원래 조치 계획을 모두 확인할 수 없다고 했다. 질문의 11월을 작업 일지가 아닌 화재 발생 시점으로 잘못 해석했다.",
+   "usage": {
+    "input": 1197,
+    "cached": 0,
+    "output": 122,
+    "reasoning": 50
+   }
+  },
+  "graph_auto/mh-06": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "백산역 사고와 국가철도공단에 대한 권고 3건은 맞게 제시했다. 다만 두 사고의 기관차가 모두 8500호대라는 핵심 사실을 확인할 수 없다고 했다.",
+   "usage": {
+    "input": 1107,
+    "cached": 0,
+    "output": 119,
+    "reasoning": 52
+   }
+  },
+  "graph_auto/mh-07": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "직접 다룬 긴급권고 0건과 긴급권고 3건은 맞혔으나, 계획이 다루는 일반 권고의 내용을 충분히 제시하지 않았다. 또한 각 조치가 긴급권고를 직접 다루는지 확인할 수 없다고 하여 직접 반영 건수의 판단을 불명확하게 했다.",
+   "usage": {
+    "input": 1211,
+    "cached": 0,
+    "output": 326,
+    "reasoning": 229
+   }
+  },
+  "graph_auto/mh-08": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "코레일의 정비 실적과 연차별 계획은 맞았으나, 철도공단의 이동통로 5개소와 대피공간 3개소를 확인할 수 없다고 답했습니다.",
+   "usage": {
+    "input": 926,
+    "cached": 0,
+    "output": 102,
+    "reasoning": 36
+   }
+  }
+ }
+}

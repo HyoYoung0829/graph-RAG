@@ -89,7 +89,8 @@ def from_aggregate(agg: dict, dims: tuple[str, ...] | None = None) -> BranchResu
             out.append(Candidate("aggregate", "group", f"{dim}={grp['value']}", len(out) + 1, float(grp["count"]),
                                  evidence=[c["chunk"] for c in grp.get("causes", []) if c.get("chunk")],
                                  data={"dim": dim, "value": grp["value"], "count": grp["count"],
-                                       "incidents": grp["incidents"]}))
+                                       "incidents": grp["incidents"], "examples": grp.get("examples", []),
+                                       "causes": len(grp.get("causes", []))}))
     notes = [f"대상 사고 {len(agg['incidents'])}건, 보고서 {len(agg['reports'])}건"]
     return BranchResult("aggregate", out, notes)
 
