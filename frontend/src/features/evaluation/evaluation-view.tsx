@@ -22,6 +22,7 @@ import {
   leadOverNoise,
   methodStats,
   noisePoints,
+  percent,
   PART_NAME,
   scenarioName,
   verdictOf,
@@ -126,7 +127,10 @@ function GroupTable({ rows, methods }: { rows: MatrixRow<EvaluationCase>[]; meth
   return (
     <div className="rounded-2xl bg-surface px-5 py-4 shadow-[var(--shadow-card)] ring-1 ring-line">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-        <h3 className="text-sm font-bold">묶음별 점수</h3>
+        <div>
+          <h3 className="text-sm font-bold">묶음별 점수 (100점 만점)</h3>
+          <p className="mt-0.5 text-xs text-ink-subtle">점수 ÷ 채점 문항 수 × 100. 옆의 작은 글씨는 원래 점수와 문항 수입니다.</p>
+        </div>
         {parts.length > 1 && (
           <SegmentedControl
             legend="나눔"
@@ -154,16 +158,19 @@ function GroupTable({ rows, methods }: { rows: MatrixRow<EvaluationCase>[]; meth
           </thead>
           <tbody>
             {[...groups.map((g) => ({ key: g.group, label: scenarioName(g.group), scores: g.scores })), { key: "_total", label: "합계", scores: totals }].map((g) => {
-              const top = Math.max(...methods.map((m) => g.scores[m].score));
+              const top = Math.max(...methods.map((m) => percent(g.scores[m].score, g.scores[m].judged) ?? -1));
               return (
                 <tr key={g.key} className={cn("border-b border-line last:border-0", g.key === "_total" && "font-semibold")}>
                   <th scope="row" className="py-2 pr-3 text-left font-medium">{g.label}</th>
                   {methods.map((m) => {
                     const c = g.scores[m];
+                    const p = percent(c.score, c.judged);
                     return (
-                      <td key={m} className={cn("px-3 py-2 text-right tabular", methods.length > 1 && c.score === top && c.judged > 0 ? "text-action" : "text-ink-muted")}>
-                        {formatScore(c.score)}
-                        <span className="text-ink-subtle"> / {c.judged}</span>
+                      <td key={m} className={cn("px-3 py-2 text-right tabular", methods.length > 1 && p !== null && p === top ? "text-action" : "text-ink-muted")}>
+                        {p === null ? "–" : `${p}점`}
+                        <span className="ml-1.5 text-xs font-normal text-ink-subtle">
+                          {formatScore(c.score)}/{c.judged}문항
+                        </span>
                       </td>
                     );
                   })}
