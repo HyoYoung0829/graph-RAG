@@ -39,7 +39,7 @@ docker compose up -d neo4j
 
 KURE v3 API를 연결할 때는 `KURE_API_URL`에 임베딩 요청을 보낼 전체 주소, `KURE_API_KEY`에 발급 키, `KURE_MODEL`에 제공처의 모델 ID를 넣는다. 백엔드 스크립트는 루트에서 `uv run --project backend --env-file .env python ...`으로 실행할 수 있다.
 
-FastAPI와 Uvicorn은 Next.js가 호출할 Python API에 사용한다. API는 `cd backend; uv run --env-file ../.env uvicorn app.api.main:app --port 8000`으로 띄우고(첫 질문 때 보고서·사내 문서·조각 목록을 읽어 둔다. 자료 수가 바뀌면 다음 질문에서 다시 읽지만, 같은 수로 내용만 바꿔 다시 넣었으면 API를 다시 켠다), 계약(스키마·OpenAPI·프론트 타입 생성)은 [API 계약](docs/api/README.md)에 있다. 질문 경로의 모델 호출(라우터·T2C 조건 채우기·답 쓰기·검사)은 `.env`의 `LLM_GENERATOR`로 고른다. `codex`(기본, 개발용 Codex CLI)와 `openai`(`OPENAI_API_KEY` 필요, 최종 비교·시연)가 있다. 키워드 검색 기준선은 Kiwi로 한국어를 형태소 단위로 나눈 뒤 bm25s로 BM25 점수를 계산한다. 개발 환경에는 pytest도 설치된다.
+FastAPI와 Uvicorn은 Next.js가 호출할 Python API에 사용한다. API는 `cd backend; uv run --env-file ../.env uvicorn app.api.main:app --port 8000`으로 띄우고(첫 질문 때 보고서·사내 문서·조각 목록을 읽어 둔다. 자료 수가 바뀌면 다음 질문에서 다시 읽지만, 같은 수로 내용만 바꿔 다시 넣었으면 API를 다시 켠다), 계약(스키마·OpenAPI·프론트 타입 생성)은 [API 계약](docs/api/README.md)에 있다. 질문 경로의 모델 호출(라우터·T2C 조건 채우기·답 쓰기·검사)은 `.env`의 `LLM_GENERATOR`로 고른다. `codex`(기본, 개발용 Codex CLI)와 `openai`(`OPENAI_API_KEY` 필요, 최종 비교·시연)가 있다. 바꿀 때는 `.\scripts\switch-llm.ps1 openai` 또는 `codex`(인자 없이 실행하면 지금 값)를 쓰고 백엔드를 다시 켠다. 키워드 검색 기준선은 Kiwi로 한국어를 형태소 단위로 나눈 뒤 bm25s로 BM25 점수를 계산한다. 개발 환경에는 pytest도 설치된다.
 
 기존 보고서 수집과 PDF 검증에 필요한 조사 패키지는 다음 명령으로 설치하고 표본을 검증한다.
 
