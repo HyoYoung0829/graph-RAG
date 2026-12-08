@@ -612,3 +612,12 @@ def test_verify_org_names_follow_graph_rules():
     assert _norm("건설교통부") == _norm("국토해양부") == "국토교통부"   # 그래프 적재(graph/orgs.py)와 같은 정식 이름
     assert _norm("대구도시철도공사") == "대구교통공사"
     assert _norm("공사") == "공사"   # 줄임말은 보고서의 '이하' 정의로 푼다
+
+
+def test_branch_plan_keeps_vector_base():
+    """그래프 가지를 고르면 문서 검색을 바탕으로 함께 돌린다(route-v5). 그래프 가지 몫은 예전과 같다."""
+    from app.route.manual import K, branch_plan
+    assert branch_plan(["vector"]) == [("vector", K)]
+    assert branch_plan(["aggregate"]) == [("aggregate", K), ("vector", K // 2)]
+    assert branch_plan(["metapath:recs", "recs_seed"]) == [("metapath:recs", K // 2), ("recs_seed", K // 2), ("vector", K // 2)]
+    assert branch_plan(["vector", "recs_seed"]) == [("recs_seed", K), ("vector", K // 2)]
