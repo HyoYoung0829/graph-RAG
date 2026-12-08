@@ -87,6 +87,7 @@ def _aggregate_runner(t2c_result):
     from app.route.manual import Runner
     r = Runner.__new__(Runner)
     r.t2c = lambda item: t2c_result
+    r.report_incident = {}
     return r
 
 
@@ -111,6 +112,7 @@ def test_aggregate_branch_passes_cause_kind(monkeypatch):
     seen = []
     monkeypatch.setattr(M, "aggregate", lambda drv, **kw: seen.append(kw["cause_kind"]) or
                         {"incidents": [], "reports": [], "by": {}})
+    monkeypatch.setattr(M, "incident_details", lambda drv, reports: [])
     rows = [{"report_id": "269581"}]
     for kind, want in (("all", None), ("주원인", "주원인"), (None, "주원인")):
         r = _aggregate_runner({"status": "ok", "rows": rows, "notes": [], "truncated": False,

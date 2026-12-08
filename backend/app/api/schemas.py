@@ -323,6 +323,26 @@ class AskResponse(BaseModel):
 
 # --- 평가 ---
 
+class DesignItem(BaseModel):
+    name: str
+    description: str
+
+
+class QuestionType(BaseModel):
+    name: str
+    description: str
+    example: str
+
+
+class EvaluationDesign(BaseModel):
+    conclusion: str = Field(description="결론 한 줄")
+    goal: str = Field(description="무엇을 알고 싶었나")
+    compare: list[DesignItem] = Field(description="비교한 방식")
+    questions: str = Field(description="어떤 질문으로")
+    types: list[QuestionType] = Field(description="질문 유형과 예시(없으면 빈 목록)")
+    scoring: str = Field(description="어떻게 채점했나")
+
+
 class EvaluationRun(BaseModel):
     run_id: str = Field(description="결과 파일 이름(확장자 없음)")
     date: str | None
@@ -332,7 +352,7 @@ class EvaluationRun(BaseModel):
     judged: bool
     note: str | None
     title: str | None = Field(None, description="평가 이름(쉬운 말)")
-    purpose: str | None = Field(None, description="이 평가로 무엇을 알고 싶었는지(쉬운 말)")
+    design: "EvaluationDesign | None" = Field(None, description="평가 설계(처음 보는 사람용): 결론, 목적, 비교 대상, 질문, 채점")
 
 
 class Judgement(BaseModel):

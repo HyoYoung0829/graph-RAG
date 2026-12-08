@@ -46,7 +46,7 @@ from .schema import GLOSSARY, value_lists
 PROMPT_VERSION = "slots-v1"
 EXAMPLES = ROOT / "backend/app/text2cypher/slots_examples.jsonl"
 EMB_CACHE = ROOT / "data/processed/t2c/example_embeddings.json"
-SLOT_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "accident_types_any", "train_types", "operators", "freight", "places", "lines",
+SLOT_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "accident_types_any", "train_types", "operators", "cause_keywords", "cause_keywords_main", "freight", "places", "lines",
              "report_nos", "rec_orgs", "cause_kind", "recommendation_required", "urgent_only", "final_only", "interpretation",
              "not_in_graph", "subsets")
 TARGETS = {"reports", "incidents", "causes", "recs"}
@@ -70,6 +70,8 @@ SYSTEM = """너는 철도사고 조사보고서 검색 시스템에서 질문의
   "lines": [],           값 목록의 노선 line_id (특정 노선으로 좁힐 때만)
   "report_nos": [],      'ARAIB/R 연도-번호' 형식
   "rec_orgs": [],        권고를 받은 기관 이름 (값 목록)
+  "cause_keywords": [],   원인의 내용으로 사고를 좁힐 때만, 원인 글에 들어 있을 짧은 낱말 (규칙 13)
+  "cause_keywords_main": false,   cause_keywords를 주원인 글에서만 찾으면 true
   "cause_kind": "주원인 | 기여요인 | all",   원인을 셀 때: 주원인만, 기여요인만, 둘 다 (규칙 11)
   "recommendation_required": false,  안전권고가 나온(권고를 받은) 보고서의 사고·보고서만이면 true
   "urgent_only": false,  긴급권고만이면 true
@@ -91,7 +93,7 @@ SYSTEM = """너는 철도사고 조사보고서 검색 시스템에서 질문의
    조건은 위 칸에 모두 적고, 둘째 수에만 붙는 조건을 subsets에 하나씩 적는다. 비교·원인 나누기·목록 설명처럼 수를 하나만
    묻거나, 같은 집합을 다른 단위로 세는 것(보고서 수와 그 사고 수, 권고 수와 그 사고 수)은 subsets를 쓰지 않는다.
    원소는 {"label": "그 수를 가리키는 짧은 말", "within": true | false, 조건 칸}이다. 조건 칸은 위와 같은 이름(date_basis,
-   date_from, date_to, accident_type, accident_types_any, train_types, operators, freight, places, lines, report_nos,
+   date_from, date_to, accident_type, accident_types_any, train_types, operators, cause_keywords, freight, places, lines, report_nos,
    rec_orgs, recommendation_required, urgent_only, final_only)만 쓴다.
    "그중", "그 가운데"처럼 둘째가 첫째 집합 안이면 within: true로 두고 더 좁히는 칸만 적는다(첫째 조건에 더해 거른다).
    "A는 몇 건이고 B는 몇 건"처럼 둘째가 첫째 집합 안이 아니면 within: false로 두고, 기간처럼 둘이 함께 쓰는 조건까지
@@ -113,8 +115,12 @@ SYSTEM = """너는 철도사고 조사보고서 검색 시스템에서 질문의
 10. "부산교통공사에서 발생한", "서울교통공사 전동열차", "코레일 장비열차"처럼 사고가 난 운영기관으로 좁히면 operators에
    적는다(코레일·철도공사 → 한국철도공사, SR → 에스알). 권고를 받은 기관(rec_orgs)과 다르다. 권고 수신기관을 물을 때만
    rec_orgs를 쓴다.
-11. 원인을 셀 때 "기여요인 기준", "사고를 키운 요인"처럼 기여요인만 물으면 cause_kind: 기여요인, "주원인과 기여요인을
-   통틀어"면 all, 그 밖에는 주원인이다.
+11. 원인을 셀 때 "기여요인 기준", "사고를 키운 요인"처럼 기여요인만 물으면 cause_kind: 기여요인. "주원인", "직접 원인",
+   "주된 원인"을 말하면 주원인. 그 밖에 "반복해서 나온 원인", "자주 나온 원인 유형", "어떤 문제가 많았나"처럼 원인을 가리지
+   않고 물으면 all(주원인과 기여요인 모두)이다.
+13. 질문이 원인의 내용으로 사고를 좁히면("차축 베어링 손상이 주원인", "레일 좌굴로 난 탈선", "베어링 결함으로 차축 절손")
+   cause_keywords에 그 원인을 가리키는 짧은 낱말을 적는다(예: ["베어링"], ["좌굴", "장출"]). 원인 글에 그 낱말 중 하나라도
+   든 사고만 남는다. "주원인"이라고 하면 cause_keywords_main: true(주원인 글에서만 찾는다).
 12. "2016~2025년 장비열차 탈선", "2011년부터 2012년까지 발생한 사고"처럼 연도·날짜 범위가 사고를 꾸미고, 보고서 공개·
    실적·통계 자료를 말하지 않으면 date_basis는 accident(발생일)다. 용어집의 공개일 규칙은 "이번 분기", "올해"처럼
    기간을 가리키는 말이 통계·건수·회의 자료에 쓰일 때다."""
@@ -167,6 +173,9 @@ def clean(c: dict, cat: dict) -> tuple[dict, list[str]]:
     out["operators"] = [x for x in ops if x in cat.get("operators", set())]
     if len(out["operators"]) != len(ops):
         notes.append(f"운영기관에서 그래프에 없는 값 버림: {sorted(set(ops) - set(out['operators']))}")
+    kws = [x.strip() for x in out.get("cause_keywords") or [] if isinstance(x, str) and len(x.strip()) >= 2]
+    out["cause_keywords"] = kws[:5]
+    out["cause_keywords_main"] = bool(kws) and out.get("cause_keywords_main") is True
     if out.get("cause_kind") not in ("주원인", "기여요인", "all"):
         out["cause_kind"] = "주원인"
     for k in ("date_from", "date_to"):
@@ -217,7 +226,7 @@ def promote_separate(c: dict) -> tuple[dict, list[str]]:
     return out, [f"별개 집합이 모두 첫째 조건을 담고 있어 첫째 칸은 공통 범위일 뿐이라, '{first['label']}'을 첫째 집합으로 올림"]
 
 
-SUB_KEYS = ("date_basis", "date_from", "date_to", "accident_type", "accident_types_any", "train_types", "operators", "freight", "places", "lines", "report_nos", "rec_orgs",
+SUB_KEYS = ("date_basis", "date_from", "date_to", "accident_type", "accident_types_any", "train_types", "operators", "cause_keywords", "cause_keywords_main", "freight", "places", "lines", "report_nos", "rec_orgs",
             "recommendation_required", "urgent_only", "final_only")
 
 
@@ -276,14 +285,15 @@ def unmatched_note(miss: dict[str, list]) -> str:
             "(그 이름을 빼고 나머지나 전체로 세지 않음)")
 
 
-CARRY_VERSION = "slots-v10"   # v10(2026-12-08, 유형별 평가 개선용): 운영기관(operators) 칸이 없어 "부산교통공사에서 발생한"이 빠졌다(ag-05·gl-05·gl-07). 기여요인만 세기(cause_kind 기여요인, gl-05).
+CARRY_VERSION = "slots-v11"   # v11(2026-12-08, 유형별 평가 전체 실패 분석): 원인 낱말 조건(cause_keywords, gl-03·06, cn-01·06), 원인을 가리지 않는 질문은 all(gl-09·10).
+# v10   # v10(2026-12-08, 유형별 평가 개선용): 운영기관(operators) 칸이 없어 "부산교통공사에서 발생한"이 빠졌다(ag-05·gl-05·gl-07). 기여요인만 세기(cause_kind 기여요인, gl-05).
 #   같은 날 고침: 둘째 집합 칸 목록에 operators 등이 없어 "각각" 둘째 집합에서 운영기관이 빠졌다(ag-05). 연도 범위가 사고를 꾸미면 발생일(규칙 12, gl-04·05).
 # v9   # v9(2026-12-08, 유형별 평가): 여러 사고 종류 합집합(accident_types_any), 사고 열차 종류(train_types).
                              # v8: 별개 집합이 대상마다 붙인 사고 종류·화물 조건을 이어받음(inherit_common). v7: 권고가 나온 사고 조건(recommendation_required), "각각" 두 집합의 짜임 바로잡기
                              # (promote_separate·structure_issue), 용어집에 '탈선·충돌'·"N년 이후" 규칙.
                              # v6: 이름 일부만 찾아도 조회 안 함, 한 질문의 둘째 수를 subsets로 따로 셈, 사고·보고서
                              # 집합에도 긴급권고 조건을 걺, 권고 결과에 사고 ID를 실음. v5: 보고서 번호·긴급·최종만 조건도 넘기고, 화물 아님(False)을 남김. v4: 앞 질문의 조건 + 기준 이어받기
-CARRY_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "accident_types_any", "train_types", "operators", "freight", "places", "lines",
+CARRY_KEYS = ("target", "date_basis", "date_from", "date_to", "accident_type", "accident_types_any", "train_types", "operators", "cause_keywords", "cause_keywords_main", "freight", "places", "lines",
               "report_nos", "rec_orgs", "cause_kind", "recommendation_required", "urgent_only", "final_only")
 # 기간 기준을 바꾸라는 말. 이 말이 없으면 같은 기간을 묻는 이어진 질문은 앞 질문의 기준을 따른다.
 _BASIS_WORDS = re.compile(r"발생|일어나|일어난|일어났|공개|발표|발간|기준")
@@ -494,6 +504,11 @@ def _filters(c: dict, sfx: str = "") -> tuple[list[str], dict]:
     if c.get("train_types"):
         where.append(f"EXISTS {{ MATCH (rep)-[:INVOLVED]->(v:Vehicle {{role: '사고 열차'}}) WHERE v.train_type IN $train_types{sfx} }}")
         params[f"train_types{sfx}"] = list(c["train_types"])
+    if c.get("cause_keywords"):
+        main = " AND ck.kind = '주원인'" if c.get("cause_keywords_main") else ""
+        where.append(f"EXISTS {{ MATCH (rep)-[:FOUND_CAUSE]->(ck:Cause) WHERE any(w IN $cause_keywords{sfx} "
+                     f"WHERE ck.text CONTAINS w OR coalesce(ck.short_name, '') CONTAINS w){main} }}")
+        params[f"cause_keywords{sfx}"] = list(c["cause_keywords"])
     if c.get("operators"):
         where.append(f"i.operator IN $operators{sfx}")
         params[f"operators{sfx}"] = list(c["operators"])

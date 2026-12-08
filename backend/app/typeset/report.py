@@ -32,7 +32,8 @@ def main() -> None:
     lines = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
     config, rows = lines[0]["config"], lines[1:]
     judged = json.loads(path.with_name(f"{path.stem}_api_{args.judge}_judged.json").read_text(encoding="utf-8"))["items"]
-    gold = {r["id"]: r for r in map(json.loads, DATASET.read_text(encoding="utf-8").splitlines()) if r}
+    src = DATASET.with_name(config.get("dataset") or DATASET.name)
+    gold = {r["id"]: r for r in map(json.loads, src.read_text(encoding="utf-8").splitlines()) if r}
     methods = list(dict.fromkeys(r["method"] for r in rows))
     score = defaultdict(float)
     n = defaultdict(int)
@@ -46,7 +47,9 @@ def main() -> None:
             n[key] += 1
             fatal[key] += bool(v["fatal"])
         spend[r["method"]] += sum(cost(turn_usage(t), config["model"]) for t in r["turns"])
-    for split, label in (("dev", "개선용 24"), ("test", "봉인용 16")):
+    for split, label in (("dev", "개선용"), ("test", "봉인용"), ("new", "확인용 새 질문")):
+        if not any(n[(m, "all", split)] for m in methods):
+            continue
         print(f"\n### {label}\n")
         print("| 방식 | " + " | ".join(NAME[t] for t in TYPES) + " | 합계 | 치명 |")
         print("|---|" + "---:|" * (len(TYPES) + 2))

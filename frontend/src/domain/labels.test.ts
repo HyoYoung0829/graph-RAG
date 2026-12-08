@@ -26,8 +26,8 @@ test("모르는 가지·관계 이름은 그대로 보인다", () => {
   assert.equal(relationName("NEW_REL"), "NEW_REL");
 });
 
-test("이행 상태는 백엔드 RecStatus 여섯 가지", () => {
-  assert.equal(REC_STATUSES.length, 6);
+test("이행 상태는 백엔드 RecStatus 일곱 가지", () => {
+  assert.equal(REC_STATUSES.length, 7);
   assert.ok(REC_STATUSES.includes("점검 적합(점검 범위만 확인)"));
 });
 
