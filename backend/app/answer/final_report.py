@@ -21,8 +21,9 @@ from .score import mechanical
 
 PRICE = {"gpt-6-luna": {"input": 0.10, "cached": 0.01, "output": 0.50},
          "gpt-6.2-sol": {"input": 2.00, "cached": 0.10, "output": 10.00},
-         "gpt-6-sol": {"input": 2.00, "cached": 0.20, "output": 10.00}}
-JUDGES = ("gpt-6.2-sol", "gpt-6-sol")
+         "gpt-6-sol": {"input": 2.00, "cached": 0.20, "output": 10.00},
+         "gpt-6.1-terra": {"input": 1.00, "cached": 0.05, "output": 5.00}}
+JUDGES = ("gpt-6.2-sol", "gpt-6-sol", "gpt-6.1-terra")   # 있는 채점 파일만 표에 나온다
 POINT = {"correct": 1, "partial": 0.5, "wrong": 0}
 
 
@@ -90,11 +91,12 @@ def main() -> None:
                     types["상황:" + final[r["id"]]["situation"]][name].append(avg)
                     types["답 유형:" + final[r["id"]]["answerability"]][name].append(avg)
     names = list(table)
-    print("| 방식 | " + " | ".join(f"점수({j})" for j in JUDGES) + " | 치명 | 형식 깨짐 | 대화 규칙 어긋남 | 호출 | 입력 토큰 | 출력 토큰 | 비용($) | 지연 중앙값(s) | 최대(s) | 모델 시간 중앙값(s) |")
-    print("|---|" + "---:|" * (len(JUDGES) + 10))
+    shown = [j for j in JUDGES if any(j in v["scores"] for v in table.values())]
+    print("| 방식 | " + " | ".join(f"점수({j})" for j in shown) + " | 치명 | 형식 깨짐 | 대화 규칙 어긋남 | 호출 | 입력 토큰 | 출력 토큰 | 비용($) | 지연 중앙값(s) | 최대(s) | 모델 시간 중앙값(s) |")
+    print("|---|" + "---:|" * (len(shown) + 10))
     for n, v in table.items():
-        print(f"| {n} | " + " | ".join(f"{v['scores'].get(j, float('nan')):.1f}/{v['n']}" for j in JUDGES)
-              + f" | {'·'.join(str(v['fatal'].get(j, '-')) for j in JUDGES)} | {v['format_broken']} | {v['dialogue_off']}"
+        print(f"| {n} | " + " | ".join(f"{v['scores'].get(j, float('nan')):.1f}/{v['n']}" for j in shown)
+              + f" | {'·'.join(str(v['fatal'].get(j, '-')) for j in shown)} | {v['format_broken']} | {v['dialogue_off']}"
               + f" | {v['calls']} | {v['input']:,} | {v['output']:,} | {v['cost']:.4f} | {v['wall_median']:.1f} | {v['wall_max']:.1f} | {v['model_median']:.1f} |")
     print("\n유형별 평균 점수(두 채점 평균, 문항당 0~1)")
     print("| 유형 | " + " | ".join(names) + " |")
