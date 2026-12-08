@@ -13,20 +13,23 @@ from __future__ import annotations
 import json
 import re
 import sys
+from pathlib import Path
 
 from ..ingest.config import ROOT
 from ..ingest.stages.load import driver
 
 
 def gold_incidents(rep_inc: dict[str, str]) -> dict[str, set[str]]:
-    rows = [json.loads(l) for l in (ROOT / "evaluation/datasets/verify_dev_written.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    rows = [json.loads(x) for x in (ROOT / "evaluation/datasets/verify_dev_written.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
     return {r["id"]: {rep_inc[m] for s in r.get("sources") or [] for m in re.findall(r"\d{6}", s) if m in rep_inc} for r in rows}
 
 
 def measure(path: str, gold: dict[str, set[str]], rep_inc: dict[str, str]) -> dict:
     out = {}
-    for l in open(path, encoding="utf-8"):
-        r = json.loads(l)
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        r = json.loads(line)
         resp = r.get("response") or {}
         claim = {i for c in resp.get("claims") or [] for i in c.get("incident_ids") or []}
         ev = {rep_inc.get(str(e.get("source_id") or "")) for e in resp.get("evidence") or []} - {None}

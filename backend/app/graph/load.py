@@ -27,7 +27,6 @@ import json
 import re
 import sys
 
-from ..ingest.config import ROOT
 from ..ingest.stages.load import driver
 from . import meta, orgs, places, rec_fixes, summary
 from .extract import EXTRACTED, PROMPT_VERSION

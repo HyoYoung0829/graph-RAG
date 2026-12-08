@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 
 from ..api.ask import AskService
 from ..api.schemas import AskRequest
@@ -20,7 +21,7 @@ from ..ingest.stages.load import driver
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     src, out = sys.argv[1], sys.argv[2]
-    rows = [json.loads(l) for l in open(src, encoding="utf-8") if l.strip()]
+    rows = [json.loads(x) for x in Path(src).read_text(encoding="utf-8").splitlines() if x.strip()]
     drv = driver()
     try:
         svc = AskService(drv)

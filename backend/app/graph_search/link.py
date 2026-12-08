@@ -394,7 +394,7 @@ def split_other(text: str) -> tuple[str, str | None]:
     return text, None
 
 
-def companion(drv, clause: str | None, start: str, as_of: str | None = None, cat: "Catalog | None" = None) -> dict | None:
+def companion(drv, clause: str | None, start: str, as_of: str | None = None, cat: Catalog | None = None) -> dict | None:
     """두 번째 사고를 가리킨 문장(split_other) → 그 사고 하나. 없거나 하나로 정해지지 않으면 None.
 
     문장 안의 노선 이름(운영기관이 둘인 이름도 받음), 장소, 기관, 사고 종류와 때 말("같은 해", "몇 년 전", "비슷한 시기",

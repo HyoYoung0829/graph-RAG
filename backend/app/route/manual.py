@@ -50,13 +50,17 @@ from ..text2cypher.slots import CARRY_VERSION as T2C_VERSION, SLOT_ROWS, SYSTEM 
     catalog, check_and_retry, inherit_basis, run_subsets, subset_notes, unmatched, unmatched_note
 
 ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
+# v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시.
+# v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4).
+# v4: 모르는 이름이면 조회 안 함, 조회 실패·잘림 표시, 원인 종류 전달(검사 B).
+# v5: 날짜·보고서 번호로 출발 사고 고정(link-v3), 짚은 사고 기준 비슷한 사고, 권고 경로를 권고에서 끝냄, 다른 사고 조각 표시(검사 C).
 # v6: 상대 날짜(작년 8월)·보고서 번호가 가리킨 사고가 기준일에 없으면 대신하지 않음(link-v4), 번호로 짚은 보고서 조각·번호를
 #     근거에 싣기, 상태를 정한 점검표 조각을 근거 K개 안에 남기기, 그래프 결과 잘림 표시 (docs/research/chatbot_fix_2026-12-07.md)
-# v5: 날짜·보고서 번호로 출발 사고 고정(link-v3), 짚은 사고 기준 비슷한 사고, 권고 경로를 권고에서 끝냄, 다른 사고 조각 표시(검사 C).
-# v4: 모르는 이름이면 조회 안 함, 조회 실패·잘림 표시, 원인 종류 전달(검사 B).
 # v7: 사고를 특정하지 않고 사내 계획 이름·문서 번호로 물은 권고는 사내 문서에서 권고로 거슬러 출발(link-v5, vd-12·ns-01~03),
 #     상태를 정한 점검표를 앞당길 때 그 앞 작업 일지 조각도 남기기(vd-15) (docs/research/routing_doc_anchor.md)
-ROUTE_VERSION = "route-manual-v9"   # v9(2026-12-08 밤): 사내 문서 제목만 든 조각을 근거에서 뺌(drop_titles, vd-12·14). v8(2026-12-08): 권고별 근거 자리 나누기(spread_recs), 점검표 미흡 행 우선, 두 번째 사고(link.companion). v7까지: v3: 대화에서 앞 질문의 T2C 조건을 넘기고 기간 기준을 이어받음(slots-v4). v2: 출발 사고 동점 풀기(link-v2), T2C 해석·기간 검사(slots-v3), 점검 범위 표시
+# v8(2026-12-08): 권고별 근거 자리 나누기(spread_recs), 점검표 미흡 행 우선(keep_deciding), 두 번째 사고 찾기(link.split_other·companion, vd-09).
+# v9(2026-12-08 밤): 사내 문서 제목만 든 조각을 근거에서 뺌(drop_titles, vd-12·14).
+ROUTE_VERSION = "route-manual-v9"
 
 # 질문 → 가지. 가지 이름: vector, metapath:<종류>, similar, aggregate, recs_t2c(가지 3, Text2Cypher 집합의 권고 상태),
 # recs_seed(가지 3, 출발 사고 보고서의 권고 상태), responsible(가지 3, 장소의 그날 담당자)
