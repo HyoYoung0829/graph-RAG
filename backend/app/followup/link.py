@@ -86,7 +86,8 @@ def recommendations(drv) -> list[dict]:
     with drv.session() as s:
         return s.run("""
             MATCH (rep:Report)-[:ISSUED]->(x:Recommendation)-[:TO]->(o:Organization)
-            RETURN x.rec_id AS rec_id, x.number AS number, x.text AS text, rep.report_id AS report_id,
+            RETURN x.rec_id AS rec_id, x.number AS number, x.text AS text, coalesce(x.urgent, false) AS urgent,
+                   rep.report_id AS report_id,
                    rep.report_no AS report_no, rep.title AS title, rep.published_date AS published, o.name AS org
             ORDER BY rec_id""").data()
 
@@ -102,7 +103,12 @@ def rec_candidates(doc: SynDoc, recs: list[dict], rec_vecs: np.ndarray, dvec: np
         if recs[i]["report_id"] not in reports:
             reports.append(recs[i]["report_id"])
     reports = reports[:MAX_REPORTS]
-    return [recs[i] for i in idx if recs[i]["report_id"] in reports]
+    out = [recs[i] for i in idx if recs[i]["report_id"] in reports]
+    # 긴급권고는 조사 중에 먼저 낸 권고로, 보고서 본문에 "긴급 권고한 바 있으며"로 다시 적히고 같은 내용이 정식 번호 권고로
+    # 이어진다. 보고서가 나온 뒤의 사내 문서는 정식 권고를 이행하므로, 같은 보고서에 번호 권고가 있으면 긴급권고는 후보에서 뺀다
+    # (2026-12-08: 계획 0706의 기본정비·출발검사 교육 항목이 4.1.2 대신 긴급권고에 이어져 4.1.2가 '기록 없음'이었다).
+    numbered = {r["report_id"] for r in out if r.get("number")}
+    return [r for r in out if not (r.get("urgent") and r["report_id"] in numbered)]
 
 
 def _near(a: str, b: str) -> bool:
