@@ -14,6 +14,7 @@ import { Card, CauseList, ChunkCard, DetailSection, DetailState, Fact, GraphLink
 function Body({ data, asOf, onAsOf }: { data: RecommendationDetail; asOf: string; onAsOf: (value: string) => void }) {
   const { recommendation: rec, causes, evidence_chunks } = data;
   const status = rec.status;
+  const notes = status?.notes.filter((note) => note !== "권고를 다룬 사내 문서가 없다" && !/^\d{4}-\d{2}-\d{2}까지 작성된 사내 문서만 썼다$/.test(note)) ?? [];
   return (
     <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-10">
@@ -30,8 +31,8 @@ function Body({ data, asOf, onAsOf }: { data: RecommendationDetail; asOf: string
 
         <DetailSection
           id="status"
-          title="기준일 이행 상태"
-          description="기준일까지 작성된 사내 문서(합성 자료)의 타임라인으로 정합니다. 기준일을 바꾸면 그날 알 수 있었던 상태가 보입니다."
+          title="권고 이행 현황"
+          description="선택한 날짜까지의 사내 문서(합성 자료)를 기준으로 보여줍니다."
         >
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex h-9 items-center gap-2 rounded-lg bg-surface px-2.5 text-sm ring-1 ring-line">
@@ -42,13 +43,11 @@ function Body({ data, asOf, onAsOf }: { data: RecommendationDetail; asOf: string
           </div>
           {status && (
             <>
-              <p className="mt-2 text-sm text-ink-muted">{REC_STATUS_DESCRIPTION[status.status]}</p>
-              {status.notes.length > 0 && (
-                <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-ink-subtle">{status.notes.map((note) => <li key={note}>{note}</li>)}</ul>
+              <p className="mt-3 text-sm text-ink-muted">{status.status === "기록 없음" ? "관련 사내 문서가 없어 이행 여부를 확인할 수 없습니다." : REC_STATUS_DESCRIPTION[status.status]}</p>
+              {notes.length > 0 && (
+                <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-ink-subtle">{notes.map((note) => <li key={note}>{note}</li>)}</ul>
               )}
-              {status.timeline.length === 0 ? (
-                <p className="mt-4 text-sm text-ink-muted">기준일까지 이 권고를 다룬 사내 문서가 없습니다.</p>
-              ) : (
+              {status.timeline.length > 0 && (
                 <ol className="mt-4 space-y-0 border-l-2 border-line pl-5">
                   {status.timeline.map((doc, index) => (
                     <li key={`${doc.doc_no}-${index}`} className="relative pb-4 last:pb-0">
