@@ -536,3 +536,24 @@ def test_status_evidence_takes_quoted_chunks():
     assert _evidence(insp) == ["c0", "c1", "c3", "c4"]
     plan = {"kind": "plan", "quotes": [], "chunks": [ch(0, "계획"), ch(1, "번호"), ch(2, "본문"), ch(3, "판정 기준")]}
     assert _evidence(plan) == ["c0", "c1", "c3"]
+
+
+def test_evidence_keeps_fail_rows_of_inspection():
+    from app.graph_search.temporal import _evidence
+    ch = lambda i, t: {"id": f"c{i}", "order": i, "text": t}
+    d = {"kind": "inspection", "quotes": ["인용된 적합 행 내용입니다"],
+         "chunks": [ch(0, "머리"), ch(1, "번호"), ch(2, "| 인용된 적합 행 내용입니다 | 적합 |"),
+                    ch(3, "| 계량기 교정 확인 곤란 | 미흡 | 보완할 것 |"), ch(4, "| 다른 행 | 적합 |"), ch(5, "제출기한 2026-09-25")]}
+    assert _evidence(d) == ["c0", "c1", "c2", "c3", "c5"]
+
+
+def test_spread_recs_round_robin_internal_slots():
+    from types import SimpleNamespace
+    from app.route.manual import spread_recs
+    ids = ["p0", "w1", "w2", "w3", "w4", "w5", "w6"]
+    runner = SimpleNamespace(internal={c: {} for c in ids})
+    src = lambda k: [{"branch": "temporal", "kind": "Recommendation", "key": k}]
+    sources = {"p0": src("R1"), "w1": src("R5"), "w2": src("R5"), "w3": src("R5"), "w4": src("R6"), "w5": src("R7"), "w6": src("R7")}
+    out = spread_recs(runner, ids, sources, 4)
+    assert set(out[:4]) == {"p0", "w1", "w4", "w5"}      # 권고마다 한 조각씩 먼저
+    assert sorted(out) == sorted(ids)

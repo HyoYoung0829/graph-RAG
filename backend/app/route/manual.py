@@ -19,6 +19,8 @@
 """
 from __future__ import annotations
 
+import re
+
 import argparse
 import datetime as dt
 import json
@@ -442,6 +444,15 @@ def deciding_work(results_b: list[BranchResult]) -> list[str]:
     return out
 
 
+_DECIDES = re.compile(r"\|\s*미흡\s*\||종합 판정|제출기한|문서번호")
+
+
+def _decides(text: str | None) -> bool:
+    """점검표에서 상태를 정한 조각: 문서번호 머리, 미흡 판정 행, 종합 판정·제출기한(2026-12-08, vd-11·15).
+    적합 행보다 먼저 자리를 받는다. 예전에는 원래 순서대로 받아 미흡 행이 적합 행에 밀렸다."""
+    return bool(_DECIDES.search(text or ""))
+
+
 def keep_deciding(runner: Runner, chunk_ids: list[str], docs: list[str], k: int, work: list[str] = ()) -> list[str]:
     """근거 K개를 고를 때 상태를 정한 점검표 조각이 사내 문서 자리 밖으로 밀리지 않게 한다(vd-15).
 
@@ -458,7 +469,7 @@ def keep_deciding(runner: Runner, chunk_ids: list[str], docs: list[str], k: int,
     rank = {d: i for i, d in enumerate(docs)}
     internal = [c for c in chunk_ids if c in runner.internal]
     key = sorted((c for c in internal if runner.internal[c]["doc_no"] in rank),
-                 key=lambda c: rank[runner.internal[c]["doc_no"]])[:(slots + 1) // 2]
+                 key=lambda c: (rank[runner.internal[c]["doc_no"]], not _decides(runner.internal[c].get("text"))))[:(slots + 1) // 2]
     keep = set(key)
     work_set = set(work)
     for c in [c for c in internal if runner.internal[c]["doc_no"] in work_set][:max(0, min(WORK_KEEP, slots - len(keep)))]:
@@ -468,6 +479,29 @@ def keep_deciding(runner: Runner, chunk_ids: list[str], docs: list[str], k: int,
             break
         keep.add(c)
     return [c for c in chunk_ids if (c in keep if c in runner.internal else c in top)]
+
+
+def spread_recs(runner: Runner, chunk_ids: list[str], sources: dict, k: int) -> list[str]:
+    """권고가 여럿인 권고 상태 질문에서 사내 문서 자리를 권고별로 돌아가며 나눈다(2026-12-08, vd-14).
+
+    근거는 권고 순서(R1 → R7)대로 쌓여, 뒤 권고만 다룬 일지 행(vd-14의 7번 시방서·검수 행)이 K개 한도에 밀렸다.
+    사내 문서 조각을 처음 근거로 든 권고별로 묶고, 묶음마다 한 조각씩 돌아가며 우선순위를 매긴다.
+    보고서 조각의 자리와 사내 문서 자리의 수는 그대로다. 우선순위로 앞 K개 안 사내 문서 자리를 채운 목록을 돌려주고,
+    순서는 부른 쪽이 원래대로 되돌린다.
+    """
+    internal = [c for c in chunk_ids if c in runner.internal]
+    groups: dict[str, list[str]] = {}
+    for c in internal:
+        rec = next((s["key"] for s in sources.get(c, []) if s["branch"] == "temporal" and s["kind"] == "Recommendation"), "")
+        groups.setdefault(rec, []).append(c)
+    if len([g for g in groups if g]) < 2:
+        return chunk_ids
+    rr = sorted(internal, key=lambda c: next(i for g in groups.values() if c in g for i in [g.index(c)]))
+    slots = [i for i, c in enumerate(chunk_ids) if c in runner.internal]
+    out = list(chunk_ids)
+    for i, c in zip(slots, rr):
+        out[i] = c
+    return out
 
 
 def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, published: dict,
@@ -485,7 +519,9 @@ def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, publishe
         other = {c: inc for c in chunk_ids
                  if (inc := runner.report_incident.get(runner.ret.owner.get(c, ""))) and inc not in starts}
         chunk_ids.sort(key=lambda c: c in other)   # 안정 정렬: 같은 사고 조각이 앞, 나머지 순서는 그대로
-    chunk_ids = keep_deciding(runner, chunk_ids, deciding_docs(results_b), K, deciding_work(results_b))
+    pos = {c: i for i, c in enumerate(chunk_ids)}
+    chunk_ids = spread_recs(runner, chunk_ids, merge(results_b)["chunks"], K)
+    chunk_ids = sorted(keep_deciding(runner, chunk_ids, deciding_docs(results_b), K, deciding_work(results_b)), key=pos.get)
     no = getattr(runner, "report_no", {})
     ev = [P.Evidence(f"graph:{g.branch}:{i}", "그래프",
                      "보고서 번호 확인" if g.branch == "vector" else f"그래프 조회 결과({g.branch})", as_of, "", "가지 결과",

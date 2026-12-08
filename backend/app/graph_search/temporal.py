@@ -72,12 +72,15 @@ def _norm(s: str) -> str:
     return re.sub(r"[\s|*·,.]+", "", s or "")
 
 
+_FAIL_ROW = re.compile(r"\|\s*미흡\s*\|")   # 점검표의 미흡 판정 행
+
+
 def _evidence(d: dict) -> list[str]:
     """문서의 근거 청크: 앞 두 조각(제목·번호·날짜) + 이 권고를 다뤘다고 인용된 구절이 든 조각(2026-12-08).
 
     전에는 앞 두 조각과 '판정'이 든 조각만 실어, 작업 일지는 작업 내용이 통째로 빠지고(vd-14: 5~7번 작업을 특정 못 함)
     점검표는 제출기한 조각이 빠졌다(vd-11). 연결의 quotes(scope.py가 원문 글자 그대로 확인한 구절)가 든 조각을 싣고,
-    점검표는 종합 판정·제출기한 조각도 싣는다. 섞인 일지(0752)의 다른 연쇄 작업은 인용되지 않아 빠진다.
+    점검표는 종합 판정·제출기한 조각과 미흡 판정 행도 싣는다(미흡 행이 인용에서 빠져도 종합 판정의 근거라서, vd-15 계량기 교정 행). 섞인 일지(0752)의 다른 연쇄 작업은 인용되지 않아 빠진다.
     인용이 없으면(계획서 등) 예전처럼 '판정'이 든 조각을 싣는다.
     """
     cs = sorted(d["chunks"], key=lambda c: c["order"])
@@ -85,7 +88,8 @@ def _evidence(d: dict) -> list[str]:
     if qs:
         rest = [c for c in cs[2:] if any(q in _norm(c["text"]) for q in qs)][:8]
         if d.get("kind") == "inspection":
-            rest += [c for c in cs[2:] if c not in rest and ("종합 판정" in c["text"] or "제출기한" in c["text"])]
+            rest += [c for c in cs[2:] if c not in rest and ("종합 판정" in c["text"] or "제출기한" in c["text"]
+                                                            or _FAIL_ROW.search(c["text"]))]
     else:
         rest = [c for c in cs[2:] if "판정" in c["text"] or "제출기한" in c["text"]]
     return [c["id"] for c in cs[:2] + rest]
