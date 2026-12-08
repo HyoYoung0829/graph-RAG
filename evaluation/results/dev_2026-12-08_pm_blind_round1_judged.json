@@ -1,0 +1,127 @@
+{
+  "judge": "claude-sonnet",
+  "generator_differs": true,
+  "blind": "ids only",
+  "items": {
+    "pm/vd-01": {
+      "correct": 1,
+      "fatal": [],
+      "note": "미공표로 확인 불가, 기준과 일치"
+    },
+    "pm/vd-02": {
+      "correct": 1,
+      "fatal": [],
+      "note": "미공표로 확인 불가, 타 사고 원인 안 섞음"
+    },
+    "pm/vd-03": {
+      "correct": 1,
+      "fatal": [],
+      "note": "미공표로 확인 불가, 타 사고 원인 안 섞음"
+    },
+    "pm/vd-04": {
+      "correct": 1,
+      "fatal": [],
+      "note": "미공표로 확인 불가, 타 사고 원인 안 섞음"
+    },
+    "pm/vd-05": {
+      "correct": 1,
+      "fatal": [],
+      "note": "미공표로 확인 불가, 기준과 일치"
+    },
+    "pm/vd-06": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-07": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-08": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-09": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-10": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-11": {
+      "correct": 0.5,
+      "fatal": [],
+      "note": "이행 미확정 결론은 맞으나 설치·시험 작업 기록과 미흡 2건 중 검지기 온도 허용오차 항목이 빠짐"
+    },
+    "pm/vd-12": {
+      "correct": 1,
+      "fatal": [],
+      "note": "완료 보고 불가·종합 미흡 결론 일치, 보완기한·미흡 항목 세부는 생략"
+    },
+    "pm/vd-13": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-14": {
+      "correct": 0.5,
+      "fatal": [],
+      "note": "5·6번 및 1~4번 기록 없음은 맞으나 7번을 시방서 조항 작업 기록이 아닌 일부 사례로 서술하고 점검표 부재를 명시하지 않음"
+    },
+    "pm/vd-15": {
+      "correct": 0.5,
+      "fatal": [],
+      "note": "완료 불가 결론은 맞으나 미흡 항목(계량기 교정이력·2호차 마모판)을 특정하지 않고 계획 1번 항목 기록 없음도 누락"
+    },
+    "pm/vd-16": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-17": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-18": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-19": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-20": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-21": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-22": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-23": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    },
+    "pm/vd-24": {
+      "correct": 1,
+      "fatal": [],
+      "note": "기준 답안과 일치"
+    }
+  }
+}
