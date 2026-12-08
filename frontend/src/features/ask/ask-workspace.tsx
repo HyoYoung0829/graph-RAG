@@ -110,16 +110,15 @@ function Welcome({ form, onPick }: { form: React.ReactNode; onPick: (question: E
       <div className="mx-auto max-w-3xl space-y-5">
         <div className="text-center">
           <BotMark className="mx-auto size-11" />
-          <h1 className="mt-3 text-[1.625rem] font-bold tracking-[-0.035em] sm:text-[1.875rem]">철도안전 챗봇 에이전트</h1>
-          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-ink-muted">
-            철도사고 조사보고서와 사내 문서를 근거로 답하고, 문장마다 근거 번호를 붙입니다. 상황을 질문에 함께 적으면 더 정확하게 찾고, 답을 받은 뒤 &ldquo;그중 화물열차는?&rdquo;처럼 이어서 물을 수 있습니다.
+          <h1 className="mt-4 text-[1.625rem] font-bold tracking-[-0.035em] sm:text-[1.875rem]">무엇을 찾아드릴까요?</h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-ink-muted">
+            철도사고 조사보고서와 사내 문서를 바탕으로 근거와 함께 답변합니다.<br className="hidden sm:block" /> 상황을 함께 알려주시면 더 정확하게 찾을 수 있어요.
           </p>
         </div>
         {form}
       </div>
       <section aria-labelledby="examples-heading" className="space-y-3">
         <h2 id="examples-heading" className="text-center text-xs font-semibold text-ink-subtle">이렇게 물어보세요 · 평가 질문지의 질문이며, 누르면 바로 묻습니다. 사고 당일 질문만 그날 시점으로 묻습니다</h2>
-        <p className="text-center text-[0.6875rem] text-ink-subtle">&ldquo;보류가 정답&rdquo;인 질문은 그 시점에 자료가 없어, 지어내지 않고 모른다고 하는지 보는 질문입니다.</p>
         <ExampleCards onPick={onPick} />
       </section>
       <Collection className="lg:hidden" />
