@@ -19,6 +19,7 @@ Report에는 공개일·발생일·보고서 종류를, Incident에는 발생일
 
 실행 (저장소 루트):
     cd backend && uv run --env-file ../.env python -m app.graph.load
+    cd backend && uv run --env-file ../.env python -m app.graph.load --reports 249653 227156   # 보고서 몇 건만 다시 씀
 """
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ import sys
 
 from ..ingest.config import ROOT
 from ..ingest.stages.load import driver
-from . import meta, orgs, places, summary
+from . import meta, orgs, places, rec_fixes, summary
 from .extract import EXTRACTED, PROMPT_VERSION
 from .facts import FACTS, PROMPT_VERSION as FACTS_VERSION
 
@@ -137,6 +138,33 @@ def main() -> None:
         drv.close()
 
 
+def rewrite(ids: list[str]) -> None:
+    """보고서 몇 건의 원인·권고·차량·원인 유형만 다시 쓴다(사고·장소 등 나머지는 그대로). 권고 보정 등 추출 뒤 규칙만
+    바뀌었을 때 전체를 다시 적재하지 않으려고 쓴다. 사내 문서→권고 연결은 _write_report가 지킨다."""
+    extracted = {json.loads(l)["board_id"]: json.loads(l) for l in EXTRACTED.read_text(encoding="utf-8").splitlines() if l}
+    facts = {json.loads(l)["board_id"]: json.loads(l) for l in
+             FACTS.read_text(encoding="utf-8").splitlines() if l} if FACTS.exists() else {}
+    drv = driver()
+    try:
+        with drv.session() as s:
+            for b in ids:
+                causes, recs, links = report_rows(b, extracted[b])
+                cut = s.execute_write(_write_report, b, causes, recs, links)
+                f = facts.get(b, {})
+                vehicles = [{"vehicle_id": f"{b}:{v['id']}", **{k: v.get(k) for k in (
+                    "role", "train_no", "train_type", "model", "formation", "vehicle_class", "page", "chunk_id")}}
+                    for v in f.get("vehicles", [])]
+                types = [{"cause_id": f"{b}:{c['cause']}", "types": c["types"], "equipment": c["equipment"]}
+                         for c in f.get("cause_types", [])]
+                s.execute_write(_write_facts, b, vehicles, types)
+                print(f"{b}: 원인 {len(causes)} · 권고 {len(recs)} · 권고→원인 {len(links)} · 끊은 사내 문서 연결 {cut}")
+            s.run("MATCH (o:Organization) WHERE NOT (o)<-[:TO|OPERATED_BY|BY|PART_OF]-() DETACH DELETE o")
+            s.run("MATCH (n) WHERE (n:VehicleClass OR n:CauseType) AND NOT (n)<--() DETACH DELETE n")
+            print(f"화면용 요약 {summary.apply(s)}개")
+    finally:
+        drv.close()
+
+
 def report_rows(b: str, x: dict) -> tuple[list, list, list]:
     """추출 결과 한 줄 → 적재할 원인·권고·권고→원인 행."""
     causes = [{"cause_id": f"{b}:{c['id']}", "kind": c["kind"], "text": c["text"], "page": c["page"],
@@ -151,8 +179,11 @@ def report_rows(b: str, x: dict) -> tuple[list, list, list]:
                      "text": r["text"], "parts": r.get("parts", [r["text"]]), "urgent": bool(r.get("urgent")), "page": r["page"],
                      "chunk_id": r["chunk_id"], "to": to})
     local = {r["local"]: r["rec_id"] for r in recs}
-    links = [{"rec_id": local[l["rec"]], "cause_id": f"{b}:{l['cause']}", "basis": l.get("basis", "")}
-             for l in x["links"]]
+    recs = rec_fixes.apply(recs)   # 번호 빠진 권고에 추정 번호, 따로 뽑힌 세부 항목은 상위 권고에 붙임
+    kept = {r["rec_id"] for r in recs}
+    links = [{"rec_id": rec_fixes.SUB_ITEMS.get(local[l["rec"]], local[l["rec"]]), "cause_id": f"{b}:{l['cause']}",
+              "basis": l.get("basis", "")} for l in x["links"]]
+    links = [l for l in {(l["rec_id"], l["cause_id"]): l for l in links if l["rec_id"] in kept}.values()]
     return causes, recs, links
 
 
@@ -195,7 +226,7 @@ def _write_report(tx, board_id: str, causes: list, recs: list, links: list) -> i
         MATCH (rep:Report {report_id: $b})
         UNWIND $recs AS r
         MERGE (n:Recommendation {rec_id: r.rec_id})
-        SET n.number = r.number, n.text = r.text, n.parts = r.parts, n.urgent = r.urgent, n.page = r.page, n.extractor = $v
+        SET n.number = r.number, n.number_note = r.number_note, n.text = r.text, n.parts = r.parts, n.urgent = r.urgent, n.page = r.page, n.extractor = $v
         MERGE (rep)-[:ISSUED]->(n)
         WITH n, r
         CALL (n, r) { MATCH (ch:Chunk {chunk_id: r.chunk_id}) CREATE (n)-[:EVIDENCE]->(ch) }
@@ -240,4 +271,8 @@ def _write_facts(tx, board_id: str, vehicles: list, types: list) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 2 and sys.argv[1] == "--reports":   # python -m app.graph.load --reports 249653 227156 …
+        sys.stdout.reconfigure(encoding="utf-8")
+        rewrite(sys.argv[2:])
+    else:
+        main()

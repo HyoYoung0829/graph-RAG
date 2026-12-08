@@ -149,3 +149,15 @@ def test_summary_problems_flag_facts_not_in_source():
     assert problems("횡단 공사 시 담당자 입회", "횡단 시설물 시공 시 담당자가 입회") == []
     assert any("기관" in p for p in problems("국가철도공단 감독 강화", "시공사 감독을 강화할 것"))
     assert any("길이" in p for p in problems("가" * 31, src))
+
+
+def test_rec_fixes_fill_numbers_and_fold_sub_items():
+    from app.graph.rec_fixes import apply
+    r = lambda i, n, t: {"rec_id": f"249653:R{i}", "number": n, "text": t, "parts": [t]}
+    out = apply([r(5, "4.1.5", "아래 내용이 잘 지켜지도록 할 것"), r(6, "", "작업 전 안전교육"), r(7, "", "선로차단작업 보고")])
+    assert [x["rec_id"] for x in out] == ["249653:R5"]
+    assert out[0]["parts"] == ["아래 내용이 잘 지켜지도록 할 것", "작업 전 안전교육", "선로차단작업 보고"]
+    out = apply([{"rec_id": "215514:R1", "number": "", "text": "부상자 이송", "parts": ["부상자 이송"]}])
+    assert out[0]["number"] == "4.1" and "추정" in out[0]["number_note"]
+    out = apply([{"rec_id": "261009:R1", "number": "", "text": "긴급", "parts": ["긴급"]}])   # 긴급권고는 그대로
+    assert out[0]["number"] == "" and "number_note" not in out[0]
