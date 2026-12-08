@@ -39,7 +39,7 @@ def main() -> None:
     if args.only:
         items = [i for i in items if i["id"] in args.only.split(",")]
     published = published_dates()
-    gen = generator("codex")
+    gen = generator()
     router = Router()
     drv = driver()
     try:

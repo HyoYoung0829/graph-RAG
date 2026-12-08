@@ -3,7 +3,7 @@
 
 - 검색어는 평가의 'context' 설정과 같다: 사용자 상황 + 앞 질문 + 질문.
 - 기준일 뒤에 공개된 보고서와 기준일 뒤에 작성된 사내 문서는 보지 않는다.
-- 답 생성은 Codex CLI(gpt-6-luna)라 질문 하나에 10~30초 걸린다. 같은 입력은 캐시된다.
+- 모델은 LLM_GENERATOR(codex|openai, answer/generate.py)로 고른다. 질문 하나에 10~30초 걸린다. 같은 입력은 캐시된다.
 - 무거운 준비(청크·그래프 목록)는 첫 질문 때 한 번만 한다. 키워드 색인은 이 경로가 쓰지 않아 만들지 않는다
   (Retriever.kw는 처음 쓸 때 만든다). 질문은 하나씩 처리한다.
 """
@@ -64,7 +64,7 @@ class AskService:
             return
         runner = Runner(self.drv, Retriever(self.drv))
         router = Router()
-        gen = generator("codex")
+        gen = generator()
         published = published_dates()
         self.router, self.gen, self.published = router, gen, published
         self.runner, self.stamp = runner, stamp
@@ -77,14 +77,17 @@ class AskService:
                                   date=e.published_date or None, pages=e.pages, section=e.section, text=e.text))
         return out
 
-    def ask(self, req: S.AskRequest) -> S.AskResponse:
+    def ask(self, req: S.AskRequest, branches: list[str] | None = None) -> S.AskResponse:
+        """branches: 라우터 대신 가지를 정해 준다(최종 비교의 손으로 정한 가지 graph_manual. API로는 받지 않는다)."""
         with self.lock:
             self._ready()
             t0 = time.time()
             history, previous, carried = usable_history(req.history, req.as_of)
             item = {"question": req.question, "as_of": req.as_of, "context": req.context, "previous": previous,
                     "previous_conditions": carried}
-            if req.method == "vector":
+            if branches:
+                reason = "손으로 정한 가지(최종 비교용)"
+            elif req.method == "vector":
                 branches, reason = ["vector"], "문서 검색만 쓰는 비교 방식"
             else:
                 routed = self.router.route(item)

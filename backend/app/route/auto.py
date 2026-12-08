@@ -95,7 +95,7 @@ def clean(raw: dict | None) -> tuple[list[str], list[str]]:
 
 class Router:
     def __init__(self, gen=None) -> None:
-        self.gen = gen or generator("codex")
+        self.gen = gen or generator()
         self.system = system_prompt()
 
     def route(self, item: dict) -> dict:

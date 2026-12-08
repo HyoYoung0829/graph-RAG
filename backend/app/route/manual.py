@@ -93,7 +93,7 @@ class Runner:
         self.cat = lk.catalog(drv)
         self.t2c_system = T2C_SYSTEM + "\n\n" + GLOSSARY + "\n\n" + value_lists(drv)
         self.t2c_cat = catalog(drv)
-        self.t2c_gen = generator("codex")
+        self.t2c_gen = generator()
         with drv.session() as s:
             self.internal = {r["id"]: r for r in s.run(
                 """MATCH (d:InternalDoc)-[:HAS_CHUNK]->(c:Chunk)
@@ -724,7 +724,7 @@ def main() -> None:
     ctx = json.loads(CONTEXT.read_text(encoding="utf-8"))
     dialogue = json.loads(DIALOGUE.read_text(encoding="utf-8"))
     published = published_dates()
-    gen = generator("codex")
+    gen = generator()
     drv = driver()
     try:
         runner = Runner(drv, Retriever(drv))

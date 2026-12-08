@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from neo4j import unit_of_work
 
-from ..answer.generate import CodexGenerator
+from ..answer.generate import USAGE, generator
 from ..ingest.cache import write_text_atomic
 from ..ingest.config import ROOT
 from ..ingest.stages.load import driver
@@ -84,12 +84,16 @@ def _parse(raw: str) -> dict | None:
 
 
 def _call(gen, system: str, user: str) -> dict:
-    key = hashlib.sha256(f"{gen.model}|{gen.effort}|{system}|{user}".encode()).hexdigest()[:24]
+    # codex 캐시 키는 예전 그대로 두고, 다른 호출 방식(openai)은 이름을 넣어 같은 모델 이름이라도 섞이지 않게 한다
+    name = "" if gen.name == "codex" else f"{gen.name}|"
+    key = hashlib.sha256(f"{name}{gen.model}|{gen.effort}|{system}|{user}".encode()).hexdigest()[:24]
     path = CACHE / f"{key}.json"
     if path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))
+        rec = json.loads(path.read_text(encoding="utf-8"))
+        USAGE.hit(rec)
+        return rec
     r = gen(system, user)
-    rec = {"raw": r.text, "seconds": round(r.seconds, 1)}
+    rec = {"raw": r.text, "seconds": round(r.seconds, 1), "usage": r.usage}
     CACHE.mkdir(parents=True, exist_ok=True)
     write_text_atomic(path, json.dumps(rec, ensure_ascii=False))
     return rec
@@ -127,6 +131,7 @@ def main() -> None:
     ap.add_argument("--only")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--gold-as-pred", action="store_true")
+    ap.add_argument("--out", help="결과 파일 이름(evaluation/results 아래). 없으면 t2c_{버전}_{세트}.jsonl")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     items = [json.loads(l) for l in GOLD.read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -134,7 +139,7 @@ def main() -> None:
     drv = driver()
     try:
         system = SYSTEM_RULES + "\n\n" + describe(drv)
-        gen = None if args.gold_as_pred else CodexGenerator()
+        gen = None if args.gold_as_pred else generator()
 
         def job(item):
             t0 = time.time()
@@ -160,7 +165,7 @@ def main() -> None:
     finally:
         drv.close()
     tag = "gold" if args.gold_as_pred else PROMPT_VERSION
-    path = ROOT / "evaluation/results" / f"t2c_{tag}_{args.set}.jsonl"
+    path = ROOT / "evaluation/results" / (args.out or f"t2c_{tag}_{args.set}.jsonl")
     if args.only and path.exists():
         old = {json.loads(l)["id"]: json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l}
         old.update({r["id"]: r for r in results})

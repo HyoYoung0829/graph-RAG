@@ -77,7 +77,7 @@ def clean(raw: dict | None) -> dict:
 
 class Gate:
     def __init__(self, gen=None) -> None:
-        self.gen = gen or generator("codex")
+        self.gen = gen or generator()
 
     def __call__(self, as_of: str | None, situation: str, history: list[tuple[str, str]], question: str) -> dict:
         rec = _call(self.gen, SYSTEM, build_user(as_of, situation, history, question))

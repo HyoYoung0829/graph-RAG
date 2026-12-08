@@ -153,7 +153,7 @@ def test_ready_reloads_when_data_counts_change(monkeypatch):
     monkeypatch.setattr(A, "Runner", lambda drv, ret: built.append(1) or object())
     monkeypatch.setattr(A, "Retriever", lambda drv: None)
     monkeypatch.setattr(A, "Router", lambda: None)
-    monkeypatch.setattr(A, "generator", lambda name: None)
+    monkeypatch.setattr(A, "generator", lambda name=None: None)
     monkeypatch.setattr(A, "published_dates", lambda: {})
     for _ in range(3):
         svc._ready()
@@ -176,3 +176,16 @@ def test_aggregate_branch_notes_second_count_from_its_own_query():
     r = _aggregate_runner({"status": "ok", "rows": [], "conditions": cond, "notes": [], "subsets": [sub]})
     res, _ = r.run_branch("aggregate", {"as_of": "2026-01-15"}, "q", {"question": "q"}, 5)
     assert any(n.startswith("하위 집계 '그중 2025년 발생'") and "0건" in n for n in res.notes)
+
+
+def test_judge_parse_and_usage_counts_cache_hits():
+    from app.answer.generate import Usage
+    from app.answer.judge import parse
+    assert parse('설명 {"correct": "partial", "fatal": ["다른 사고와 섞기", 3], "note": "x"}')["fatal"] == ["다른 사고와 섞기"]
+    assert parse('{"correct": "maybe"}')["correct"] == "wrong" and parse("깨짐")["parse_error"]
+    u = Usage()
+    u.add({"input": 100, "cached": 20, "output": 10}, 1.0)
+    u.hit({"usage": {"input": 50, "output": 5}, "seconds": 2.0})
+    u.hit({"raw": "codex 캐시라 토큰 없음"})
+    t = u.snapshot()
+    assert (t["calls"], t["input"], t["all_calls"], t["all_input"], t["all_seconds"]) == (1, 100, 2, 150, 3.0)
