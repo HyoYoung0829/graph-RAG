@@ -1752,6 +1752,30 @@
        }
       ],
       "title": "Note"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title",
+      "description": "평가 이름(쉬운 말)"
+     },
+     "purpose": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Purpose",
+      "description": "이 평가로 무엇을 알고 싶었는지(쉬운 말)"
      }
     },
     "type": "object",

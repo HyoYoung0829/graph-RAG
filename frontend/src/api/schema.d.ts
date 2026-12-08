@@ -556,6 +556,16 @@ export interface components {
             judged: boolean;
             /** Note */
             note: string | null;
+            /**
+             * Title
+             * @description 평가 이름(쉬운 말)
+             */
+            title?: string | null;
+            /**
+             * Purpose
+             * @description 이 평가로 무엇을 알고 싶었는지(쉬운 말)
+             */
+            purpose?: string | null;
         };
         /** EvaluationRunDetail */
         EvaluationRunDetail: {

@@ -28,8 +28,9 @@ import {
   type Verdict,
 } from "./evaluation-model";
 
-function runLabel(run: EvaluationRun) {
-  return `${run.date ?? "날짜 없음"} · ${run.methods.join(" / ")}${run.judged ? " · 채점됨" : ""}`;
+function runLabel(run: EvaluationRun, latest: boolean) {
+  const name = run.title ?? run.methods.join(" / ");
+  return `${run.date ?? "날짜 없음"} · ${name}${latest ? " (최신)" : ""}${run.judged ? "" : " · 채점 없음"}`;
 }
 
 function formatScore(score: number) {
@@ -464,8 +465,8 @@ export function EvaluationView() {
   const params = useSearchParams();
   const runs = useResource("eval-runs", (signal) => unwrap(api.GET("/api/evaluation/runs", { signal })));
   const list = runs.resource.status === "ready" ? runs.resource.data : [];
-  // 기본은 채점된 가장 최근 결과다.
-  const runId = params.get("run") ?? list.find((run) => run.judged)?.run_id ?? list[0]?.run_id ?? null;
+  // 목록은 최근 것부터 온다. 기본은 맨 위(가장 최근) 결과다.
+  const runId = params.get("run") ?? list[0]?.run_id ?? null;
   const detail = useResource(runId ? `eval-run|${runId}` : null, (signal) =>
     unwrap(api.GET("/api/evaluation/runs/{run_id}", { params: { path: { run_id: runId! } }, signal })),
   );
@@ -482,7 +483,7 @@ export function EvaluationView() {
           label="평가 결과"
           allLabel="결과를 고르세요"
           value={runId ?? undefined}
-          options={list.map((run) => ({ value: run.run_id, label: runLabel(run) }))}
+          options={list.map((run, i) => ({ value: run.run_id, label: runLabel(run, i === 0) }))}
           onChange={(value) => value && router.replace(`${pathname}?run=${encodeURIComponent(value)}`, { scroll: false })}
           className="min-w-0 max-w-full sm:min-w-[18rem]"
         />
@@ -498,6 +499,16 @@ export function EvaluationView() {
           </details>
         )}
       </section>
+
+      {current?.purpose && (
+        <section aria-labelledby="purpose-heading" className="rounded-2xl bg-action-soft/50 px-5 py-4 ring-1 ring-action/20">
+          <h2 id="purpose-heading" className="text-xs font-semibold text-ink-subtle">
+            이 평가의 목적
+          </h2>
+          {current.title && <p className="mt-1 text-[0.9375rem] font-bold">{current.title}</p>}
+          <p className="mt-1 text-sm leading-6 text-ink-muted">{current.purpose}</p>
+        </section>
+      )}
 
       {detail.resource.status === "loading" && <p role="status" className="text-sm text-ink-muted">결과를 불러오는 중…</p>}
       {detail.resource.status === "error" && <StateMessage tone="error" title="결과를 불러오지 못했습니다" onRetry={detail.retry}>{detail.resource.message}</StateMessage>}
