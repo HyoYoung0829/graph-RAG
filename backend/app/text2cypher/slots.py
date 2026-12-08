@@ -238,7 +238,7 @@ def unmatched_note(miss: dict[str, list]) -> str:
             "(그 이름을 빼고 나머지나 전체로 세지 않음)")
 
 
-CARRY_VERSION = "slots-v7"   # v7: 권고가 나온 사고 조건(recommendation_required), "각각" 두 집합의 짜임 바로잡기
+CARRY_VERSION = "slots-v8"   # v8: 별개 집합이 대상마다 붙인 사고 종류·화물 조건을 이어받음(inherit_common). v7: 권고가 나온 사고 조건(recommendation_required), "각각" 두 집합의 짜임 바로잡기
                              # (promote_separate·structure_issue), 용어집에 '탈선·충돌'·"N년 이후" 규칙.
                              # v6: 이름 일부만 찾아도 조회 안 함, 한 질문의 둘째 수를 subsets로 따로 셈, 사고·보고서
                              # 집합에도 긴급권고 조건을 걺, 권고 결과에 사고 ID를 실음. v5: 보고서 번호·긴급·최종만 조건도 넘기고, 화물 아님(False)을 남김. v4: 앞 질문의 조건 + 기준 이어받기
@@ -338,6 +338,60 @@ def structure_issue(c: dict, question: str) -> str | None:
     return " / ".join(issues) or None
 
 
+def _names(cond: dict | None) -> list[str]:
+    names = [str(v) for k in NAMED for v in (cond or {}).get(k) or []]
+    return names + [n.split()[-1] for n in names if " " in n]   # '한국철도공사 경부선' → '경부선'
+
+
+def _before(question: str, word: str, first: dict) -> bool:
+    """조건 말이 첫째 집합의 이름보다 앞에 있으면("충돌 사고 가운데 대구역과 서울역은") 두 이름에 함께 걸린다."""
+    pos = [question.find(n) for n in _names(first) if n and n in question]
+    return bool(pos) and 0 <= question.find(word) < min(pos)
+
+
+def _after(question: str, word: str, sub: dict) -> bool:
+    """조건 말이 둘째 집합의 이름(노선·장소 등) 뒤에 나오면 두 이름에 함께 걸린 말이다("중앙선과 경부선에서 난 탈선 사고").
+    "경부선 탈선 사고와 호남선 사고"처럼 둘째 이름 앞에만 있으면 첫째에만 걸린다."""
+    pos = [question.find(n) for n in _names(sub.get("raw")) if n and n in question]
+    return bool(pos) and question.rfind(word) > max(pos)
+
+
+def inherit_common(c: dict, question: str) -> tuple[dict, list[str]]:
+    """slots-v8: 별개 집합(within: false)이 첫째와 함께 쓰는 사고 종류·화물 조건을 빠뜨리면 잇는다.
+
+    hold3-04("중앙선 탈선 사고와 호남선 탈선 사고를 따로따로")에서 둘째 집합에 노선만 적고 '탈선'을 빠뜨려 호남선 사고
+    전체를 셌다. 질문이 그 조건 말을 두 번 이상 쓰거나(대상마다 붙임) 둘째 집합의 이름 뒤에 쓰면("중앙선과 경부선에서
+    난 탈선 사고", hold4-01) 두 집합이 함께 쓰는 조건으로 본다. "경부선 탈선 사고와 호남선 사고 전체"처럼 둘째 이름
+    앞에만 있거나, 둘째가 자기 사고 종류를 따로 가지면("탈선 사고와 충돌 사고") 건드리지 않는다.
+    """
+    notes = []
+    subs = []
+    c = dict(c)
+    t = c.get("accident_type")
+    no_freight = re.search(r"여객|화물(열차)?(이|가)? ?아닌|화물(열차)? ?(외|제외)", question)
+    for s in c.get("subsets") or []:
+        cond = dict(s["cond"])
+        if not s["within"]:
+            for k in NAMED:   # 첫째 칸에 둘째 집합의 이름까지 넣은 경우("태백선과 영동선의 …" → 첫째 [태백선, 영동선])
+                mine = set(cond.get(k) or [])
+                if mine and len(c.get(k) or []) > len(mine) and mine <= set(c.get(k) or []):
+                    c[k] = [v for v in c[k] if v not in mine]
+                    notes.append(f"[{s['label']}] 첫째 집합에 들어간 둘째 집합의 이름({', '.join(sorted(mine))})을 첫째에서 뺌")
+            if t and not cond.get("accident_type") and all(
+                    question.count(x) >= 2 or _after(question, x, s) or _before(question, x, c) for x in t.split("·")):
+                cond["accident_type"] = t
+                notes.append(f"[{s['label']}] 질문이 사고 종류 '{t}'를 두 대상에 함께 걸어 별개 집합에도 이어받음")
+            if c.get("freight") is True and cond.get("freight") is None and (
+                    question.count("화물") >= 2 or _after(question, "화물", s) or _before(question, "화물", c)):
+                cond["freight"] = True
+                notes.append(f"[{s['label']}] 질문이 '화물'을 두 대상에 함께 걸어 별개 집합에도 이어받음")
+            if cond.get("freight") is False and not no_freight:
+                del cond["freight"]
+                notes.append(f"[{s['label']}] 질문이 화물 아닌 사고를 말하지 않아 '화물 아님' 조건을 뺌")
+        subs.append({**s, "cond": cond})
+    return ({**c, "subsets": subs} if notes else c), notes
+
+
 def check_and_retry(gen, system: str, user: str, cat: dict) -> dict:
     """slots-v3: 조건을 받아 해석·기간이 어긋나면 그 차이를 알려 주고 한 번만 다시 받는다.
     slots-v7: 질문과 조건의 짜임이 어긋나도(structure_issue) 같이 알려 한 번만 다시 받는다.
@@ -369,6 +423,14 @@ def check_and_retry(gen, system: str, user: str, cat: dict) -> dict:
             cond, notes = clean(raw2, cat)
             notes = notes + [f"조건을 다시 받음: {miss}"]
             raw, miss = raw2, problems(cond)
+    if cond:
+        before = {k: set(cond.get(k) or []) for k in NAMED}
+        cond, common = inherit_common(cond, question)
+        notes = notes + common
+        moved = {k: before[k] - set(cond.get(k) or []) for k in NAMED}
+        if any(moved.values()) and isinstance(raw, dict):   # 둘째 집합으로 옮긴 이름은 첫째의 '못 찾은 이름'이 아니다
+            raw = {**raw, **{k: [v for v in raw.get(k) or [] if v not in moved[k] and
+                                 not any(str(m).endswith(str(v)) for m in moved[k])] for k in NAMED if moved[k]}}
     return {"raw": raw, "cond": cond, "notes": notes, "retried": retried, "mismatch": miss, "seconds": seconds}
 
 

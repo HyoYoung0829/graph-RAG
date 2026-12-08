@@ -329,3 +329,33 @@ def test_check_and_retry_asks_again_on_structure_issue():
         slots._call = orig
     assert r["retried"] and r["mismatch"] is None and len(seen) == 2 and "복합 값" in seen[1]
     assert r["cond"]["accident_type"] == "탈선" and r["cond"]["subsets"][0]["cond"]["accident_type"] == "충돌"
+
+
+def test_inherit_common_type_for_separate_sets():
+    from app.text2cypher.slots import inherit_common
+    sub = lambda line, **cond: {"label": line, "within": False, "cond": {"lines": ["한국철도공사 " + line], **cond}, "raw": {"lines": ["한국철도공사 " + line]}}
+    c = {"accident_type": "탈선", "lines": ["중앙선"], "subsets": [sub("경부선")]}
+    got, _ = inherit_common(c, "중앙선과 경부선에서 난 탈선 사고는 각각 몇 건인가요?")
+    assert got["subsets"][0]["cond"]["accident_type"] == "탈선"
+    got, _ = inherit_common({**c, "subsets": [sub("호남선")]}, "중앙선 탈선 사고와 호남선 탈선 사고를 따로따로")
+    assert got["subsets"][0]["cond"]["accident_type"] == "탈선"
+    got, _ = inherit_common({**c, "subsets": [sub("호남선")]}, "중앙선 탈선 사고와 호남선 사고 전체는 각각 몇 건")
+    assert "accident_type" not in got["subsets"][0]["cond"]
+    got, _ = inherit_common({**c, "subsets": [sub("호남선", accident_type="충돌")]}, "중앙선 탈선과 호남선 충돌 사고는 각각")
+    assert got["subsets"][0]["cond"]["accident_type"] == "충돌"
+
+
+def test_inherit_common_fixes_first_set_and_freight():
+    from app.text2cypher.slots import inherit_common
+    sub = lambda key, name, **cond: {"label": name, "within": False, "cond": {key: [name], **cond}, "raw": {key: [name], **cond}}
+    c = {"freight": True, "lines": ["한국철도공사 태백선", "한국철도공사 영동선"], "subsets": [sub("lines", "한국철도공사 영동선", freight=True)]}
+    got, _ = inherit_common(c, "태백선과 영동선의 화물열차 사고는 각각 몇 건인가요?")
+    assert got["lines"] == ["한국철도공사 태백선"]
+    c = {"accident_type": "충돌", "places": ["대구역"], "subsets": [sub("places", "서울역")]}
+    got, _ = inherit_common(c, "충돌 사고 가운데 대구역과 서울역에서 난 것은 각각 몇 건이에요?")
+    assert got["subsets"][0]["cond"]["accident_type"] == "충돌"
+    c = {"freight": True, "lines": ["한국철도공사 영동선"], "subsets": [sub("lines", "한국철도공사 동해남부선", freight=False)]}
+    got, _ = inherit_common(c, "영동선에서 난 화물열차 사고 건수와, 동해남부선에서 난 사고 전체 건수를 알려 주세요.")
+    assert "freight" not in got["subsets"][0]["cond"]
+    got, _ = inherit_common(c, "영동선 화물열차 사고와 동해남부선 여객열차 사고는 각각")
+    assert got["subsets"][0]["cond"]["freight"] is False
