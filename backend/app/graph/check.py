@@ -85,6 +85,68 @@ def gold_check(ext: dict) -> list[str]:
     return out
 
 
+def _nospace(t: str) -> str:
+    return "".join((t or "").split())
+
+
+def graph_gold_check(drv) -> list[str]:
+    """정답 표본을 적재된 그래프(권고 보정 rec_fixes 적용 뒤)와 대조한다(2026-12-08).
+
+    gold_check는 추출 결과를 보므로 적재 때 고친 것(번호 채우기·나누기·긴급권고 추가)이 빠진다. 여기서는 권고를
+    수신기관 + 정답 핵심어(원문 그대로의 짧은 구절)로, 원인을 종류 + 핵심어로 찾고 권고→원인(ADDRESSES)을 잰다.
+    애매 연결은 맞음에도 틀림에도 세지 않는다.
+    """
+    gold = json.loads(GOLD.read_text(encoding="utf-8"))["reports"]
+    tot = {"rec": [0, 0], "cause": [0, 0], "link": [0, 0, 0]}   # 맞음, 정답 수 (연결은 + 그래프 연결 수)
+    out = []
+    with drv.session() as s:
+        for b, g in gold.items():
+            recs = s.run("""MATCH (:Report {report_id: $b})-[:ISSUED]->(x:Recommendation)
+                            OPTIONAL MATCH (x)-[:TO]->(o)
+                            RETURN x.rec_id AS id, x.text + ' ' + reduce(a = '', p IN coalesce(x.parts, []) | a + ' ' + p) AS text,
+                                   collect(o.name) AS to""", b=b).data()
+            causes = s.run("MATCH (:Report {report_id: $b})-[:FOUND_CAUSE]->(c) RETURN c.cause_id AS id, c.kind AS kind, c.text AS text",
+                           b=b).data()
+            links = {(r["r"], r["c"]) for r in s.run("""MATCH (:Report {report_id: $b})-[:ISSUED]->(x)-[:ADDRESSES]->(c)
+                                                        RETURN x.rec_id AS r, c.cause_id AS c""", b=b)}
+
+            def find_rec(gr):
+                k = _nospace(gr["key"])
+                return next((r["id"] for r in recs if k in _nospace(r["text"])
+                             and orgs.normalize(gr["recipient"])[0] in r["to"]), None)
+
+            def gold_rec(ref):
+                num, _, org = ref.partition("|")
+                return next((gr for gr in g["recommendations"] if gr["number"] == num
+                             and (not org or gr["recipient"] == org)), None)
+
+            def find_cause(key):
+                k = _nospace(key)
+                return next((c["id"] for c in causes if k in _nospace(c["text"])), None)
+
+            rh = sum(1 for gr in g["recommendations"] if find_rec(gr))
+            ch = sum(1 for gc in g["causes"] if (cid := find_cause(gc["key"]))
+                     and next(c["kind"] for c in causes if c["id"] == cid) == gc["kind"])
+
+            def pair(l):
+                gr = gold_rec(l[0])
+                return (find_rec(gr) if gr else None, find_cause(l[1]))
+            want = {pair(l) for l in g["links"]}
+            amb = {pair(l) for l in g.get("ambiguous_links", [])}
+            hit = len({p for p in want if None not in p} & links)
+            judged = links - amb
+            tot["rec"][0] += rh; tot["rec"][1] += len(g["recommendations"])
+            tot["cause"][0] += ch; tot["cause"][1] += len(g["causes"])
+            tot["link"][0] += hit; tot["link"][1] += len(g["links"]); tot["link"][2] += len(judged)
+            out.append(f"  {b}: 권고 {rh}/{len(g['recommendations'])} (그래프 {len(recs)}), 원인 {ch}/{len(g['causes'])} "
+                       f"(그래프 {len(causes)}), 연결 {hit}/{len(g['links'])} (그래프 연결 중 애매 제외 {len(judged)}, 표본 밖 {len(judged) - hit})")
+    p = tot["link"][0] / tot["link"][2] if tot["link"][2] else 0
+    r = tot["link"][0] / tot["link"][1] if tot["link"][1] else 0
+    out.insert(0, f"정답 표본 {len(gold)}건 ↔ 그래프: 권고 {tot['rec'][0]}/{tot['rec'][1]}, 원인 {tot['cause'][0]}/{tot['cause'][1]}, "
+                  f"연결 재현율 {r:.2f} ({tot['link'][0]}/{tot['link'][1]}), 정밀도 {p:.2f} ({tot['link'][0]}/{tot['link'][2]})")
+    return out
+
+
 def recipient_check(ext: dict) -> list[str]:
     """표본 조사 때 사람이 확인한 수신기관(일부만 확인한 칸 포함)이 추출된 수신기관에 모두 있는가."""
     out, ok, n = [], 0, 0
@@ -228,7 +290,7 @@ def main() -> None:
     ext = _load_extract()
     drv = driver()
     try:
-        for block in (coverage(ext, drv), date_check(drv), gold_check(ext), recipient_check(ext), count_check(drv),
+        for block in (coverage(ext, drv), date_check(drv), gold_check(ext), graph_gold_check(drv), recipient_check(ext), count_check(drv),
                       facts_check(drv)):
             print("\n".join(block), end="\n\n")
     finally:
