@@ -331,6 +331,8 @@ class EvaluationRun(BaseModel):
     route_version: str | None
     judged: bool
     note: str | None
+    title: str | None = Field(None, description="평가 이름(쉬운 말)")
+    purpose: str | None = Field(None, description="이 평가로 무엇을 알고 싶었는지(쉬운 말)")
 
 
 class Judgement(BaseModel):
