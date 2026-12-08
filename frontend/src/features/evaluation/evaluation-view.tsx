@@ -13,6 +13,7 @@ import { StateMessage } from "@/components/ui/state-message";
 import { useResource } from "@/components/use-resource";
 import { ANSWERABILITY_NAME, answerabilityName, branchName, formatDate } from "@/domain/labels";
 
+import { DecisionsSection } from "./decisions-view";
 import {
   VERDICTS,
   buildMatrix,
@@ -612,34 +613,34 @@ export function EvaluationView() {
 
   const current = list.find((run) => run.run_id === runId);
   return (
-    <div className="space-y-6">
-      <section aria-label="결과 고르기" className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl bg-surface px-5 py-3.5 text-sm shadow-[var(--shadow-card)] ring-1 ring-line">
-        <FilterSelect
-          label="평가 결과"
-          allLabel="결과를 고르세요"
-          value={runId ?? undefined}
-          options={list.map((run) => ({ value: run.run_id, label: runLabel(run) }))}
-          onChange={(value) => value && router.replace(`${pathname}?run=${encodeURIComponent(value)}`, { scroll: false })}
-          className="min-w-0 max-w-full sm:min-w-[18rem]"
-        />
-        {current && (
-          <details className="ml-auto text-xs">
-            <summary className="cursor-pointer font-semibold text-action">비교 조건</summary>
-            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-ink-muted">
-              <span className="font-mono">{current.run_id}</span>
-              {current.prompt_version && <span>답 프롬프트 {current.prompt_version}</span>}
-              {current.route_version && <span>라우팅 {current.route_version}</span>}
-              {current.note && <span>{current.note}</span>}
-            </p>
-          </details>
+    <div className="space-y-10">
+      <DecisionsSection />
+      <section aria-labelledby="final-heading" className="space-y-6">
+        <div>
+          <h2 id="final-heading" className="text-lg font-bold tracking-[-0.02em]">
+            마지막 비교: 일반 RAG와 그래프 RAG
+          </h2>
+          <p className="mt-1 text-sm leading-6 text-ink-muted">위의 선택을 모두 모은 그래프 RAG를, 처음 보는 질문으로 일반 RAG와 견줬습니다.</p>
+        </div>
+        {list.length > 1 && (
+          <section aria-label="결과 고르기" className="rounded-2xl bg-surface px-5 py-3.5 text-sm shadow-[var(--shadow-card)] ring-1 ring-line">
+            <FilterSelect
+              label="평가 결과"
+              allLabel="결과를 고르세요"
+              value={runId ?? undefined}
+              options={list.map((run) => ({ value: run.run_id, label: runLabel(run) }))}
+              onChange={(value) => value && router.replace(`${pathname}?run=${encodeURIComponent(value)}`, { scroll: false })}
+              className="min-w-0 max-w-full sm:min-w-[18rem]"
+            />
+          </section>
         )}
-      </section>
 
       {current?.design && <DesignCard title={current.title} design={current.design} />}
 
       {detail.resource.status === "loading" && <p role="status" className="text-sm text-ink-muted">결과를 불러오는 중…</p>}
       {detail.resource.status === "error" && <StateMessage tone="error" title="결과를 불러오지 못했습니다" onRetry={detail.retry}>{detail.resource.message}</StateMessage>}
       {detail.resource.status === "ready" && <RunResult key={runId} detail={detail.resource.data} />}
+      </section>
     </div>
   );
 }

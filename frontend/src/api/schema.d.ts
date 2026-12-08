@@ -245,6 +245,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/evaluation/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Decisions */
+        get: operations["list_decisions_api_evaluation_decisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/evaluation/runs": {
         parameters: {
             query?: never;
@@ -494,6 +511,89 @@ export interface components {
              * @description 마우스를 올리면 보여 줄 뜻 설명
              */
             detail: string;
+        };
+        /**
+         * Decision
+         * @description 개발 단계의 갈림길 하나: 무엇을 두고 고민했고, 무엇으로 시험했고, 결과로 무엇을 골랐나.
+         */
+        Decision: {
+            /** Id */
+            id: string;
+            /**
+             * Stage
+             * @description 개발 단계 이름
+             */
+            stage: string;
+            /**
+             * Title
+             * @description 갈림길을 질문 꼴로
+             */
+            title: string;
+            /**
+             * Why
+             * @description 왜 이 갈림길이 생겼나
+             */
+            why: string;
+            /**
+             * Test
+             * @description 어떻게 시험했나
+             */
+            test: string;
+            /**
+             * Metric
+             * @description 막대가 보이는 값의 뜻
+             */
+            metric: string;
+            /**
+             * Lower Is Better
+             * @default false
+             */
+            lower_is_better: boolean;
+            /**
+             * Scale Max
+             * @description 막대 축의 최댓값
+             */
+            scale_max: number;
+            /** Options */
+            options: components["schemas"]["DecisionOption"][];
+            /**
+             * Conclusion
+             * @description 그래서 무엇을 골랐나
+             */
+            conclusion: string;
+            /**
+             * Doc
+             * @description 자세한 기록(저장소 경로)
+             */
+            doc: string;
+        };
+        /** DecisionOption */
+        DecisionOption: {
+            /**
+             * Name
+             * @description 선택지 이름
+             */
+            name: string;
+            /**
+             * Value
+             * @description 막대 길이에 쓰는 값
+             */
+            value: number;
+            /**
+             * Display
+             * @description 화면에 쓰는 값(단위 포함)
+             */
+            display: string;
+            /**
+             * Chosen
+             * @description 이 선택지를 골랐나
+             */
+            chosen: boolean;
+            /**
+             * Note
+             * @description 한 줄 설명(왜 골랐나·왜 안 골랐나)
+             */
+            note: string;
         };
         /** DesignItem */
         DesignItem: {
@@ -1615,6 +1715,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_decisions_api_evaluation_decisions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"][];
                 };
             };
         };

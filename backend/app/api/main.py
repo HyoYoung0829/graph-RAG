@@ -15,7 +15,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from ..ingest.stages.load import driver
-from . import evaluation, graph, pdf, repo
+from . import decisions, evaluation, graph, pdf, repo
 from . import schemas as S
 from .ask import AskService
 
@@ -206,6 +206,11 @@ def ask(req: S.AskRequest):
 
 
 # --- 평가 ---
+
+@app.get("/api/evaluation/decisions", response_model=list[S.Decision])
+def list_decisions():
+    return decisions.decisions()
+
 
 @app.get("/api/evaluation/runs", response_model=list[S.EvaluationRun])
 def list_runs():

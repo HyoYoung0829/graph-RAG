@@ -31,7 +31,7 @@ JUDGE_VERSION = "judge-v1"
 REAL = ROOT / "evaluation/datasets/rail_scenario_final.jsonl"
 SYNTH = ROOT / "evaluation/datasets/rail_scenario_final_synthetic_v1.jsonl"
 TYPESET = ROOT / "evaluation/datasets/rail_typeset_v1.jsonl"   # 유형별 평가(config.dataset이 이 이름일 때)
-TYPESETS = {p.name: p for p in (TYPESET, ROOT / "evaluation/datasets/rail_typeset_new.jsonl")}
+TYPESETS = {p.name: p for p in (TYPESET, ROOT / "evaluation/datasets/rail_typeset_new.jsonl", ROOT / "evaluation/datasets/rail_typeset_new2.jsonl")}
 CACHE = ROOT / "data/processed/judge_cache"
 
 SYSTEM = """너는 철도사고 조사 자료 질의응답 시스템의 답을 채점하는 사람이다. 시스템 내부는 모른다.

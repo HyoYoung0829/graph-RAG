@@ -1063,6 +1063,28 @@
     }
    }
   },
+  "/api/evaluation/decisions": {
+   "get": {
+    "summary": "List Decisions",
+    "operationId": "list_decisions_api_evaluation_decisions_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Decision"
+         },
+         "type": "array",
+         "title": "Response List Decisions Api Evaluation Decisions Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/evaluation/runs": {
    "get": {
     "summary": "List Runs",
@@ -1558,6 +1580,119 @@
      "detail"
     ],
     "title": "ClaimTag"
+   },
+   "Decision": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "stage": {
+      "type": "string",
+      "title": "Stage",
+      "description": "개발 단계 이름"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title",
+      "description": "갈림길을 질문 꼴로"
+     },
+     "why": {
+      "type": "string",
+      "title": "Why",
+      "description": "왜 이 갈림길이 생겼나"
+     },
+     "test": {
+      "type": "string",
+      "title": "Test",
+      "description": "어떻게 시험했나"
+     },
+     "metric": {
+      "type": "string",
+      "title": "Metric",
+      "description": "막대가 보이는 값의 뜻"
+     },
+     "lower_is_better": {
+      "type": "boolean",
+      "title": "Lower Is Better",
+      "default": false
+     },
+     "scale_max": {
+      "type": "number",
+      "title": "Scale Max",
+      "description": "막대 축의 최댓값"
+     },
+     "options": {
+      "items": {
+       "$ref": "#/components/schemas/DecisionOption"
+      },
+      "type": "array",
+      "title": "Options"
+     },
+     "conclusion": {
+      "type": "string",
+      "title": "Conclusion",
+      "description": "그래서 무엇을 골랐나"
+     },
+     "doc": {
+      "type": "string",
+      "title": "Doc",
+      "description": "자세한 기록(저장소 경로)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "stage",
+     "title",
+     "why",
+     "test",
+     "metric",
+     "scale_max",
+     "options",
+     "conclusion",
+     "doc"
+    ],
+    "title": "Decision",
+    "description": "개발 단계의 갈림길 하나: 무엇을 두고 고민했고, 무엇으로 시험했고, 결과로 무엇을 골랐나."
+   },
+   "DecisionOption": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "선택지 이름"
+     },
+     "value": {
+      "type": "number",
+      "title": "Value",
+      "description": "막대 길이에 쓰는 값"
+     },
+     "display": {
+      "type": "string",
+      "title": "Display",
+      "description": "화면에 쓰는 값(단위 포함)"
+     },
+     "chosen": {
+      "type": "boolean",
+      "title": "Chosen",
+      "description": "이 선택지를 골랐나"
+     },
+     "note": {
+      "type": "string",
+      "title": "Note",
+      "description": "한 줄 설명(왜 골랐나·왜 안 골랐나)"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "value",
+     "display",
+     "chosen",
+     "note"
+    ],
+    "title": "DecisionOption"
    },
    "DesignItem": {
     "properties": {

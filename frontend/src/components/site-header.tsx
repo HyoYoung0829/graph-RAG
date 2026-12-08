@@ -27,7 +27,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   },
   {
     label: "실험",
-    items: [{ href: "/evaluation", label: "검색 품질 평가", icon: ClipboardCheck, match: (path) => path.startsWith("/evaluation") }],
+    items: [{ href: "/evaluation", label: "기술 선택과 평가", icon: ClipboardCheck, match: (path) => path.startsWith("/evaluation") }],
   },
 ];
 

@@ -35,6 +35,7 @@ export type GraphNode = Schemas["GraphNode"];
 export type GraphEdge = Schemas["GraphEdge"];
 export type AskRequest = Schemas["AskRequest"];
 export type AskResponse = Schemas["AskResponse"];
+export type Decision = Schemas["Decision"];
 export type Evidence = Schemas["Evidence"];
 export type Claim = Schemas["Claim"];
 export type ClaimTag = Schemas["ClaimTag"];
