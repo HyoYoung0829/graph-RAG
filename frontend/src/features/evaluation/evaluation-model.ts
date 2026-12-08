@@ -1,7 +1,7 @@
 // 평가 탭의 계산. 화면 없이 테스트할 수 있게 컴포넌트와 나눈다.
 
 type Judgement = { correct: "correct" | "partial" | "wrong"; fatal: string[]; note: string; score: number };
-type CaseLike = { method: string; question_id: string; question: string; answerability: string; judgement: Judgement | null };
+type CaseLike = { method: string; question_id: string; question: string; answerability: string; split?: string | null; judgement: Judgement | null };
 type SummaryLike = { method: string; score: number; judged: number; fatal: number };
 
 /** 같은 답도 판정 회차에 따라 이만큼 흔들린다(docs/ROADMAP.md 8단계 기록). */
@@ -19,17 +19,24 @@ export function verdictOf(item: { judgement: Judgement | null }): Verdict {
   return j.correct;
 }
 
-/** 질문 ID 앞부분(s1-3 → s1). 형식이 다르면 '기타'. */
+/** 질문 ID 앞부분(s1-3 → s1, mh-04 → mh). 형식이 다르면 '기타'. */
 export function scenarioOf(questionId: string) {
-  return /^(s\d+)-/.exec(questionId)?.[1] ?? "기타";
+  return /^(s\d+|mh|gl|ag|cn)-/.exec(questionId)?.[1] ?? "기타";
 }
 
 /** 평가 세트(evaluation/datasets/rail_scenario_final_context.json)의 업무 상황. */
 export const SCENARIO_NAME: Record<string, string> = { s1: "새 사고 대응", s2: "장치 도입 검토", s3: "안전회의 준비" };
 
+/** 유형별 평가(evaluation/datasets/rail_typeset_v1.jsonl)의 네 유형. 질문 ID 앞부분이 유형이다. */
+export const TYPE_NAME: Record<string, string> = { mh: "① 여러 단계", gl: "② 전체 요약", ag: "③ 집계", cn: "④ 관계 조건" };
+
 export function scenarioName(code: string) {
+  if (TYPE_NAME[code]) return TYPE_NAME[code];
   return SCENARIO_NAME[code] ? `${code.toUpperCase()} ${SCENARIO_NAME[code]}` : code;
 }
+
+/** 유형별 평가의 나눔. dev는 보며 고친 질문, test는 처음과 마지막에만 돌린 질문이다. */
+export const PART_NAME: Record<string, string> = { dev: "개선용", test: "봉인용" };
 
 /** 점수 ÷ 채점 문항 수를 0~100 정수로. 채점 문항이 없으면 null. */
 export function percent(score: number, judged: number) {
@@ -76,6 +83,8 @@ export type MatrixRow<C extends CaseLike> = {
   question: string;
   scenario: string;
   answerability: string;
+  /** 유형별 평가의 나눔(dev·test). 다른 평가는 null. */
+  part: string | null;
   cells: Record<string, C | undefined>;
   /** 채점된 방식끼리 판정이 다르다. */
   split: boolean;
@@ -92,6 +101,7 @@ export function buildMatrix<C extends CaseLike>(cases: C[]): MatrixRow<C>[] {
         question: item.question,
         scenario: scenarioOf(item.question_id),
         answerability: item.answerability,
+        part: item.split ?? null,
         cells: {},
         split: false,
       };
@@ -110,13 +120,36 @@ export function buildMatrix<C extends CaseLike>(cases: C[]): MatrixRow<C>[] {
   return [...rows.values()];
 }
 
-export type MatrixFilter = { scenario: string | null; answerability: string | null; splitOnly: boolean };
+export type MatrixFilter = { scenario: string | null; answerability: string | null; splitOnly: boolean; part?: string | null };
 
 export function filterRows<C extends CaseLike>(rows: MatrixRow<C>[], filter: MatrixFilter) {
   return rows.filter(
     (row) =>
       (!filter.scenario || row.scenario === filter.scenario) &&
+      (!filter.part || row.part === filter.part) &&
       (!filter.answerability || row.answerability === filter.answerability) &&
       (!filter.splitOnly || row.split),
   );
+}
+
+export type GroupScore = { group: string; total: number; scores: Record<string, { score: number; judged: number }> };
+
+/** 묶음(시나리오·유형) × 방식 점수. 점수 규칙은 방식별 요약과 같다(치명이면 0). 채점 안 된 칸은 세지 않는다. */
+export function groupScores<C extends CaseLike>(rows: MatrixRow<C>[], methods: string[]): GroupScore[] {
+  const out = new Map<string, GroupScore>();
+  for (const row of rows) {
+    let g = out.get(row.scenario);
+    if (!g) {
+      g = { group: row.scenario, total: 0, scores: Object.fromEntries(methods.map((m) => [m, { score: 0, judged: 0 }])) };
+      out.set(row.scenario, g);
+    }
+    g.total += 1;
+    for (const m of methods) {
+      const c = row.cells[m];
+      if (!c?.judgement || !g.scores[m]) continue;
+      g.scores[m].score += c.judgement.score;
+      g.scores[m].judged += 1;
+    }
+  }
+  return [...out.values()];
 }

@@ -18,9 +18,11 @@ import {
   VERDICTS,
   buildMatrix,
   filterRows,
+  groupScores,
   leadOverNoise,
   methodStats,
   noisePoints,
+  PART_NAME,
   scenarioName,
   verdictOf,
   type MatrixRow,
@@ -110,6 +112,70 @@ function MethodCard({ stat }: { stat: MethodStat }) {
 /* ───────── 방식 비교 막대 ───────── */
 
 const TICKS = [0, 25, 50, 75, 100];
+
+/** 묶음(업무 상황·유형) × 방식 점수. 유형별 평가는 개선용·봉인용을 나눠 볼 수 있고, 처음에는 봉인용을 보인다. */
+function GroupTable({ rows, methods }: { rows: MatrixRow<EvaluationCase>[]; methods: string[] }) {
+  const parts = useMemo(() => [...new Set(rows.map((r) => r.part).filter((p): p is string => !!p))].sort(), [rows]);
+  const [part, setPart] = useState<string>(parts.includes("test") ? "test" : "all");
+  const shown = part === "all" ? rows : rows.filter((r) => r.part === part);
+  const groups = groupScores(shown, methods);
+  if (groups.length < 2) return null;
+  const totals = Object.fromEntries(
+    methods.map((m) => [m, groups.reduce((a, g) => ({ score: a.score + g.scores[m].score, judged: a.judged + g.scores[m].judged }), { score: 0, judged: 0 })]),
+  );
+  return (
+    <div className="rounded-2xl bg-surface px-5 py-4 shadow-[var(--shadow-card)] ring-1 ring-line">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <h3 className="text-sm font-bold">묶음별 점수</h3>
+        {parts.length > 1 && (
+          <SegmentedControl
+            legend="나눔"
+            size="sm"
+            value={part}
+            onChange={setPart}
+            options={[...parts.map((p) => ({ value: p, label: PART_NAME[p] ?? p })), { value: "all", label: "전체" }]}
+          />
+        )}
+      </div>
+      {parts.includes("test") && (
+        <p className="mt-2 text-xs leading-5 text-ink-subtle">
+          개선용은 결과를 보며 고친 질문이라 점수가 높게 나오기 쉽습니다. 고친 효과는 보지 않고 둔 봉인용으로 읽습니다.
+        </p>
+      )}
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[28rem] border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-line text-left text-xs text-ink-subtle">
+              <th scope="col" className="py-2 pr-3 font-medium">묶음</th>
+              {methods.map((m) => (
+                <th key={m} scope="col" className="px-3 py-2 text-right font-mono font-medium">{m}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {[...groups.map((g) => ({ key: g.group, label: scenarioName(g.group), scores: g.scores })), { key: "_total", label: "합계", scores: totals }].map((g) => {
+              const top = Math.max(...methods.map((m) => g.scores[m].score));
+              return (
+                <tr key={g.key} className={cn("border-b border-line last:border-0", g.key === "_total" && "font-semibold")}>
+                  <th scope="row" className="py-2 pr-3 text-left font-medium">{g.label}</th>
+                  {methods.map((m) => {
+                    const c = g.scores[m];
+                    return (
+                      <td key={m} className={cn("px-3 py-2 text-right tabular", methods.length > 1 && c.score === top && c.judged > 0 ? "text-action" : "text-ink-muted")}>
+                        {formatScore(c.score)}
+                        <span className="text-ink-subtle"> / {c.judged}</span>
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 
 function CompareBars({ stats }: { stats: MethodStat[] }) {
   const lead = leadOverNoise(stats);
@@ -230,6 +296,7 @@ function Matrix({ detail, methods }: { detail: EvaluationRunDetail; methods: str
   const [scenario, setScenario] = useState<string>("all");
   const [answerability, setAnswerability] = useState<string | null>(null);
   const [splitOnly, setSplitOnly] = useState(false);
+  const [part, setPart] = useState<string>("all");
   const [selected, setSelected] = useState<Selected>(null);
   const [openQuestions, setOpenQuestions] = useState<Set<string>>(() => new Set());
 
@@ -237,7 +304,13 @@ function Matrix({ detail, methods }: { detail: EvaluationRunDetail; methods: str
   const grades = useMemo(() => [...new Set(rows.map((r) => r.answerability))].sort(), [rows]);
   const splitCount = rows.filter((r) => r.split).length;
   const canSplit = methods.length > 1 && detail.summary.length > 0;
-  const visible = filterRows(rows, { scenario: scenario === "all" ? null : scenario, answerability, splitOnly: canSplit && splitOnly });
+  const parts = useMemo(() => [...new Set(rows.map((r) => r.part).filter((p): p is string => !!p))].sort(), [rows]);
+  const visible = filterRows(rows, {
+    scenario: scenario === "all" ? null : scenario,
+    answerability,
+    splitOnly: canSplit && splitOnly,
+    part: part === "all" ? null : part,
+  });
 
   const toggleQuestion = (id: string) =>
     setOpenQuestions((prev) => {
@@ -251,12 +324,21 @@ function Matrix({ detail, methods }: { detail: EvaluationRunDetail; methods: str
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-x-5 gap-y-3 rounded-2xl bg-surface px-5 py-3.5 shadow-[var(--shadow-card)] ring-1 ring-line">
         <SegmentedControl
-          legend="시나리오"
+          legend="질문 묶음"
           size="sm"
           value={scenario}
           onChange={setScenario}
           options={[{ value: "all", label: "전체" }, ...scenarios.map((s) => ({ value: s, label: scenarioName(s) }))]}
         />
+        {parts.length > 1 && (
+          <SegmentedControl
+            legend="나눔"
+            size="sm"
+            value={part}
+            onChange={setPart}
+            options={[{ value: "all", label: "전체" }, ...parts.map((p) => ({ value: p, label: PART_NAME[p] ?? p }))]}
+          />
+        )}
         <div className="min-w-0">
           <p className="mb-1.5 text-xs font-medium text-ink-subtle">답할 수 있는 정도</p>
           <FilterSelect
@@ -437,6 +519,7 @@ function RunResult({ detail }: { detail: EvaluationRunDetail }) {
               ))}
             </div>
             {stats.length > 1 && <CompareBars stats={stats} />}
+            <GroupTable rows={rows} methods={methods} />
             <p className="text-xs leading-5 text-ink-subtle">
               퍼센트는 점수 ÷ 채점 문항 수입니다. 점수는 문항마다 정답 1, 부분 정답 0.5, 오답 0을 더한 값이며, 치명 오류가 있으면 그 문항은 0점입니다.
             </p>

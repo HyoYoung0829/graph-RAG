@@ -9,13 +9,26 @@ import json
 from pathlib import Path
 
 from ..answer.evaluate import CONTEXT, FINAL, OUT
+from ..ingest.config import ROOT
 from . import schemas as S
 
 SCORE = {"correct": 1.0, "partial": 0.5, "wrong": 0.0}
+TYPESET = ROOT / "evaluation/datasets/rail_typeset_v1.jsonl"   # 유형별 평가 질문(typeset/finalize.py). 결과 config.dataset이 이 이름이다
 JUDGES = ("gpt-6.2-sol", "gpt-6-sol", "gpt-6.1-terra")
 
 # 탭에 보일 결과. 위에서부터 최근 순. purpose는 이 평가로 무엇을 알고 싶었는지 쉬운 말로 적는다.
 RUNS: dict[str, tuple[str, str]] = {
+    "typeset_v1_final": (
+        "유형별 평가: 기존 RAG가 약한 네 유형에서 그래프가 나은가 (개선 후)",
+        "기존 RAG가 약하다고 알려진 네 유형 ① 여러 단계 연결 ② 전체 요약 ③ 집계 ④ 관계 조건으로 질문을 10개씩 만들어, "
+        "문서 조각 검색(vector)과 그래프 검색(graph_auto)을 견준다. 질문은 시스템 구조를 모르는 다른 모델이 썼다. "
+        "유형마다 6개(개선용)만 보며 고쳤고, 4개(봉인용)는 처음과 이번 두 번만 돌렸다. 고친 효과는 봉인용 점수로 읽는다.",
+    ),
+    "typeset_v1_base": (
+        "유형별 평가: 처음 점수 (개선 전)",
+        "위 유형별 평가 40문항을 고치기 전에 한 번 돌린 결과다. ② 전체 요약은 그래프 검색이 0점이었다. "
+        "집계 결과에 원인 유형별 수가 실리지 않았기 때문이다.",
+    ),
     "final_api_route": (
         "최종 비교 ① 그래프가 문서 검색보다 나은가",
         "실제 보고서와 사내 후속 문서를 모두 넣은 상태에서, 비슷한 문서 조각을 찾아 답하는 방식(vector)과 "
@@ -45,8 +58,9 @@ def _lines(path: Path) -> list[dict]:
     return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
-def _questions() -> dict[str, dict]:
-    return {r["id"]: r for r in _lines(FINAL)}
+def _questions(config: dict | None = None) -> dict[str, dict]:
+    src = TYPESET if (config or {}).get("dataset") == TYPESET.name else FINAL
+    return {r["id"]: r for r in _lines(src)}
 
 
 def _judged_path(path: Path) -> Path | None:
@@ -84,7 +98,7 @@ def run_detail(run_id: str) -> S.EvaluationRunDetail | None:
     path = OUT / f"{run_id}.jsonl"
     if run_id not in RUNS or not path.exists():
         return None
-    qs, judged = _questions(), _judged(path)
+    qs, judged = _questions(_lines(path)[0].get("config", {})), _judged(path)
     cases, summary = [], {}
     for r in _lines(path)[1:]:
         q = qs.get(r["id"], {})
@@ -99,7 +113,7 @@ def run_detail(run_id: str) -> S.EvaluationRunDetail | None:
             m.fatal += bool(jm.fatal)
         last = r["turns"][-1]
         cases.append(S.EvaluationCase(method=r["method"], question_id=r["id"], question=q.get("question", ""),
-                                      as_of=q.get("as_of", ""), answerability=q.get("answerability", ""),
+                                      as_of=q.get("as_of", ""), answerability=q.get("answerability", ""), split=q.get("split"),
                                       expected_dialogue=r.get("expected_dialogue"), branches=last.get("branches", []),
                                       first_action=r.get("first_action"), final_text=last.get("text", ""), judgement=jm))
     return S.EvaluationRunDetail(run=_run(path), summary=list(summary.values()), cases=cases)

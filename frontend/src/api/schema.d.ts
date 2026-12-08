@@ -510,6 +510,11 @@ export interface components {
              * @description A 답, B 일부 답, C 보류, D 단정 금지
              */
             answerability: string;
+            /**
+             * Split
+             * @description 유형별 평가의 나눔: dev(개선용, 보며 고침) · test(봉인용). 다른 평가는 없음
+             */
+            split?: string | null;
             /** Expected Dialogue */
             expected_dialogue: string | null;
             /** Branches */
