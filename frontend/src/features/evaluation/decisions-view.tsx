@@ -64,7 +64,7 @@ function DecisionCard({ decision }: { decision: Decision }) {
         </ul>
       </div>
 
-      <p className="mt-4 text-sm leading-6">
+      <p className="mt-4 whitespace-pre-line text-sm leading-6">
         <span className="font-bold text-action">→ 선택 </span>
         {decision.conclusion}
       </p>
