@@ -100,6 +100,31 @@ def test_evidence_guard_drops_undated_and_future_chunks():
     assert r.future_chunks("2025-06-30") == {"d2", "d3"}
 
 
+def test_hybrid_search_passes_exclusions_to_both_sources():
+    import threading
+    from app.retrieval.keyword import Hit
+    from app.route.manual import Runner
+
+    calls = []
+    class Search:
+        def __init__(self, name):
+            self.name = name
+
+        def search(self, query, k, exclude):
+            calls.append((self.name, query, k, exclude))
+            return [Hit("shared", 1, 1), Hit(self.name, 1, 2)]
+
+    runner = Runner.__new__(Runner)
+    runner._search_lock = threading.Lock()
+    runner._search_index = Search("bm")
+    runner.vec = Search("vec")
+    hidden = frozenset({"future", "already_selected"})
+    hits = runner.hybrid_search("질문", 2, hidden)
+    assert [hit.chunk_id for hit in hits] == ["shared", "vec"]
+    assert [call[3] for call in calls] == [hidden, hidden]
+    assert runner.hybrid_search("질문", 0, hidden) == []
+
+
 def _aggregate_runner(t2c_result):
     from app.route.manual import Runner
     r = Runner.__new__(Runner)

@@ -4,8 +4,8 @@
 - 검색어는 평가의 'context' 설정과 같다: 사용자 상황 + 앞 질문 + 질문.
 - 기준일 뒤에 공개된 보고서와 기준일 뒤에 작성된 사내 문서는 보지 않는다.
 - 모델은 LLM_GENERATOR(codex|openai, answer/generate.py)로 고른다. 질문 하나에 10~30초 걸린다. 같은 입력은 캐시된다.
-- 무거운 준비(청크·그래프 목록)는 첫 질문 때 한 번만 한다. 키워드 색인은 이 경로가 쓰지 않아 만들지 않는다
-  (Retriever.kw는 처음 쓸 때 만든다). 질문은 하나씩 처리한다.
+- 무거운 준비(청크·그래프 목록)는 첫 질문 때 한 번만 한다. 문서 검색의 키워드 색인은 처음 필요할 때 만든다.
+  질문은 하나씩 처리한다.
 """
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ class AskService:
             if branches:
                 reason = "손으로 정한 가지(최종 비교용)"
             elif req.method == "vector":
-                branches, reason = ["vector"], "문서 검색만 쓰는 비교 방식"
+                branches, reason = ["vector"], "가중 RRF 문서 검색만 쓰는 비교 방식"
             else:
                 routed = self.router.route(item)
                 branches, reason = routed["branches"], routed["reason"]

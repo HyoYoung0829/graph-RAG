@@ -24,6 +24,7 @@ import datetime as dt
 import json
 import re
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
@@ -38,7 +39,10 @@ from ..graph_search.result import BranchResult, from_aggregate, from_hits, from_
 from ..graph_search.similar import similar_to_features, similar_to_incident
 from ..graph_search.temporal import rec_status, responsible
 from ..ingest.stages.load import driver
-from ..retrieval.evaluate import K, _queries
+from ..ingest.stages.chunk import embed_text
+from ..retrieval.evaluate import CANDIDATES, K, _queries
+from ..retrieval.hybrid import rrf
+from ..retrieval.keyword import KeywordIndex, place_names
 from ..retrieval.vector import VectorSearch
 from ..text2cypher.gold import ids_in
 from ..text2cypher.run import build_user as t2c_user, execute
@@ -59,7 +63,7 @@ ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
 #     상태를 정한 점검표를 앞당길 때 그 앞 작업 일지 조각도 남기기(vd-15) (docs/research/routing_doc_anchor.md)
 # v8(2026-12-08): 권고별 근거 자리 나누기(spread_recs), 점검표 미흡 행 우선(keep_deciding), 두 번째 사고 찾기(link.split_other·companion, vd-09).
 # v9(2026-12-08 밤): 사내 문서 제목만 든 조각을 근거에서 뺌(drop_titles, vd-12·14).
-ROUTE_VERSION = "route-manual-v9"
+ROUTE_VERSION = "route-manual-v10"
 
 # 질문 → 가지. 가지 이름: vector, metapath:<종류>, similar, aggregate, recs_t2c(가지 3, Text2Cypher 집합의 권고 상태),
 # recs_seed(가지 3, 출발 사고 보고서의 권고 상태), responsible(가지 3, 장소의 그날 담당자)
@@ -88,6 +92,8 @@ def auto_routes() -> dict[str, list[str]]:
 class Runner:
     def __init__(self, drv, ret: Retriever) -> None:
         self.drv, self.ret = drv, ret
+        self._search_index = None
+        self._search_lock = threading.Lock()
         self.vec = VectorSearch(drv, ret.vec.embedder, sources=ALL_SOURCES)
         self.cat = lk.catalog(drv)
         self.t2c_system = T2C_SYSTEM + "\n\n" + GLOSSARY + "\n\n" + value_lists(drv)
@@ -106,6 +112,22 @@ class Runner:
                 "r.report_kind AS kind, r.report_no AS no, r.published_date AS pub, r.title AS title").data()}
             self.report_incident = {k: r["inc"] for k, r in self.reports.items()}
             self.report_no = {k: r["no"] for k, r in self.reports.items() if r["no"]}
+
+    def hybrid_search(self, query: str, k: int, exclude: frozenset[str]):
+        """실제·합성 문서에서 기준일을 적용해 BM25와 벡터를 가중 결합한다."""
+        if k < 1:
+            return []
+        with self._search_lock:
+            if self._search_index is None:
+                chunks = self.ret._chunks
+                internal = [x for x in self.internal.values() if x["source"] in ALL_SOURCES]
+                ids = [c.chunk_id for c in chunks] + [x["id"] for x in internal]
+                texts = [embed_text(c, self.ret.titles[self.ret.owner[c.chunk_id]]) for c in chunks]
+                texts += [f"{x['title']} ({x['doc_no'] or ''}, {x['date'] or ''})\n{x['text']}" for x in internal]
+                self._search_index = KeywordIndex(ids, texts, place_names(list(self.ret.titles.values())))
+            bm = self._search_index.search(query, CANDIDATES, exclude)
+        vec = self.vec.search(query, CANDIDATES, exclude)
+        return rrf(bm, vec, k=k, weights=(0.5, 1.0))
 
     # --- 가지 입력 ---
     def seed(self, text: str, as_of: str) -> tuple[lk.Linked, list[dict], bool]:
@@ -245,12 +267,12 @@ class Runner:
         if name == "vector":
             hidden = frozenset({c.chunk_id for b in row["unavailable_board_ids"] for c in self.ret.by_board.get(b, ())}
                                | self.future_chunks(as_of))
-            # 질문이 공식 보고서 번호를 적었으면 그 보고서 안의 가까운 조각을 앞에 둔다(절반까지). 나머지는 그대로 벡터 검색.
+            # 질문이 공식 보고서 번호를 적었으면 그 보고서 안의 가까운 조각을 앞에 둔다(절반까지). 나머지는 가중 RRF 검색.
             linked = lk.link(query, self.cat, as_of)
             named, notes = self.report_check(linked, as_of)
             notes += self.date_check(linked, as_of)
             first = [h for h in self.report_hits(query, named, k // 2, hidden) if h.chunk_id not in hidden]
-            rest = [h for h in self.vec.search(query, k, hidden | {h.chunk_id for h in first})][:k - len(first)]
+            rest = self.hybrid_search(query, k - len(first), hidden | {h.chunk_id for h in first})
             hits = [replace(h, rank=i + 1) for i, h in enumerate(first + rest)]
             if named:   # 번호로 짚은 보고서의 사고가 출발 사고다(다른 사고 조각 표시에 쓴다)
                 trace.update(seeds=list(dict.fromkeys(self.report_incident[r] for r in named)), missing=False,

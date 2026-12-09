@@ -40,7 +40,7 @@ def main():
             vec = vector_search(query, 50, exclude)
             return weighted_rrf(bm, vec, 0.5)[:k]
 
-        runner.vec.search = search
+        runner.hybrid_search = search
         results = []
         for row in rows:
             for method in ("vector", "weighted"):
