@@ -30,7 +30,10 @@ function DecisionCard({ decision }: { decision: Decision }) {
           <span className="font-semibold text-ink-subtle">시험 </span>
           {decision.test}
         </p>
-        <p className="mt-2 text-xs font-semibold text-ink-subtle">{decision.metric}</p>
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+          {decision.lower_is_better ? decision.metric.replace(/\s*\(낮을수록 좋음\)/, "") : decision.metric}
+          {decision.lower_is_better && <span className="rounded-md bg-action-soft px-2 py-0.5 text-xs font-bold text-action ring-1 ring-action/30">낮을수록 좋음 ↓</span>}
+        </p>
         <ul className="mt-2 space-y-2.5">
           {decision.options.map((o) => {
             const width = Math.max(0, Math.min(100, (o.value / decision.scale_max) * 100));

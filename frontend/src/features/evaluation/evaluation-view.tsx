@@ -66,11 +66,11 @@ function DesignCard({ title, design }: { title: string | null | undefined; desig
       </div>
       <dl className="grid gap-2 text-sm leading-6 md:grid-cols-2">
         <div className="rounded-xl bg-paper/70 px-4 py-3 ring-1 ring-line">
-          <dt className="text-xs font-semibold text-ink-subtle">무엇을 알고 싶었나</dt>
+          <dt className="text-sm font-bold text-ink">무엇을 알고 싶었나</dt>
           <dd className="mt-1 text-ink-muted">{design.goal}</dd>
         </div>
         <div className="rounded-xl bg-paper/70 px-4 py-3 ring-1 ring-line">
-          <dt className="text-xs font-semibold text-ink-subtle">무엇을 비교했나</dt>
+          <dt className="text-sm font-bold text-ink">무엇을 비교했나</dt>
           <dd className="mt-1">
             <ul className="space-y-1.5">
               {design.compare.map((c) => (
@@ -82,17 +82,17 @@ function DesignCard({ title, design }: { title: string | null | undefined; desig
           </dd>
         </div>
         <div className="rounded-xl bg-paper/70 px-4 py-3 ring-1 ring-line">
-          <dt className="text-xs font-semibold text-ink-subtle">어떤 질문으로</dt>
+          <dt className="text-sm font-bold text-ink">어떤 질문으로</dt>
           <dd className="mt-1 text-ink-muted">{design.questions}</dd>
         </div>
         <div className="rounded-xl bg-paper/70 px-4 py-3 ring-1 ring-line">
-          <dt className="text-xs font-semibold text-ink-subtle">어떻게 채점했나</dt>
+          <dt className="text-sm font-bold text-ink">어떻게 채점했나</dt>
           <dd className="mt-1 text-ink-muted">{design.scoring}</dd>
         </div>
       </dl>
       {design.types.length > 0 && (
         <div>
-          <h3 className="text-xs font-semibold text-ink-subtle">질문 유형 (일반 RAG가 약하다고 알려진 네 가지)</h3>
+          <h3 className="text-sm font-bold text-ink">질문 유형 <span className="text-action">· 일반 RAG가 약하다고 알려진 네 가지</span></h3>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {design.types.map((t) => (
               <li key={t.name} className="rounded-xl bg-paper/70 px-4 py-3 ring-1 ring-line">
