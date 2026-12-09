@@ -1,6 +1,19 @@
 from app.retrieval.keyword import KeywordIndex, Tokenizer, place_names
 
 
+def test_weighted_rrf_preserves_default_and_combines_rankings():
+    import pytest
+    from app.retrieval.hybrid import rrf
+    from app.retrieval.keyword import Hit
+
+    bm = [Hit("only_bm", 1, 1), Hit("both", 1, 2)]
+    vec = [Hit("only_vec", 1, 1), Hit("both", 1, 2)]
+    assert [x.chunk_id for x in rrf(bm, vec)] == [x.chunk_id for x in rrf(bm, vec, weights=(1, 1))]
+    assert [x.chunk_id for x in rrf(bm, vec, weights=(0.5, 1))] == ["both", "only_vec", "only_bm"]
+    with pytest.raises(ValueError):
+        rrf(bm, vec, weights=(0.5,))
+
+
 def test_place_names():
     titles = ["한국철도공사 중앙선 도담역 구내 화물열차 탈선사고", "충북선 도안-증평역 간 열차 충돌사고"]
     names = place_names(titles)

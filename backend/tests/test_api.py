@@ -3,6 +3,23 @@ from app.api import graph, schemas as S
 from app.api.main import app, paginate
 
 
+def test_invalid_answer_is_retried_once():
+    from app.api.ask import parse_answer
+
+    calls = []
+    def call(system, user):
+        calls.append(user)
+        return {"raw": '일반 텍스트' if len(calls) == 1 else '{"action":"answer","claims":[{"text":"답","citations":[1]}],"pending":[]}'}
+
+    result = parse_answer(call, "system", "question", None)
+    assert result["action"] == "answer" and result["citations"] == [1]
+    assert len(calls) == 2 and "JSON" in calls[1]
+
+    calls.clear()
+    result = parse_answer(lambda system, user: calls.append(user) or {"raw": "잘못된 형식"}, "system", "question", None)
+    assert result["action"] == "invalid" and len(calls) == 2
+
+
 def test_openapi_has_contract_paths():
     spec = app.openapi()
     for path in ("/api/incidents", "/api/incidents/{incident_id}", "/api/reports/{report_id}", "/api/reports/{report_id}/pdf", "/api/recommendations",
@@ -81,6 +98,31 @@ def test_evidence_guard_drops_undated_and_future_chunks():
     assert seen == ["d1", "c1"]
     assert r.visible("c2", "2025-07-01", published)   # 같은 날은 보인다
     assert r.future_chunks("2025-06-30") == {"d2", "d3"}
+
+
+def test_hybrid_search_passes_exclusions_to_both_sources():
+    import threading
+    from app.retrieval.keyword import Hit
+    from app.route.manual import Runner
+
+    calls = []
+    class Search:
+        def __init__(self, name):
+            self.name = name
+
+        def search(self, query, k, exclude):
+            calls.append((self.name, query, k, exclude))
+            return [Hit("shared", 1, 1), Hit(self.name, 1, 2)]
+
+    runner = Runner.__new__(Runner)
+    runner._search_lock = threading.Lock()
+    runner._search_index = Search("bm")
+    runner.vec = Search("vec")
+    hidden = frozenset({"future", "already_selected"})
+    hits = runner.hybrid_search("질문", 2, hidden)
+    assert [hit.chunk_id for hit in hits] == ["shared", "vec"]
+    assert [call[3] for call in calls] == [hidden, hidden]
+    assert runner.hybrid_search("질문", 0, hidden) == []
 
 
 def _aggregate_runner(t2c_result):

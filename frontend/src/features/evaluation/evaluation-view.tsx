@@ -53,7 +53,7 @@ type Design = NonNullable<EvaluationRun["design"]>;
 /** 처음 보는 사람용 평가 설계: 결론 → 무엇을 알고 싶었나 → 무엇을 비교했나 → 어떤 질문으로 → 어떻게 채점했나. */
 function DesignCard({ title, design }: { title: string | null | undefined; design: Design }) {
   return (
-    <section aria-labelledby="design-heading" className="space-y-4 rounded-2xl bg-surface px-6 py-5 shadow-[var(--shadow-card)] ring-1 ring-line">
+    <section aria-labelledby="design-heading" className="space-y-3 rounded-2xl bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-line sm:p-5">
       <div className="space-y-2">
         {title && (
           <h2 id="design-heading" className="text-lg font-bold tracking-[-0.02em]">
@@ -64,13 +64,13 @@ function DesignCard({ title, design }: { title: string | null | undefined; desig
           {design.conclusion}
         </p>
       </div>
-      <dl className="grid gap-x-6 gap-y-4 text-sm leading-6 md:grid-cols-2">
-        <div>
-          <dt className="text-xs font-semibold text-ink-subtle">무엇을 알고 싶었나</dt>
+      <dl className="grid gap-2 text-sm leading-6 md:grid-cols-2">
+        <div className="rounded-xl bg-paper/70 px-4 py-3 ring-1 ring-line">
+          <dt className="text-sm font-bold text-ink">무엇을 알고 싶었나</dt>
           <dd className="mt-1 text-ink-muted">{design.goal}</dd>
         </div>
-        <div>
-          <dt className="text-xs font-semibold text-ink-subtle">무엇을 비교했나</dt>
+        <div className="rounded-xl bg-paper/70 px-4 py-3 ring-1 ring-line">
+          <dt className="text-sm font-bold text-ink">무엇을 비교했나</dt>
           <dd className="mt-1">
             <ul className="space-y-1.5">
               {design.compare.map((c) => (
@@ -81,18 +81,18 @@ function DesignCard({ title, design }: { title: string | null | undefined; desig
             </ul>
           </dd>
         </div>
-        <div>
-          <dt className="text-xs font-semibold text-ink-subtle">어떤 질문으로</dt>
+        <div className="rounded-xl bg-paper/70 px-4 py-3 ring-1 ring-line">
+          <dt className="text-sm font-bold text-ink">어떤 질문으로</dt>
           <dd className="mt-1 text-ink-muted">{design.questions}</dd>
         </div>
-        <div>
-          <dt className="text-xs font-semibold text-ink-subtle">어떻게 채점했나</dt>
+        <div className="rounded-xl bg-paper/70 px-4 py-3 ring-1 ring-line">
+          <dt className="text-sm font-bold text-ink">어떻게 채점했나</dt>
           <dd className="mt-1 text-ink-muted">{design.scoring}</dd>
         </div>
       </dl>
       {design.types.length > 0 && (
         <div>
-          <h3 className="text-xs font-semibold text-ink-subtle">질문 유형 (일반 RAG가 약하다고 알려진 네 가지)</h3>
+          <h3 className="text-sm font-bold text-ink">질문 유형 <span className="text-action">· 일반 RAG가 약하다고 알려진 네 가지</span></h3>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {design.types.map((t) => (
               <li key={t.name} className="rounded-xl bg-paper/70 px-4 py-3 ring-1 ring-line">
@@ -614,13 +614,14 @@ export function EvaluationView() {
   const current = list.find((run) => run.run_id === runId);
   return (
     <div className="space-y-10">
-      <DecisionsSection />
+      <DecisionsSection finalComparison={
       <section aria-labelledby="final-heading" className="space-y-6">
         <div>
           <h2 id="final-heading" className="text-lg font-bold tracking-[-0.02em]">
             마지막 비교: 일반 RAG와 그래프 RAG
           </h2>
           <p className="mt-1 text-sm leading-6 text-ink-muted">위의 선택을 모두 모은 그래프 RAG를, 처음 보는 질문으로 일반 RAG와 견줬습니다.</p>
+          <p className="mt-1 text-xs leading-5 text-ink-subtle">아래 결과는 문서 검색을 가중 RRF로 바꾸기 전의 평가 기록입니다.</p>
         </div>
         {list.length > 1 && (
           <section aria-label="결과 고르기" className="rounded-2xl bg-surface px-5 py-3.5 text-sm shadow-[var(--shadow-card)] ring-1 ring-line">
@@ -641,6 +642,7 @@ export function EvaluationView() {
       {detail.resource.status === "error" && <StateMessage tone="error" title="결과를 불러오지 못했습니다" onRetry={detail.retry}>{detail.resource.message}</StateMessage>}
       {detail.resource.status === "ready" && <RunResult key={runId} detail={detail.resource.data} />}
       </section>
+      } />
     </div>
   );
 }
