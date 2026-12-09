@@ -790,6 +790,20 @@ def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, publishe
                  if (inc := runner.report_incident.get(runner.ret.owner.get(c, ""))) and inc not in starts}
         chunk_ids.sort(key=lambda c: c in other)   # 안정 정렬: 같은 사고 조각이 앞, 나머지 순서는 그대로
     chunk_ids = drop_titles(runner, chunk_ids)
+    if any(r.branch == "temporal" for r in results_b):
+        seen = set()
+        unique = []
+        for c in chunk_ids:
+            doc = runner.internal.get(c)
+            key = doc.get("doc_id") if doc else None
+            parts = getattr(runner, "doc_chunks", {}).get(key, [])
+            whole = parts and sum(len(runner.internal[x]["text"]) for x in parts) <= DOC_WHOLE
+            if whole and key in seen:
+                continue
+            if whole:
+                seen.add(key)
+            unique.append(c)
+        chunk_ids = unique
     pos = {c: i for i, c in enumerate(chunk_ids)}
     chunk_ids = spread_recs(runner, chunk_ids, merge(results_b)["chunks"], K)
     chunk_ids = sorted(keep_deciding(runner, chunk_ids, deciding_docs(results_b), K, deciding_work(results_b)), key=pos.get)

@@ -512,6 +512,24 @@ def test_keep_deciding_keeps_work_log_before_deciding_inspection():
     assert ids == [c for c in plan + work + insp if c in ids]                                       # 원래 순서
 
 
+def test_temporal_evidence_reserves_slots_for_distinct_short_documents():
+    from app.graph_search.result import BranchResult, Candidate
+    from app.route.manual import Runner, evidence
+    r = Runner.__new__(Runner)
+    ids = [f"p{i}" for i in range(10)] + ["work"]
+    r.internal = {c: {"doc_id": "plan", "doc_no": "P", "date": "2026-01-01", "text": "계획 내용 " * 10,
+                      "title": "계획", "kind": "plan"} for c in ids[:-1]}
+    r.internal["work"] = {"doc_id": "work", "doc_no": "W", "date": "2026-01-01", "text": "작업 내용 " * 10,
+                          "title": "작업", "kind": "maintenance"}
+    r.doc_chunks = {"plan": ids[:-1], "work": ["work"]}
+    r.report_incident, r.report_no = {}, {}
+    r.ret = type("R", (), {"owner": {}, "by_id": {}})()
+    rec = Candidate("temporal", "Recommendation", "R", 1, evidence=ids,
+                    data={"status": "계획만 있음", "number": "1", "text": "t", "timeline": []})
+    result = evidence(r, [BranchResult("temporal", [rec])], "2026-12-01", {})
+    assert {e.board_id for e in result} >= {"P", "W"}
+
+
 def test_sub_items_reads_lines_under_recommendation_until_next_number():
     from app.followup.scope import sub_items
     chunk = ("4.3.1 필터 규격서에 난연재료를 반영할 것\n4.3.2 재난 안전 관련 기관과 다음 사항에 대해 개선 방안을 마련할 것\n"

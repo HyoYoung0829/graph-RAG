@@ -27,7 +27,8 @@ from .write import AS_OF, MATERIALS, SYSTEM, TYPES, WRITER_MODEL, WRITER_VERSION
 RAW = ROOT / "evaluation/typeset/raw_new"
 OUT = ROOT / "evaluation/datasets/rail_typeset_new.jsonl"
 ROUNDS = {1: (RAW, OUT, "n", "new"),
-          2: (ROOT / "evaluation/typeset/raw_new2", ROOT / "evaluation/datasets/rail_typeset_new2.jsonl", "x", "new2")}
+          2: (ROOT / "evaluation/typeset/raw_new2", ROOT / "evaluation/datasets/rail_typeset_new2.jsonl", "x", "new2"),
+          3: (ROOT / "evaluation/typeset/raw_new3", ROOT / "evaluation/datasets/rail_typeset_new3.jsonl", "y", "new3")}
 PER_TYPE = 5
 # cross.py의 비교는 한쪽에만 있는 세부·번호도 어긋남으로 셌다(20개 중 13개를 뺌). 확인용은 질문이 묻는 핵심이 어긋날 때만 뺀다.
 JUDGE_CORE = """두 사람이 같은 자료로 같은 질문에 쓴 정답 A와 B를 견준다. 질문이 묻는 핵심만 본다.
@@ -46,7 +47,7 @@ def _prompt(kind: str, old: list[dict]) -> str:
             f"===== 작성 요청 =====\n{rule.strip()}\n\n정확히 {PER_TYPE}개를 쓴다.")
 
 
-def write(kind: str, gen: CodexGenerator, old: list[dict], raw=RAW) -> list[dict]:
+def write(kind: str, gen, old: list[dict], raw=RAW) -> list[dict]:
     path = raw / f"{kind}.json"
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))["items"]
@@ -56,7 +57,7 @@ def write(kind: str, gen: CodexGenerator, old: list[dict], raw=RAW) -> list[dict
     except (ValueError, json.JSONDecodeError):
         items = []
     errs = [e for e in check(items, ()) if "개(10개" not in e]
-    write_text_atomic(path, json.dumps({"writer": f"{WRITER_MODEL} (Codex CLI)", "version": WRITER_VERSION, "errors": errs,
+    write_text_atomic(path, json.dumps({"writer": f"{WRITER_MODEL} ({gen.name})", "version": WRITER_VERSION, "errors": errs,
                                         "items": items, "raw": r.text}, ensure_ascii=False, indent=1))
     print(f"{kind}: {len(items)}개, 검사 {errs or '통과'}", flush=True)
     return items
@@ -67,12 +68,13 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--round", type=int, choices=sorted(ROUNDS), default=1)
     ap.add_argument("--cross-api", action="store_true", help="정답 대조를 Codex 대신 API(같은 모델)로. Codex 한도에 걸렸을 때")
+    ap.add_argument("--writer-api", action="store_true", help="질문 작성을 Codex 대신 OpenAI API로 실행")
     args = ap.parse_args()
     raw, out, pre, split = ROUNDS[args.round]
     raw.mkdir(parents=True, exist_ok=True)
     used = [OLD] + [o for _, o, _, _ in ROUNDS.values() if o != out and o.exists()]
     old = [json.loads(l) for p in used for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
-    gen = CodexGenerator(WRITER_MODEL, "high", timeout=3600)
+    gen = OpenAIGenerator(WRITER_MODEL, "high") if args.writer_api else CodexGenerator(WRITER_MODEL, "high", timeout=3600)
     kinds = list(PREFIX)
     with ThreadPoolExecutor(4) as pool:
         written = dict(zip(kinds, pool.map(lambda k: write(k, gen, [r for r in old if r["type"] == k], raw), kinds)))

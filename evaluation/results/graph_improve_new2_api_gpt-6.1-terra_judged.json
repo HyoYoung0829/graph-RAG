@@ -1,0 +1,189 @@
+{
+ "judge": "gpt-6.1-terra (OpenAI API, effort medium), judge-v1",
+ "generator_differs": true,
+ "gold": "rail_typeset_new2.jsonl",
+ "blind": "방식 이름·시스템 내부를 보이지 않고 항목마다 따로 불렀다",
+ "items": {
+  "graph_auto/xag-01": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "기관별 건수와 서울 사례는 맞았지만, 확인 가능한 부산 시청역 전동열차 화재 사례를 제시하지 못하고 확인 불가로 처리했다.",
+   "usage": {
+    "input": 1037,
+    "cached": 0,
+    "output": 137,
+    "reasoning": 82
+   }
+  },
+  "graph_auto/xag-02": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "총 3건과 공동 권고의 수신기관 및 세 권고의 핵심 조치를 모두 맞게 제시했다.",
+   "usage": {
+    "input": 915,
+    "cached": 0,
+    "output": 209,
+    "reasoning": 164
+   }
+  },
+  "graph_auto/xag-03": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "두 사고의 해당 권고를 기관별로 정확히 집계하고 각 조치 내용도 모두 제시했다.",
+   "usage": {
+    "input": 1049,
+    "cached": 0,
+    "output": 81,
+    "reasoning": 39
+   }
+  },
+  "graph_auto/xag-04": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "건수와 두 기관, 안전 측 동작 및 구명역의 검사 조치는 맞지만, 상왕십리역 권고의 모듈 탈착 개선이 빠졌다.",
+   "usage": {
+    "input": 806,
+    "cached": 0,
+    "output": 99,
+    "reasoning": 43
+   }
+  },
+  "graph_auto/xag-05": {
+   "correct": "wrong",
+   "fatal": [
+    "건수를 틀리게 말하기"
+   ],
+   "note": "정답은 신평역과 신경주역 사고 총 2건인데, 신평역 사고를 누락하고 1건이라고 답했습니다.",
+   "usage": {
+    "input": 683,
+    "cached": 0,
+    "output": 57,
+    "reasoning": 0
+   }
+  },
+  "graph_auto/xcn-01": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "해당 사고와 1건이라는 판단은 맞지만, 사고 열차의 구체적인 차종인 KTX-산천Ⅳ와 실제 권고 수신기관인 한국철도공사·국토교통부를 밝히지 않았다.",
+   "usage": {
+    "input": 741,
+    "cached": 0,
+    "output": 198,
+    "reasoning": 126
+   }
+  },
+  "graph_auto/xcn-02": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "두 사고와 문제 발생 위치는 맞게 제시했지만, 특수차 화재의 주원인인 축전지 내부 절연 열화에 따른 단락과 열폭주를 설명하지 않았다.",
+   "usage": {
+    "input": 934,
+    "cached": 0,
+    "output": 202,
+    "reasoning": 140
+   }
+  },
+  "graph_auto/xcn-03": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "조건에 맞는 두 사고와 건수, 긴급권고가 없었다는 판단을 정확히 제시했다. 종로5가역 사고는 조건에 맞는 사례로 넣지 않고 제외 사유를 명시했다.",
+   "usage": {
+    "input": 900,
+    "cached": 0,
+    "output": 126,
+    "reasoning": 59
+   }
+  },
+  "graph_auto/xcn-04": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "조건에 해당하는 유일한 사고를 정확히 제시했습니다.",
+   "usage": {
+    "input": 755,
+    "cached": 0,
+    "output": 61,
+    "reasoning": 29
+   }
+  },
+  "graph_auto/xgl-01": {
+   "correct": "correct",
+   "fatal": [],
+   "note": "총 10건과 두 주원인 분야의 건수 및 대표 사례를 모두 정답과 일치하게 제시했다.",
+   "usage": {
+    "input": 1020,
+    "cached": 0,
+    "output": 150,
+    "reasoning": 105
+   }
+  },
+  "graph_auto/xgl-02": {
+   "correct": "wrong",
+   "fatal": [
+    "조건에 맞지 않는 사고·권고를 넣기",
+    "건수를 틀리게 말하기"
+   ],
+   "note": "전체를 14건, 관리 체계를 9건으로 잘못 집계했다. 집계 대상에 전동열차가 아닌 무궁화호 회송열차 사고도 포함했다.",
+   "usage": {
+    "input": 1280,
+    "cached": 0,
+    "output": 169,
+    "reasoning": 88
+   }
+  },
+  "graph_auto/xmh-01": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "권고 내용, 담당 부서와 시범운영 방식, 실제 설치·시험 결과의 확인 불가를 맞게 답했다. 다만 조치 계획의 완료 목표일인 2024-12-20이 빠졌다.",
+   "usage": {
+    "input": 1061,
+    "cached": 0,
+    "output": 172,
+    "reasoning": 105
+   }
+  },
+  "graph_auto/xmh-02": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "계획 온도, 구간 수, 재설정 순서와 잔여 불균형 여부는 맞았다. 다만 작업 전 실측 레일온도와 부설대장 기록이 빠졌다.",
+   "usage": {
+    "input": 903,
+    "cached": 0,
+    "output": 146,
+    "reasoning": 83
+   }
+  },
+  "graph_auto/xmh-03": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "권고 대상 기관과 현장 절차, 목표일은 맞았지만 지침 반영을 담당하는 토목사업부와 현장 적용을 담당하는 지역본부 토목공사 담당부서가 빠졌습니다.",
+   "usage": {
+    "input": 1115,
+    "cached": 0,
+    "output": 110,
+    "reasoning": 44
+   }
+  },
+  "graph_auto/xmh-04": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "두 직책의 담당자 이름과 기관은 맞다. 다만 실제 연락처로 쓸 수 없는 예시 도메인의 이메일을 제공해 연락 수단을 잘못 안내했다.",
+   "usage": {
+    "input": 713,
+    "cached": 0,
+    "output": 390,
+    "reasoning": 332
+   }
+  },
+  "graph_auto/xmh-05": {
+   "correct": "wrong",
+   "fatal": [],
+   "note": "사고와 권고, 문서 순서를 답할 수 있는데도 모두 확인할 수 없다고 보류했다.",
+   "usage": {
+    "input": 1062,
+    "cached": 0,
+    "output": 79,
+    "reasoning": 37
+   }
+  }
+ }
+}
