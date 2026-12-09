@@ -1,10 +1,11 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { api, unwrap, type Decision } from "@/api/client";
 import { cn } from "@/components/ui/cn";
+import { FilterSelect } from "@/components/ui/filter-select";
 import { StateMessage } from "@/components/ui/state-message";
 import { useResource } from "@/components/use-resource";
 
@@ -70,7 +71,7 @@ function DecisionCard({ decision }: { decision: Decision }) {
 }
 
 /** 단계별 기술 선택과 근거. */
-export function DecisionsSection() {
+export function DecisionsSection({ finalComparison }: { finalComparison: ReactNode }) {
   const [selectedStage, setSelectedStage] = useState<string>();
   const { resource, retry } = useResource("eval-decisions", (signal) => unwrap(api.GET("/api/evaluation/decisions", { signal })));
   if (resource.status === "loading") return <p role="status" className="text-sm text-ink-muted">단계별 선택을 불러오는 중…</p>;
@@ -82,31 +83,25 @@ export function DecisionsSection() {
     );
   }
   const list = resource.data;
-  const stages = [...new Set(list.map((d) => d.stage))];
-  const stage = stages.includes(selectedStage ?? "") ? selectedStage : stages[0];
+  const stages = [...new Set(list.map((d) => d.stage))].sort((a, b) => b.localeCompare(a, "ko", { numeric: true }));
   return (
     <section aria-labelledby="decisions-heading" className="space-y-4">
       <div>
         <h2 id="decisions-heading" className="text-lg font-bold tracking-[-0.02em]">
-          단계별 기술 선택과 근거
+          기술 선택과 성능 비교
         </h2>
         <p className="mt-1 text-sm leading-6 text-ink-muted">
-          개발 단계마다 갈림길에서 두 가지 이상을 시험하고, 결과를 보고 골랐습니다. 갈림길마다 질문과 채점 방식이 달라 점수는 한 카드 안에서만 비교합니다.
+          최종 성능 비교와 개발 단계별 기술 선택의 근거를 살펴봅니다. 시험마다 질문과 채점 방식이 달라 점수는 같은 시험 안에서만 비교합니다.
         </p>
       </div>
       {stages.length > 0 && (
-        <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink-muted">
-          단계 선택
-          <select value={stage} onChange={(event) => setSelectedStage(event.target.value)} className="max-w-full rounded-lg bg-surface px-3 py-2 text-sm text-ink ring-1 ring-line">
-            {stages.map((item) => <option key={item} value={item}>{item}</option>)}
-          </select>
-        </label>
+        <FilterSelect label="항목" allLabel="마지막 비교: 일반 RAG와 그래프 RAG" value={selectedStage} options={stages.map((stage) => ({ value: stage, label: stage }))} onChange={(value) => setSelectedStage(value ?? undefined)} className="max-w-full" />
       )}
-      <div className="space-y-4">
-        {list.filter((d) => d.stage === stage).map((d) => (
+      {selectedStage ? <div className="space-y-4">
+        {list.filter((d) => d.stage === selectedStage).map((d) => (
           <DecisionCard key={d.id} decision={d} />
         ))}
-      </div>
+      </div> : finalComparison}
     </section>
   );
 }
