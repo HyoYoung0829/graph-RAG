@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sys
+import argparse
 from collections import Counter
 
 from ..ingest.config import ROOT
@@ -29,12 +30,18 @@ def cap_reports(hits, owner, limit):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--fresh", action="store_true", help="새로 만든 질문만 평가")
+    args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     base = ROOT / "evaluation/datasets"
     datasets = {}
     for name, file in (("dev", "rail_survey_dev.jsonl"), ("variant", "rail_variant_dev.jsonl"), ("final", "rail_scenario_final.jsonl")):
         datasets[name] = [json.loads(line) for line in (base / file).read_text(encoding="utf-8").splitlines() if line.strip()]
     final_queries = _queries(datasets["final"], "context")
+    if args.fresh:
+        rows = [json.loads(line) for line in (base / "retrieval_fresh_20261209.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+        datasets = {split: [r for r in rows if r["split"] == split] for split in ("dev", "check")}
     drv = driver()
     try:
         with drv.session() as session:
@@ -70,11 +77,12 @@ def main():
         drv.close()
     config = {"datasets": {k: len(v) for k, v in datasets.items()}, "chunks": len(chunks), "reports": len(titles), "candidate_count": CANDIDATES, "k": K,
               "rrf_k": 60, "bm25_weight": 0.5, "query": "final: context + earlier questions + question; others: question", "source": "real report chunks"}
-    OUT.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in [{"config": config}, *out]) + "\n", encoding="utf-8")
+    output = OUT.with_name("retrieval_fresh_candidates_2026-12-09.jsonl") if args.fresh else OUT
+    output.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in [{"config": config}, *out]) + "\n", encoding="utf-8")
     for name in datasets:
         targets = [e for row in out if row["dataset"] == name for e in row["targets"]]
         print(name, "targets", len(targets), {m: sum(e[m] is not None for e in targets) for m in METHODS})
-    print(OUT)
+    print(output)
 
 
 if __name__ == "__main__":

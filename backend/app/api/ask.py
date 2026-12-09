@@ -27,6 +27,15 @@ from . import schemas as S
 LATER_ANSWER = "(이 답은 지금보다 늦은 기준일로 만든 것이라 뺐다)"
 
 
+def parse_answer(call, system: str, user: str, evidence: list[P.Evidence]) -> dict:
+    """형식이 깨진 답은 근거 인용을 복구하도록 한 번 다시 요청한다."""
+    out = P.parse(call(system, user)["raw"], evidence)
+    if out["action"] == "invalid":
+        retry = user + "\n\n이전 응답이 JSON 형식이 아니었습니다. 시스템의 출력 형식에 맞는 JSON만 쓰고 각 주장에 근거 번호를 넣으세요."
+        out = P.parse(call(system, retry)["raw"], evidence)
+    return out
+
+
 def usable_history(turns: list[S.Turn], as_of: str) -> tuple[list[tuple[str, str]], list[str], dict | None]:
     """앞 대화 → (질문과 답, 앞 질문들, 이어받을 집계 조건).
 
@@ -102,7 +111,7 @@ class AskService:
             conditions = last_conditions([tr for _, tr in ran]) or None
             ev = evidence(self.runner, results, req.as_of, self.published, start_incident([tr for _, tr in ran]))
             system, user = P.build(req.as_of, req.context, history, req.question, ev)
-            out = P.parse(answer_call(self.gen, system, user)["raw"], ev)
+            out = parse_answer(lambda s, u: answer_call(self.gen, s, u), system, user, ev)
             checked = None
             if req.verify:
                 checked = verify_and_revise(lambda s_, u_: answer_call(self.gen, s_, u_), req.as_of, req.context, history,

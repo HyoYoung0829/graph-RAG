@@ -3,6 +3,23 @@ from app.api import graph, schemas as S
 from app.api.main import app, paginate
 
 
+def test_invalid_answer_is_retried_once():
+    from app.api.ask import parse_answer
+
+    calls = []
+    def call(system, user):
+        calls.append(user)
+        return {"raw": '일반 텍스트' if len(calls) == 1 else '{"action":"answer","claims":[{"text":"답","citations":[1]}],"pending":[]}'}
+
+    result = parse_answer(call, "system", "question", None)
+    assert result["action"] == "answer" and result["citations"] == [1]
+    assert len(calls) == 2 and "JSON" in calls[1]
+
+    calls.clear()
+    result = parse_answer(lambda system, user: calls.append(user) or {"raw": "잘못된 형식"}, "system", "question", None)
+    assert result["action"] == "invalid" and len(calls) == 2
+
+
 def test_openapi_has_contract_paths():
     spec = app.openapi()
     for path in ("/api/incidents", "/api/incidents/{incident_id}", "/api/reports/{report_id}", "/api/reports/{report_id}/pdf", "/api/recommendations",
