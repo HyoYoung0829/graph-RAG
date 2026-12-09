@@ -1,16 +1,12 @@
 "use client";
 
 import { Check } from "lucide-react";
+import { useState } from "react";
 
 import { api, unwrap, type Decision } from "@/api/client";
 import { cn } from "@/components/ui/cn";
 import { StateMessage } from "@/components/ui/state-message";
 import { useResource } from "@/components/use-resource";
-
-/** 고른 선택지 이름. */
-function chosenName(d: Decision) {
-  return d.options.find((o) => o.chosen)?.name ?? "–";
-}
 
 /** 갈림길 하나: 왜 생겼나 → 무엇으로 시험했나 → 선택지별 결과 막대 → 그래서 무엇을 골랐나. */
 function DecisionCard({ decision }: { decision: Decision }) {
@@ -73,8 +69,9 @@ function DecisionCard({ decision }: { decision: Decision }) {
   );
 }
 
-/** 단계별 기술 선택과 근거. 맨 위 요약표에서 갈림길로 바로 간다. */
+/** 단계별 기술 선택과 근거. */
 export function DecisionsSection() {
+  const [selectedStage, setSelectedStage] = useState<string>();
   const { resource, retry } = useResource("eval-decisions", (signal) => unwrap(api.GET("/api/evaluation/decisions", { signal })));
   if (resource.status === "loading") return <p role="status" className="text-sm text-ink-muted">단계별 선택을 불러오는 중…</p>;
   if (resource.status === "error") {
@@ -85,6 +82,8 @@ export function DecisionsSection() {
     );
   }
   const list = resource.data;
+  const stages = [...new Set(list.map((d) => d.stage))];
+  const stage = stages.includes(selectedStage ?? "") ? selectedStage : stages[0];
   return (
     <section aria-labelledby="decisions-heading" className="space-y-4">
       <div>
@@ -95,35 +94,16 @@ export function DecisionsSection() {
           개발 단계마다 갈림길에서 두 가지 이상을 시험하고, 결과를 보고 골랐습니다. 갈림길마다 질문과 채점 방식이 달라 점수는 한 카드 안에서만 비교합니다.
         </p>
       </div>
-      <div className="overflow-x-auto rounded-2xl bg-surface shadow-[var(--shadow-card)] ring-1 ring-line">
-        <table className="w-full min-w-[36rem] text-sm">
-          <caption className="sr-only">갈림길 요약</caption>
-          <thead>
-            <tr className="border-b border-line text-left text-xs text-ink-subtle">
-              <th scope="col" className="px-5 py-2.5 font-medium">단계</th>
-              <th scope="col" className="px-3 py-2.5 font-medium">갈림길</th>
-              <th scope="col" className="px-5 py-2.5 font-medium">고른 것</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((d) => (
-              <tr key={d.id} className="border-b border-line/60 last:border-0">
-                <td className="whitespace-nowrap px-5 py-2.5 text-xs text-ink-muted">
-                  {d.stage}
-                </td>
-                <td className="px-3 py-2.5">
-                  <a href={`#decision-${d.id}`} className="font-medium text-ink underline-offset-2 hover:text-action hover:underline">
-                    {d.title}
-                  </a>
-                </td>
-                <td className="px-5 py-2.5 font-semibold text-action">{chosenName(d)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {stages.length > 0 && (
+        <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink-muted">
+          단계 선택
+          <select value={stage} onChange={(event) => setSelectedStage(event.target.value)} className="max-w-full rounded-lg bg-surface px-3 py-2 text-sm text-ink ring-1 ring-line">
+            {stages.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </label>
+      )}
       <div className="space-y-4">
-        {list.map((d) => (
+        {list.filter((d) => d.stage === stage).map((d) => (
           <DecisionCard key={d.id} decision={d} />
         ))}
       </div>
