@@ -1,6 +1,6 @@
 """합성 대상 보고서(2024-01-01 이후 공개 최종보고서)에서 기관별 안전권고 원문을 뽑는다.
 
-입력: data/processed/ingest/chunk/*.chunk-v1.jsonl (structure-v2), docs/research/report_metadata.csv
+입력: data/processed/ingest/chunk/*.chunk-v1.jsonl (structure-v2), data/reference/report_metadata.csv
 출력: evaluation/synthetic/v0/recommendations.json
 """
 import csv, glob, json, re, sys
@@ -21,7 +21,7 @@ MANUAL = {
 
 
 def targets():
-    rows = list(csv.DictReader(open(ROOT / "docs/research/report_metadata.csv", encoding="utf-8-sig")))
+    rows = list(csv.DictReader(open(ROOT / "data/reference/report_metadata.csv", encoding="utf-8-sig")))
     return [r for r in rows if r["report_kind"] == "최종" and (r["published_date"] or "") >= SINCE]
 
 

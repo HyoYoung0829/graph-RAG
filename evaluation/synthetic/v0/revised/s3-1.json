@@ -3,7 +3,7 @@
  "answer": "2026년 3분기 공개 조사보고서는 3건이다. 화물열차 탈선 1건, 장비열차 탈선 1건, 철도교통사상사고 1건이다. 3분기에 실제 발생한 전체 사고 건수는 사내 사고 통계가 있어야 확인할 수 있다.",
  "evidence": [],
  "evidence_files": [
-  "docs/research/report_metadata.csv"
+  "data/reference/report_metadata.csv"
  ],
  "uncertain_links": [],
  "change": "근거만 바꿨다. 분기별 공개 건수는 보고서 목록표(공개일·사고 종류)에서 나온다. 초안이 근거로 적은 합성 계획서 3개는 건수를 세는 근거가 아니어서 뺐다. 정답 문장은 사람 판정(그대로 씀)대로 두었다.",

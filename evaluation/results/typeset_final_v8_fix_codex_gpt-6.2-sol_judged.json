@@ -1,0 +1,22 @@
+{
+ "judge": "gpt-6.2-sol (Codex CLI, effort medium), judge-v1",
+ "generator_differs": true,
+ "gold": "rail_typeset_final.jsonl",
+ "blind": "방식 이름·시스템 내부를 보이지 않고 항목마다 따로 불렀다",
+ "items": {
+  "graph_auto/fgl-12": {
+   "correct": "wrong",
+   "fatal": [
+    "이행되지 않은(이행 근거 없는) 권고를 이행됐다고 말하기"
+   ],
+   "note": "세 분야의 건수와 대표 사례는 맞았다. 자료에서 실제 이행 여부를 확인할 수 없는데도 범계∼금정 사고의 권고 3건이 점검 대상 범위에서 이행됐다고 단정했다.",
+   "usage": {}
+  },
+  "graph_auto/fgl-24": {
+   "correct": "partial",
+   "fatal": [],
+   "note": "차량 3건, 관리 체계 2건, 분기기 1건이라는 집계와 서울역·신평역의 원인 유형 조합은 정답과 일치한다. 다만 서울역 사고의 선로전환기 브라켓 파손과 텅레일 움직임을 차량 문제의 사례로 잘못 설명했다.",
+   "usage": {}
+  }
+ }
+}

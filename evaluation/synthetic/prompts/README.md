@@ -22,7 +22,7 @@ python evaluation/synthetic/scripts/build_eval_set.py           # 검수·수정
 v1 조직 기본 정보(2026-12-05 추가):
 
 ```powershell
-cd backend; uv run python -m app.graph.places; cd ..          # 사고 제목의 장소·노선·운영기관 → docs/research/place_table.csv
+cd backend; uv run python -m app.graph.places; cd ..          # 사고 제목의 장소·노선·운영기관 → data/reference/place_table.csv
 python evaluation/synthetic/scripts/make_org_config.py         # 본부·단위·사람·바뀜·문서·흠 고정 → v1/config.json
 python evaluation/synthetic/scripts/fill_org_prompts.py        # 06 프롬프트
 $env:SYNTHETIC_SET = "v1"; python evaluation/synthetic/scripts/run_codex.py 06_org

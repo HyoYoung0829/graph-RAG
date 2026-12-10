@@ -49,7 +49,7 @@ def main():
     claims = json.load(open(V0 / "checks/05_claims.json", encoding="utf-8"))["questions"]
     cross_path = V0 / "checks/05_crosscheck.json"
     cross = json.load(open(cross_path, encoding="utf-8")) if cross_path.exists() else {"items": {}, "levels": {}}
-    meta = {r["board_id"]: r for r in csv.DictReader(open(ROOT / "docs/research/report_metadata.csv", encoding="utf-8-sig"))}
+    meta = {r["board_id"]: r for r in csv.DictReader(open(ROOT / "data/reference/report_metadata.csv", encoding="utf-8-sig"))}
 
     docs = {}
     for c in cfg["chains"]:
