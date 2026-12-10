@@ -25,13 +25,13 @@ from pathlib import Path
 
 from ..ingest.cache import write_text_atomic
 from ..ingest.config import ROOT
-from .generate import OpenAIGenerator, QueueGenerator
+from .generate import CodexGenerator, OpenAIGenerator, QueueGenerator
 
 JUDGE_VERSION = "judge-v1"
 REAL = ROOT / "evaluation/datasets/rail_scenario_final.jsonl"
 SYNTH = ROOT / "evaluation/datasets/rail_scenario_final_synthetic_v1.jsonl"
 TYPESET = ROOT / "evaluation/datasets/rail_typeset_v1.jsonl"   # 유형별 평가(config.dataset이 이 이름일 때)
-TYPESETS = {p.name: p for p in (TYPESET, ROOT / "evaluation/datasets/rail_typeset_new.jsonl", ROOT / "evaluation/datasets/rail_typeset_new2.jsonl")}
+TYPESETS = {p.name: p for p in (TYPESET, ROOT / "evaluation/datasets/rail_typeset_new.jsonl", ROOT / "evaluation/datasets/rail_typeset_new2.jsonl", ROOT / "evaluation/datasets/rail_typeset_final.jsonl")}
 CACHE = ROOT / "data/processed/judge_cache"
 
 SYSTEM = """너는 철도사고 조사 자료 질의응답 시스템의 답을 채점하는 사람이다. 시스템 내부는 모른다.
@@ -116,9 +116,10 @@ def judge_file(path: Path, gen: OpenAIGenerator, workers: int) -> Path:
     with ThreadPoolExecutor(workers) as pool:
         recs = list(pool.map(lambda j: call(gen, j[1]), jobs))
     items = {k: {**parse(rec["raw"]), "usage": rec.get("usage")} for (k, _), rec in zip(jobs, recs)}
-    tag = "subagent" if gen.name == "claude-subagent" else f"api_{gen.model}"
+    tag = {"claude-subagent": "subagent", "codex": f"codex_{gen.model}"}.get(gen.name, f"api_{gen.model}")
     out = path.with_name(f"{path.stem}_{tag}_judged.json")
-    who = "Claude 서브에이전트(대기열, 항목마다 따로)" if gen.name == "claude-subagent" else f"OpenAI API, effort {gen.effort}"
+    who = {"claude-subagent": "Claude 서브에이전트(대기열, 항목마다 따로)", "codex": f"Codex CLI, effort {gen.effort}"}.get(
+        gen.name, f"OpenAI API, effort {gen.effort}")
     out.write_text(json.dumps({"judge": f"{gen.model} ({who}), {JUDGE_VERSION}",
                                "generator_differs": gen.model != config.get("model"),
                                "gold": gold_path.name,
@@ -148,9 +149,11 @@ def main() -> None:
     ap.add_argument("--model", default="gpt-6.1-terra")  # 2026-12-08부터 기본 채점 모델(Sol의 절반 단가)
     ap.add_argument("--effort", default="medium")
     ap.add_argument("--workers", type=int, default=6)
-    ap.add_argument("--api", action="store_true", help="OpenAI API로 채점(2026-12-09부터 쓰지 않음). 기본은 서브에이전트 대기열")
+    ap.add_argument("--api", action="store_true", help="OpenAI API로 채점(2026-12-09부터 쓰지 않음)")
+    ap.add_argument("--codex", action="store_true", help="Codex CLI로 채점(--model, 답 쓴 모델과 다른 것). 기본은 서브에이전트 대기열")
     args = ap.parse_args()
-    gen = OpenAIGenerator(args.model, args.effort) if args.api else QueueGenerator()
+    gen = (OpenAIGenerator(args.model, args.effort) if args.api else
+           CodexGenerator(args.model, args.effort, timeout=1800) if args.codex else QueueGenerator())
     for p in args.results:
         out = judge_file(ROOT / p, gen, args.workers)
         for m, v in summary(out).items():

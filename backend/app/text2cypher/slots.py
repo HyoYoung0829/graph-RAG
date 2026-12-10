@@ -664,8 +664,35 @@ def run_subsets(drv, c: dict, as_of: str | None, max_rows: int) -> list[dict]:
 _SUB_ID = {"reports": ("reports", "보고서"), "incidents": ("incidents", "사고"), "causes": ("causes", "원인"), "recs": ("recs", "권고")}
 
 
-def subset_notes(subs: list[dict] | None, target: str) -> list[str]:
-    """둘째부터의 집합 결과를 근거 메모 한 줄씩으로. 사고 수는 서로 다른 사고, 보고서·원인·권고는 그 ID 수."""
+SUB_DETAIL_MAX = 12   # 하위 집합 사고가 이보다 많으면 사고별 글을 싣지 않는다(근거 길이)
+
+
+def _subset_detail(drv, incs: list[str], cond: dict) -> list[str]:
+    """낱말 조건 하위 집합의 사고마다 제목과 낱말이 든 원인·권고 글을 한 줄씩(2026-12-11, 최종 테스트 fgl-11).
+
+    예전에는 사고 번호만 실어, 답 쓰기가 후보를 읽고 고를 수 없어 근거가 따로 있는 사고만 셌다(4건 후보 중 2건만 확인).
+    """
+    kws = [k for k in (cond.get("cause_keywords") or []) + (cond.get("rec_keywords") or []) if k]
+    if not kws or not incs or len(incs) > SUB_DETAIL_MAX or drv is None:
+        return []
+    rows = drv.execute_query("""
+        MATCH (i:Incident) WHERE i.incident_id IN $incs
+        OPTIONAL MATCH (i)<-[:ABOUT]-(r:Report)
+        OPTIONAL MATCH (r)-[:FOUND_CAUSE]->(c:Cause) WHERE any(k IN $kws WHERE c.text CONTAINS k)
+        OPTIONAL MATCH (r)-[:ISSUED]->(x:Recommendation) WHERE any(k IN $kws WHERE x.text CONTAINS k)
+        RETURN i.incident_id AS id, i.accident_date AS d, i.title AS t,
+               collect(DISTINCT c.kind + ': ' + c.text)[..2] AS cs, collect(DISTINCT x.text)[..2] AS xs
+        ORDER BY d""", incs=incs, kws=kws).records
+    out = []
+    for r in rows:
+        bits = [f"원인({c[:160]})" for c in r["cs"] if c] + [f"권고({x[:120]})" for x in r["xs"] if x]
+        out.append((f"  - 후보 사고 {r['id']} {r['d']} {r['t']}: " + ("; ".join(bits) if bits else "낱말이 든 원인·권고 글 없음")).replace("\n", " "))
+    return out
+
+
+def subset_notes(subs: list[dict] | None, target: str, drv=None) -> list[str]:
+    """둘째부터의 집합 결과를 근거 메모 한 줄씩으로. 사고 수는 서로 다른 사고, 보고서·원인·권고는 그 ID 수.
+    drv를 주면 낱말 조건 하위 집합의 사고마다 제목과 낱말이 든 원인·권고 글을 덧붙인다."""
     from .gold import ids_in
     lines = []
     for s in subs or []:
@@ -686,6 +713,7 @@ def subset_notes(subs: list[dict] | None, target: str) -> list[str]:
                          + (f" (사고 {', '.join(incs)})" if incs else
                             " (기준일까지 공개된 조사보고서를 조회한 결과, 이 조건에 맞는 사고가 없다. 이 수는 0건으로 답할 수 있다)")
                          + (" [결과 일부만]" if s.get("truncated") else ""))
+        lines += _subset_detail(drv, incs, s["conditions"])
     return lines
 
 

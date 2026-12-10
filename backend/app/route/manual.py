@@ -425,7 +425,7 @@ class Runner:
             if cond.get("date_from") or cond.get("date_to"):   # 건수의 기준을 답 쓰기·검증이 알 수 있게 적는다(verify-v2에서 더함)
                 basis = {"accident": "사고 발생일", "published": "보고서 공개일"}.get(cond.get("date_basis"), "기준 미정")
                 notes.append(f"건수·기간 기준: {basis} {cond.get('date_from') or '처음'} ~ {cond.get('date_to') or '기준일'}")
-            notes += subset_notes(t.get("subsets"), target)   # 둘째 수: 따로 조회한 집합(첫째 수를 옮겨 쓰지 않음)
+            notes += subset_notes(t.get("subsets"), target, getattr(self, "drv", None))   # 둘째 수: 따로 조회한 집합(첫째 수를 옮겨 쓰지 않음)
             kw = [f"{k}={cond[k]}" for k in ("cause_keywords", "rec_keywords") if cond.get(k)] +                  [f"하위 집계 {sub['label']}: {sub['conditions'][k]}" for sub in t.get("subsets") or []
                   for k in ("cause_keywords", "rec_keywords") if (sub.get("conditions") or {}).get(k)]
             if kw:   # 2026-12-09(확인용 ngl-02·03): 낱말 조건은 후보다. 낱말이 들어 있어도 주제가 아닌 것, 다른 말로 쓴 것이 있다

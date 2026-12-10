@@ -38,6 +38,7 @@ from .schemas import AskRequest, Turn
 
 TYPESET = ROOT / "evaluation/datasets/rail_typeset_v1.jsonl"
 TYPESET_NEW = ROOT / "evaluation/datasets/rail_typeset_new.jsonl"   # 고친 뒤 확인용 새 질문(typeset/write_new.py)
+TYPESET_FINAL = ROOT / "evaluation/datasets/rail_typeset_final.jsonl"   # 최종 테스트 100문항(typeset/write_final.py, 2026-12-10)
 TYPESET_NEW2 = ROOT / "evaluation/datasets/rail_typeset_new2.jsonl"   # 1회차 실패를 고친 뒤 2회차 새 질문(write_new --round 2)
 
 METHODS = ("vector", "graph_manual", "graph_auto")
@@ -93,10 +94,10 @@ def main() -> None:
     ap.add_argument("--methods", default=",".join(METHODS))
     ap.add_argument("--out", required=True, help="결과 파일(저장소 루트 기준)")
     ap.add_argument("--only", help="질문 ID 몇 개만(쉼표). 앞 질문도 함께 돈다. 시험용")
-    ap.add_argument("--dataset", choices=("final", "typeset", "typeset_new", "typeset_new2"), default="final")
+    ap.add_argument("--dataset", choices=("final", "typeset", "typeset_new", "typeset_new2", "typeset_final"), default="final")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    src = {"typeset": TYPESET, "typeset_new": TYPESET_NEW, "typeset_new2": TYPESET_NEW2}.get(args.dataset, FINAL)
+    src = {"typeset": TYPESET, "typeset_new": TYPESET_NEW, "typeset_new2": TYPESET_NEW2, "typeset_final": TYPESET_FINAL}.get(args.dataset, FINAL)
     rows = [json.loads(l) for l in src.read_text(encoding="utf-8").splitlines() if l.strip()]
     if args.only:
         by_id, keep = {r["id"]: r for r in rows}, set(args.only.split(","))
