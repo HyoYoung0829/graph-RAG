@@ -144,9 +144,9 @@ class QueueGenerator:
     """
     name = "claude-subagent"
 
-    def __init__(self, timeout: int = 7200) -> None:
+    def __init__(self, timeout: int = 7200, root: Path | None = None) -> None:
         from ..ingest.config import ROOT
-        self.root = Path(os.environ.get("LLM_QUEUE") or ROOT / "evaluation/llm_queue")
+        self.root = Path(root or os.environ.get("LLM_QUEUE") or ROOT / "evaluation/llm_queue")
         self.model = os.environ.get("LLM_MODEL") or "claude-subagent"
         self.effort = "-"
         self.timeout = timeout
@@ -154,13 +154,15 @@ class QueueGenerator:
             (self.root / d).mkdir(parents=True, exist_ok=True)
 
     def __call__(self, system: str, user: str) -> Reply:
+        import hashlib
         import json
-        import uuid
-        rid = f"{time.strftime('%H%M%S')}-{uuid.uuid4().hex[:8]}"
-        tmp = self.root / "req" / f"{rid}.tmp"
-        tmp.write_text(json.dumps({"id": rid, "system": system, "user": user}, ensure_ascii=False), encoding="utf-8")
-        tmp.rename(self.root / "req" / f"{rid}.json")
+        # 같은 요청은 같은 번호: 실행이 멈췄다 다시 돌 때 이미 받은 답을 쓰고, 기다리는 요청을 겹쳐 내지 않는다
+        rid = "q" + hashlib.sha256(f"{system}\x00{user}".encode()).hexdigest()[:20]
         out = self.root / "res" / f"{rid}.txt"
+        if not out.exists() and not (self.root / "req" / f"{rid}.json").exists()                 and not (self.root / "work" / f"{rid}.json").exists():
+            tmp = self.root / "req" / f"{rid}.tmp"
+            tmp.write_text(json.dumps({"id": rid, "system": system, "user": user}, ensure_ascii=False), encoding="utf-8")
+            tmp.rename(self.root / "req" / f"{rid}.json")
         t0 = time.perf_counter()
         while not out.exists():
             if time.perf_counter() - t0 > self.timeout:

@@ -223,3 +223,5 @@ __marimo__/
 .streamlit/secrets.toml
 evaluation/llm_queue/
 evaluation/llm_queue_judge/
+evaluation/llm_queue_write/
+evaluation/llm_queue_cross/
