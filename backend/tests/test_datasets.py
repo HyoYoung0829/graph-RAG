@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FINAL = ROOT / "evaluation/datasets/rail_scenario_final.jsonl"
-META = {r["board_id"]: r for r in csv.DictReader(open(ROOT / "docs/research/report_metadata.csv", encoding="utf-8-sig"))}
+META = {r["board_id"]: r for r in csv.DictReader(open(ROOT / "data/reference/report_metadata.csv", encoding="utf-8-sig"))}
 SNAPSHOTS = json.loads((ROOT / "evaluation/datasets/corpus_snapshots.json").read_text(encoding="utf-8"))
 BEHAVIOR = {"A": "answer", "B": "partial_answer_state_gap", "C": "abstain_suggest", "D": "evidence_no_assertion"}
 

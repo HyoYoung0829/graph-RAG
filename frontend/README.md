@@ -2,7 +2,7 @@
 
 ARAIB 철도사고 조사보고서와 사내 문서(합성 자료)로 만든 지식 그래프·검색·답변 API의 화면이다. Next.js(App Router)로 만들었다.
 
-**기준은 백엔드다.** 화면이 쓰는 타입은 백엔드 스키마([`backend/app/api/schemas.py`](../backend/app/api/schemas.py))에서 생성한 것만 쓴다. 이름과 값도 백엔드 그대로다(snake_case, 한국어 값). 계약과 엔드포인트는 [API 계약](../docs/api/README.md)에 있다. 백엔드 기준으로 맞추면서 시안에서 뺀 기능과 그 업무 가치는 [뺀 것과 바꾼 것](../docs/api/frontend_gaps.md)에 남겼다.
+**기준은 백엔드다.** 화면이 쓰는 타입은 백엔드 스키마([`backend/app/api/schemas.py`](../backend/app/api/schemas.py))에서 생성한 것만 쓴다. 이름과 값도 백엔드 그대로다(snake_case, 한국어 값). 계약과 엔드포인트는 [API 계약](../docs/api/README.md)에 있다. 백엔드 기준으로 맞추면서 시안에서 뺀 기능과 그 업무 가치는 뺀 것과 바꾼 것에 남겼다.
 
 ## 화면
 

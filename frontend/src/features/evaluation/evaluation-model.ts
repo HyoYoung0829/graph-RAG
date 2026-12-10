@@ -4,7 +4,7 @@ type Judgement = { correct: "correct" | "partial" | "wrong"; fatal: string[]; no
 type CaseLike = { method: string; question_id: string; question: string; answerability: string; split?: string | null; judgement: Judgement | null };
 type SummaryLike = { method: string; score: number; judged: number; fatal: number };
 
-/** 같은 답도 판정 회차에 따라 이만큼 흔들린다(docs/ROADMAP.md 8단계 기록). */
+/** 같은 답도 판정 회차에 따라 이만큼 흔들린다(평가 기록). */
 export const JUDGE_NOISE = 1.5;
 
 /** 칸 하나의 판정. 치명 오류가 있으면 정답 여부와 관계없이 치명으로 본다. */

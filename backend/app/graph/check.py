@@ -17,8 +17,8 @@ from .facts import CAUSE_TYPES, FACTS
 
 GOLD = ROOT / "evaluation/datasets/graph_extract_gold.json"
 FACTS_GOLD = ROOT / "evaluation/datasets/graph_facts_gold.json"
-CURATED = ROOT / "docs/research/incident_metadata.csv"     # 표본 조사 때 사람이 확인한 26건
-PAIRS = ROOT / "docs/research/temporal_pairs.csv"          # 중간·최종 보고서 4쌍
+CURATED = ROOT / "data/reference/incident_metadata.csv"     # 표본 조사 때 사람이 확인한 26건
+PAIRS = ROOT / "data/reference/temporal_pairs.csv"          # 중간·최종 보고서 4쌍
 FINAL = ROOT / "evaluation/datasets/rail_scenario_final.jsonl"
 
 # 건수 질문의 고정 Cypher. 조건은 평가 세트 정답의 해석을 그대로 옮겼다.

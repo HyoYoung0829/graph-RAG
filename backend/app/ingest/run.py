@@ -27,7 +27,7 @@ from .stages.parse import parse
 from .stages.structure import VERSION as STRUCTURE_VERSION, normalize_report_no, structure
 
 
-METADATA = ROOT / "docs/research/report_metadata.csv"  # 표지 텍스트에서 뽑은 보고서 번호(예: 2007-3)
+METADATA = ROOT / "data/reference/report_metadata.csv"  # 표지 텍스트에서 뽑은 보고서 번호(예: 2007-3)
 
 
 @functools.cache

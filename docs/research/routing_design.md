@@ -59,7 +59,7 @@ Text2Cypher(6단계)는 가지 4의 첫 단계로 들어가고, 개수·목록�
 2. 범위가 흐리면(기간, 종류) 흔한 해석 하나로 답하고 그 해석을 답 첫머리에 밝힌 뒤, 고를 수 있는 선택지("1년 / 5년 / 전체")를 붙인다.
 3. 대상이 갈리거나 기본값이 없으면 답하지 않고 되묻는다. 엉뚱한 대상을 그럴듯하게 답하는 것이 "모르겠다"보다 해롭기 때문이다.
 
-미리 고정한 대화 처리 채점 규칙(되묻기 s1-8, 앞 답 이어받기 s3-2·s3-4)과 같은 방향이다. [대화 처리 채점 규칙](question_set_draft.md#평가-세트-고정)
+미리 고정한 대화 처리 채점 규칙(되묻기 s1-8, 앞 답 이어받기 s3-2·s3-4)과 같은 방향이다. 대화 처리 채점 규칙
 
 ## 최종 질문 21개 대응
 
@@ -81,7 +81,7 @@ Text2Cypher(6단계)는 가지 4의 첫 단계로 들어가고, 개수·목록�
 
 ## 구현: 가지 1·2와 4의 집계, 출발 노드 연결 (2026-12-05)
 
-LLM 없이 규칙과 그래프 쿼리만으로 만들었다(`backend/app/graph_search/`). 점수를 내는 측정은 하지 않았다. 측정은 합성 문서가 다 모인 뒤 최종 비교에서 한 번에 한다. 대신 만든 것이 맞게 붙는지 검사 출력을 남겼다. [검사 출력](../../evaluation/results/graph_search_check_2026-12-05.txt)
+LLM 없이 규칙과 그래프 쿼리만으로 만들었다(`backend/app/graph_search/`). 점수를 내는 측정은 하지 않았다. 측정은 합성 문서가 다 모인 뒤 최종 비교에서 한 번에 한다. 대신 만든 것이 맞게 붙는지 검사 출력을 남겼다. 검사 출력
 
 | 파일 | 하는 일 |
 |---|---|
@@ -127,7 +127,7 @@ LLM 없이 규칙과 그래프 쿼리만으로 만들었다(`backend/app/graph_s
 
 **공통 형식** (`graph_search/result.py`). 모든 가지가 `BranchResult`(후보 `Candidate` 목록과 설명)를 돌려준다. 후보는 무엇(종류·키), 어떻게 찾았나(출발 개체·관계 경로), 근거 청크 ID, 가지별 덧붙임(건수, 상태, 공유 속성)을 담는다. `merge()`는 후보를 RRF로 합치고 같은 원문은 한 번만 남기며 어느 가지에서 왔는지 기록한다. 기존 가지는 옮기는 함수(`from_hits`, `from_paths`, `from_similar`, `from_aggregate`)로 맞췄고 결과는 바뀌지 않았다(검사 출력 1~4절이 전날과 같음).
 
-[검사 출력](../../evaluation/results/graph_search_check_2026-12-06.txt) · [합성 연결 대조](../../evaluation/results/followup_check_2026-12-06.txt)
+검사 출력 · 합성 연결 대조
 
 ## 가지를 손으로 지정해 돌린 결과 (2026-12-06)
 
@@ -156,7 +156,7 @@ LLM 없이 규칙과 그래프 쿼리만으로 만들었다(`backend/app/graph_s
 
 **최종 질문 결과를 보고 가지나 입력을 고치지 않았다.** 위 문제는 기록만 하고, 고칠 때는 새 이름으로 개발용·새 질문에서 잰다.
 
-[실행 결과](../../evaluation/results/answers_final_answer-v2_route-manual_2026-12-06.jsonl) · [판정](../../evaluation/results/answers_final_answer-v2_route-manual_2026-12-06_judged.json)
+실행 결과 · 판정
 
 ## 세 문제 고치기 (2026-12-06, route-manual-v2)
 
@@ -197,7 +197,7 @@ v2에서 남은 넷 가운데 dev-02-notation은 v1에서 맞던 질문이다(�
 - **해석의 한계.** 손 라우팅 v2의 점수가 v1보다 오른 것(12.5 → 15.5, s2-6이 0 → 1, s3-4가 0 → 0.5)은 최종 질문으로 찾은 문제를 고친 효과라 낙관적이다. 판정 회차도 다르다. 이 표에서 믿을 수 있는 비교는 같은 회차의 자동 대 손(16.0 대 15.5)이고, 차이는 질문 두 개라 "자동 라우팅이 손 라우팅만큼 한다" 이상으로 읽지 않는다.
 - 이번 결과를 보고 라우터나 가지를 고치지 않는다. 고칠 일이 생기면 새 이름으로 개발용·새 질문에서 잰다.
 
-[개발용 결과](../../evaluation/results/route_auto-v2_dev.jsonl) · [최종 가지 선택](../../evaluation/results/route_auto-v2_final.jsonl) · [답](../../evaluation/results/answers_final_answer-v2_route-auto_2026-12-06.jsonl) · [판정](../../evaluation/results/answers_final_answer-v2_route-auto_2026-12-06_judged.json)
+개발용 결과 · 최종 가지 선택 · 답 · 판정
 
 ## 대화 맥락 (2026-12-06, dialogue-v1, 기본은 끔)
 

@@ -39,7 +39,7 @@ Luna는 사용자가 문서를 올릴 때 돌아가는 인제스트용 LLM 자�
 - 같은 역에서 다른 날 난 사고 19곳(예: 익산역 5건, 서울역 4건)은 따로 남았다. 같은 날 다른 곳의 사고(2019-03-14 봉성–봉화, 수락산–도봉산)도 따로다.
 - 기존 표지 정보 표(`report_metadata.csv`)와 발생일이 다른 2건은 새 값이 맞다. 의정부–동두천 단전은 본문 "사고일시 2006. 12. 27"(파일 이름 061228이 틀림), 율촌역 중간보고서는 2016-04-22(파일 이름의 170501은 공개일).
 - 표지 정보 표의 `published_date`는 오래된 보고서에서 발생일을 잘못 읽은 경우가 있어(예: 숙대입구 2014-04-03) 쓰지 않는다.
-- 사고 목록: [`incident_table.csv`](incident_table.csv)
+- 사고 목록: `incident_table.csv`
 
 ## 엔티티 해소 ② 기관 (규칙, `orgs.py`)
 
@@ -75,7 +75,7 @@ v1을 158건에 돌린 뒤 입력 쪽 문제 두 가지가 나와 고쳤다. 정
 
 ## 검사
 
-전체 출력: [`graph_check_2026-12-05.txt`](../../evaluation/results/graph_check_2026-12-05.txt). 다시 돌리기: `cd backend && uv run --env-file ../.env python -m app.graph.load` 다음 `python -m app.graph.check`. 추출 결과는 [`graph_extract_graph-extract-v2.jsonl`](../../evaluation/results/graph_extract_graph-extract-v2.jsonl)로 커밋해 Luna 없이도 그래프를 다시 만들 수 있다.
+전체 출력: `graph_check_2026-12-05.txt`. 다시 돌리기: `cd backend && uv run --env-file ../.env python -m app.graph.load` 다음 `python -m app.graph.check`. 추출 결과는 [`graph_extract_graph-extract-v2.jsonl`](../../evaluation/results/graph_extract_graph-extract-v2.jsonl)로 커밋해 Luna 없이도 그래프를 다시 만들 수 있다.
 
 | 검사 | 결과 |
 |---|---|
@@ -122,7 +122,7 @@ s3-4에서 쓰는 269328의 권고도 9건(국토교통부 3, 한국철도공사
 
 | 무엇 | 누가 | 방법 |
 |---|---|---|
-| 운영기관·노선·장소 | 규칙 (`places.py`) | 사고 제목 첫머리의 기관 이름을 지금 이름으로 모으고, 첫머리가 노선이면 노선으로 정한다. 노선 ID는 "운영기관 노선명"(서울 1호선 ≠ 부산 1호선). [장소 목록](place_table.csv) |
+| 운영기관·노선·장소 | 규칙 (`places.py`) | 사고 제목 첫머리의 기관 이름을 지금 이름으로 모으고, 첫머리가 노선이면 노선으로 정한다. 노선 ID는 "운영기관 노선명"(서울 1호선 ≠ 부산 1호선). 장소 목록 |
 | 사고 차량 | Luna (`facts.py`, `graph-facts-v1`) | 개요와 차량 정보 절에서 열차 번호, 종류, 형식, 편성, 역할(사고 열차·충돌 상대·구원 열차) |
 | 원인 유형 | Luna, 정해진 9개 중에서 | 운전 취급, 작업·관제 취급, 차량, 선로, 분기기, 신호·통신, 전기, 관리 체계, 외부 요인. 원인마다 1~3개, 중심 유형이 첫째 |
 | 차량 계열 | 규칙 | 기관차 번호 4자리 → "NN00호대 기관차", 산천·이음 표기 → 그 이름. 같은 계열이 나온 다른 사고를 잇는 데 쓴다 |
