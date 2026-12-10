@@ -1,0 +1,12 @@
+{"id":"fresh-01","split":"dev","question":"2011년 광명역 KTX 탈선 조사에서 선로전환기 장애를 해결하려고 신호 유지보수자가 어떤 조작을 한 게 직접 원인이었나요?","answer":"진로표시회로를 점퍼선으로 직결했다.","evidence":[{"board_id":"154866","pdf_page":53}]}
+{"id":"fresh-02","split":"dev","question":"부산역 KTX 객차 화재는 제동장치의 어떤 고장에서 시작됐나요?","answer":"제동패널 분배변 메인밸브 고착으로 제동이 완전히 풀리지 않았다.","evidence":[{"board_id":"264604","pdf_page":46}]}
+{"id":"fresh-03","split":"dev","question":"전주역 화물열차 탈선에서 기관사는 출발신호와 관련해 무엇을 확인하지 않았나요?","answer":"ATS가 정지신호를 알렸는데 출발신호기의 정지신호를 확인하지 않았다.","evidence":[{"board_id":"156367","pdf_page":32}]}
+{"id":"fresh-04","split":"dev","question":"평택과 서정리 사이의 화물열차 탈선 후 차륜 점검에 관해 코레일에 어떤 비파괴검사를 권고했나요?","answer":"객·화차 차륜 검사기준을 강화하고 정비 시 비파괴 검사 장치나 장비를 이용한 검사를 검토·시행하도록 권고했다.","evidence":[{"board_id":"219349","pdf_page":48}]}
+{"id":"fresh-05","split":"dev","question":"영동선 백산역 화물열차 탈선에서 마모된 분기기의 어느 부품이 문제였나요?","answer":"마모 기준이 미흡한 텅레일이었다.","evidence":[{"board_id":"238052","pdf_page":43}]}
+{"id":"fresh-06","split":"dev","question":"대구선 하양과 청천 사이 철도장비 탈선의 직접 원인이 된 파손 부위와 파손 형태가 뭔가요?","answer":"소형침식차 앞차축이 피로균열로 파단됐다.","evidence":[{"board_id":"228709","pdf_page":39}]}
+{"id":"fresh-07","split":"dev","question":"오산역 무궁화호 집전장치 파손 이후 터널 브래키트의 유지보수 기준에 대해 어떤 개선을 권고했나요?","answer":"터널과 일반 개소의 환경을 비교해 내용연수와 점검 주기·방법 등 기준을 다시 정립하도록 했다.","evidence":[{"board_id":"222947","pdf_page":47}]}
+{"id":"fresh-08","split":"dev","question":"오수역에서 장비열차 트롤리가 탈선한 조사에서 작업 전에 확인하지 않은 부품은 무엇이었나요?","answer":"트롤리의 연결봉 상태다.","evidence":[{"board_id":"241455","pdf_page":29}]}
+{"id":"fresh-09","split":"check","question":"충북선 도안과 증평 사이 화물열차 탈선은 차축 베어링의 어떤 손상이 커지면서 발생했나요?","answer":"피로균열로 손상된 베어링 외륜이 파손되고 차축이 절손됐다.","evidence":[{"board_id":"227244","pdf_page":56}]}
+{"id":"fresh-10","split":"check","question":"대전조차장역 SRT 탈선에서는 레일에 처음 생긴 변형이 열차 통과 뒤 어떻게 바뀌었나요?","answer":"중계레일의 미세 좌굴이 여러 열차 통과 후 선로변형으로 확대됐다.","evidence":[{"board_id":"252549","pdf_page":70}]}
+{"id":"fresh-11","split":"check","question":"영천삼각선 북영천과 금호 사이 화물 탈선에서 차축이 절손되기 전 베어링에 어떤 현상이 있었나요?","answer":"차축 베어링이 발열했다.","evidence":[{"board_id":"258420","pdf_page":47}]}
+{"id":"fresh-12","split":"check","question":"호남선 익산역 새마을호 충돌은 추진운전 중 역무원과 기관사의 어떤 전호 관련 문제로 발생했나요?","answer":"역무원이 입환 전호를 연속적으로 하지 않았고 기관사는 전호 확인을 소홀히 했다.","evidence":[{"board_id":"234761","pdf_page":45}]}
