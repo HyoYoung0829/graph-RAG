@@ -67,7 +67,7 @@
     "text": "2020-11-06~2025-11-06에 발생한 화물열차 탈선 중 사고 당일까지 보고서가 공개된 사례는 6건이다.",
     "ev": [
      {
-      "file": "docs/research/report_metadata.csv",
+      "file": "data/reference/report_metadata.csv",
       "where": "엑셀로 열어 사고유형(accident_type)·화물(freight)·사고일(accident_date)·공표일(published_date) 열로 거른다"
      }
     ],
@@ -289,7 +289,7 @@
     "text": "전국 화물열차 기준으로 2021-12-04~2026-12-04 화물열차 탈선은 9건이었다.",
     "ev": [
      {
-      "file": "docs/research/report_metadata.csv",
+      "file": "data/reference/report_metadata.csv",
       "where": "엑셀로 열어 사고유형(accident_type)·화물(freight)·사고일(accident_date)·공표일(published_date) 열로 거른다"
      }
     ],
@@ -449,7 +449,7 @@
     "text": "2026년 3분기 공개 조사보고서는 3건이다(화물열차 탈선, 장비열차 탈선, 철도교통사상사고).",
     "ev": [
      {
-      "file": "docs/research/report_metadata.csv",
+      "file": "data/reference/report_metadata.csv",
       "where": "엑셀로 열어 사고유형(accident_type)·화물(freight)·사고일(accident_date)·공표일(published_date) 열로 거른다"
      }
     ],

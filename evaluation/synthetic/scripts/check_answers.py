@@ -28,7 +28,7 @@ def main():
     qs = {q["id"]: q for q in map(json.loads, open(ROOT / "evaluation/datasets/rail_scenario_final.jsonl", encoding="utf-8"))}
     cfg = json.load(open(V0 / "config.json", encoding="utf-8"))
     dates = {d["doc_id"]: d["date"] for c in cfg["chains"] for d in c["docs"] if not d.get("skipped")}
-    boards = {r["board_id"] for r in csv.DictReader(open(ROOT / "docs/research/report_metadata.csv", encoding="utf-8-sig"))}
+    boards = {r["board_id"] for r in csv.DictReader(open(ROOT / "data/reference/report_metadata.csv", encoding="utf-8-sig"))}
 
     errors, warnings, rows = [], [], {}
     for n, line in enumerate((V0 / "responses/05_answer/answers.txt").read_text(encoding="utf-8").splitlines(), 1):
