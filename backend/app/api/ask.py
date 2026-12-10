@@ -16,9 +16,8 @@ from ..answer import prompt as P
 from ..answer.evaluate import Retriever, _call as answer_call
 from ..answer.generate import generator
 from ..graph.meta import published_dates
-from ..retrieval.evaluate import K
 from ..route.auto import ROUTER_VERSION, Router
-from ..route.manual import ROUTE_VERSION, Runner, claim_marks, evidence, last_conditions, start_incident
+from ..route.manual import branch_plan, ROUTE_VERSION, Runner, claim_marks, evidence, last_conditions, start_incident
 from ..verify.check import VERIFY_VERSION, verify_and_revise
 from ..verify.rules import CHECK_VERSION, check_and_fix
 from . import schemas as S
@@ -105,8 +104,10 @@ class AskService:
                    "unavailable_board_ids": [b for b in self.runner.ret.by_board
                                              if not self.published.get(b) or self.published[b] > req.as_of]}
             query = " ".join(x for x in [req.context, *previous, req.question] if x)
-            k_each = K if len(branches) == 1 else K // 2
-            ran = [self.runner.run_branch(b, row, query, item, k_each) for b in branches]
+            # 그래프 가지를 고르면 문서 검색을 늘 바탕으로 함께 돌린다(branch_plan, route-v5)
+            plan = branch_plan(branches)
+            branches = [b for b, _ in plan]
+            ran = [self.runner.run_branch(b, row, query, item, k) for b, k in plan]
             results = [res for res, _ in ran]
             conditions = last_conditions([tr for _, tr in ran]) or None
             ev = evidence(self.runner, results, req.as_of, self.published, start_incident([tr for _, tr in ran]))

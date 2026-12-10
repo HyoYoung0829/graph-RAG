@@ -618,10 +618,16 @@ export function EvaluationView() {
       <section aria-labelledby="final-heading" className="space-y-6">
         <div>
           <h2 id="final-heading" className="text-lg font-bold tracking-[-0.02em]">
-            마지막 비교: 일반 RAG와 그래프 RAG
+            마지막 비교와 최종 테스트
           </h2>
-          <p className="mt-1 text-sm leading-6 text-ink-muted">위의 선택을 모두 모은 그래프 RAG를, 처음 보는 질문으로 일반 RAG와 견줬습니다.</p>
-          <p className="mt-1 text-xs leading-5 text-ink-subtle">아래 결과는 문서 검색을 가중 RRF로 바꾸기 전의 평가 기록입니다.</p>
+          {runId === "typeset_new2" ? (
+            <>
+              <p className="mt-1 text-sm leading-6 text-ink-muted">위의 선택을 모두 모은 그래프 RAG를, 처음 보는 질문으로 일반 RAG와 견줬습니다.</p>
+              <p className="mt-1 text-xs leading-5 text-ink-subtle">아래 결과는 문서 검색을 가중 RRF로 바꾸기 전의 평가 기록입니다.</p>
+            </>
+          ) : (
+            <p className="mt-1 text-sm leading-6 text-ink-muted">유형마다 25문항으로 그래프 RAG 자체의 정확도를 재고, 약한 유형을 고친 뒤 같은 질문으로 다시 쟀습니다. 일반 RAG와의 비교는 결과 고르기에서 볼 수 있습니다.</p>
+          )}
         </div>
         {list.length > 1 && (
           <section aria-label="결과 고르기" className="rounded-2xl bg-surface px-5 py-3.5 text-sm shadow-[var(--shadow-card)] ring-1 ring-line">

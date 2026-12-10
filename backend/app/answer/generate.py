@@ -136,7 +136,42 @@ class OpenAIGenerator:
         return Reply(text, seconds, usage)
 
 
+class QueueGenerator:
+    """Claude 서브에이전트가 답하는 호출(2026-12-09부터 API를 쓰지 않는다). 프롬프트를 대기열 폴더에 파일로 두고
+    서브에이전트가 쓴 답 파일을 기다린다. 서브에이전트는 app.answer.queue_worker로 요청을 하나씩 가져가 답을 넣는다.
+
+    폴더(LLM_QUEUE, 기본 evaluation/llm_queue): req/<id>.json(대기) → work/<id>.json(가져감) → res/<id>.txt(답).
+    """
+    name = "claude-subagent"
+
+    def __init__(self, timeout: int = 7200, root: Path | None = None) -> None:
+        from ..ingest.config import ROOT
+        self.root = Path(root or os.environ.get("LLM_QUEUE") or ROOT / "evaluation/llm_queue")
+        self.model = os.environ.get("LLM_MODEL") or "claude-subagent"
+        self.effort = "-"
+        self.timeout = timeout
+        for d in ("req", "work", "res"):
+            (self.root / d).mkdir(parents=True, exist_ok=True)
+
+    def __call__(self, system: str, user: str) -> Reply:
+        import hashlib
+        import json
+        # 같은 요청은 같은 번호: 실행이 멈췄다 다시 돌 때 이미 받은 답을 쓰고, 기다리는 요청을 겹쳐 내지 않는다
+        rid = "q" + hashlib.sha256(f"{system}\x00{user}".encode()).hexdigest()[:20]
+        out = self.root / "res" / f"{rid}.txt"
+        if not out.exists() and not (self.root / "req" / f"{rid}.json").exists()                 and not (self.root / "work" / f"{rid}.json").exists():
+            tmp = self.root / "req" / f"{rid}.tmp"
+            tmp.write_text(json.dumps({"id": rid, "system": system, "user": user}, ensure_ascii=False), encoding="utf-8")
+            tmp.rename(self.root / "req" / f"{rid}.json")
+        t0 = time.perf_counter()
+        while not out.exists():
+            if time.perf_counter() - t0 > self.timeout:
+                raise RuntimeError(f"서브에이전트 답 없음: {rid}")
+            time.sleep(1)
+        return Reply(out.read_text(encoding="utf-8"), time.perf_counter() - t0)
+
+
 def generator(name: str | None = None):
     """name이 없으면 LLM_GENERATOR(기본 codex)를 쓴다."""
     name = name or os.environ.get("LLM_GENERATOR") or "codex"   # .env에 빈 값이면 codex
-    return {"codex": CodexGenerator, "openai": OpenAIGenerator}[name]()
+    return {"codex": CodexGenerator, "openai": OpenAIGenerator, "queue": QueueGenerator}[name]()

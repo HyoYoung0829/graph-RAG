@@ -63,7 +63,9 @@ ALL_SOURCES = ("real", "synthetic-v0", "synthetic-v1")
 #     상태를 정한 점검표를 앞당길 때 그 앞 작업 일지 조각도 남기기(vd-15) (docs/research/routing_doc_anchor.md)
 # v8(2026-12-08): 권고별 근거 자리 나누기(spread_recs), 점검표 미흡 행 우선(keep_deciding), 두 번째 사고 찾기(link.split_other·companion, vd-09).
 # v9(2026-12-08 밤): 사내 문서 제목만 든 조각을 근거에서 뺌(drop_titles, vd-12·14).
-ROUTE_VERSION = "route-manual-v10"
+# v11(2026-12-10): 그래프 가지에 문서 검색(가중 RRF)을 바탕으로 함께(branch_plan), 약한 출발점은 문서 검색으로(vector_seed).
+ROUTE_VERSION = "route-manual-v11"
+VSEED_K = 5   # 출발 사고를 문서 검색으로 정할 때 보는 상위 조각 수
 
 # 질문 → 가지. 가지 이름: vector, metapath:<종류>, similar, aggregate, recs_t2c(가지 3, Text2Cypher 집합의 권고 상태),
 # recs_seed(가지 3, 출발 사고 보고서의 권고 상태), responsible(가지 3, 장소의 그날 담당자)
@@ -260,13 +262,47 @@ class Runner:
             return False
         return bool(d) and d <= as_of
 
+    def hidden(self, row: dict) -> frozenset[str]:
+        """기준일에 볼 수 없는 조각(공개 전 보고서·기준일 뒤 사내 문서)."""
+        return frozenset({c.chunk_id for b in row["unavailable_board_ids"] for c in self.ret.by_board.get(b, ())}
+                         | self.future_chunks(row["as_of"]))
+
+    def vector_seed(self, query: str, row: dict, k: int = VSEED_K) -> dict | None:
+        """글로 출발 사고를 못 잡았을 때(장소·날짜·보고서 번호·문서 번호 없음) 문서 검색 상위 조각이 가리키는 사고에서 출발한다.
+
+        2026-12-09(확인용 xmh-05): "철도공단이 2025년 말에 낸 차축발열검지장치 재정비 결과 점검표"는 장소·날짜가 없어 글 맞추기가
+        기관·종류만 맞은 엉뚱한 사고(의왕·천안·인천)를 출발점으로 삼았다. 문서 검색은 그 점검표를 1위로 찾았다. 그래프 검색이
+        문서 검색보다 못한 출발점을 쓰지 않게, 상위 k개 조각이 가리키는 사고(보고서 조각은 그 사고, 사내 문서 조각은 그 문서가
+        이어진 권고의 사고)를 세어 가장 많이 가리킨 사고에서 출발한다. 사내 문서가 가리켰으면 그 문서를 출발 문서(anchor)로 쓴다.
+        """
+        as_of = row["as_of"]
+        hits = self.vec.search(query, k, self.hidden(row))
+        votes: dict[str, float] = {}
+        docs: dict[str, list[str]] = {}   # 사고 → 그 사고를 가리킨 사내 문서 번호
+        for i, h in enumerate(hits):
+            w = 1 / (1 + i)   # 위 조각일수록 크게
+            d = self.internal.get(h.chunk_id)
+            if d and d["doc_no"]:
+                a = lk.doc_anchor(self.drv, as_of, doc_nos=[d["doc_no"]])
+                incs = a["incidents"] if a else []
+                for inc in incs:
+                    votes[inc] = votes.get(inc, 0) + w / len(incs)
+                    if d["doc_no"] not in docs.setdefault(inc, []):
+                        docs[inc].append(d["doc_no"])
+            elif inc := self.report_incident.get(self.ret.owner.get(h.chunk_id, "")):
+                votes[inc] = votes.get(inc, 0) + w
+        if not votes:
+            return None
+        top = max(votes, key=votes.get)
+        anchor = lk.doc_anchor(self.drv, as_of, doc_nos=docs[top]) if docs.get(top) else None
+        return {"incidents": [top], "anchor": anchor, "docs": docs.get(top, [])}
+
     # --- 가지 실행 ---
     def run_branch(self, name: str, row: dict, query: str, item: dict, k: int) -> tuple[BranchResult, dict]:
         as_of = row["as_of"]
         trace: dict = {"branch": name}
         if name == "vector":
-            hidden = frozenset({c.chunk_id for b in row["unavailable_board_ids"] for c in self.ret.by_board.get(b, ())}
-                               | self.future_chunks(as_of))
+            hidden = self.hidden(row)
             # 질문이 공식 보고서 번호를 적었으면 그 보고서 안의 가까운 조각을 앞에 둔다(절반까지). 나머지는 가중 RRF 검색.
             linked = lk.link(query, self.cat, as_of)
             named, notes = self.report_check(linked, as_of)
@@ -291,6 +327,10 @@ class Runner:
                          seeds=by_report if len(by_report) > 1 else [c["incident"] for c in cands[:3]],
                          **({"by_report": True} if len(by_report) > 1 else {}))
             report_notes = self.report_check(linked, as_of)[1]
+            # 글로 잡은 출발 사고가 약하면(장소·날짜·번호 없음) 문서 검색 상위 조각이 가리킨 사고·문서를 출발점으로 쓴다(route-v5)
+            weak = (not missing and not linked.doc_nos and not by_report and not (cands and lk.strong(cands[0]))
+                    and (name.startswith("metapath") or name == "recs_seed"))
+            vs = self.vector_seed(query, row) if weak else None
             if name == "similar":
                 if not missing and lk.pinned(cands[0] if cands else None):
                     # 글이 날짜·보고서 번호로 그래프에 있는 사고를 짚었다: 그 사고의 속성(차량·원인 유형 포함)으로 찾고 그 사고는 뺀다.
@@ -314,6 +354,8 @@ class Runner:
                 return responsible(self.drv, linked.places, as_of=as_of), trace
             if name == "recs_seed":
                 anchor, doc_notes = self.anchor(linked, cands, missing, query, as_of)
+                if not anchor and vs and vs["anchor"]:
+                    anchor = {**vs["anchor"], "how": "vector"}
                 if anchor:   # 사고 대신 사내 문서(번호·가장 가까운 계획)에서 권고로 거슬러 올라간다(link-v5)
                     trace.update(seeds=anchor["incidents"], recs=anchor["recs"], anchor=anchor, missing=False)
                     trace.pop("by_report", None)
@@ -321,10 +363,18 @@ class Runner:
                     res.notes = [lk.anchor_note(anchor)] + doc_notes + res.notes + report_notes
                     return res, trace
                 report_notes = doc_notes + report_notes
-            if missing or not cands:
+            if missing or not (cands or vs):
                 return BranchResult(name, [], ["질문의 사고는 기준일에 그래프에 없다(대상 사고 없음)"] + report_notes), trace
-            start = by_report if len(by_report) > 1 else (self.year_starts(item.get("question") or "", as_of)
-                                                          or starts(cands, query))
+            if vs:
+                start = vs["incidents"]
+                trace.update(seeds=start, vector_seed=True)
+                report_notes = report_notes + [f"질문에 장소·날짜·보고서 번호가 없어 문서 검색 상위 조각이 가장 많이 가리킨 사고 "
+                                               f"{start[0]}에서 출발했다" + (f"(사내 문서 {', '.join(vs['docs'])})" if vs["docs"] else "")]
+            else:
+                start = by_report if len(by_report) > 1 else (self.year_starts(item.get("question") or "", as_of)
+                                                              or starts(cands, query))
+                if len(start) > 1:   # 2026-12-09(nag-02): 연도별로 짚은 둘째 사고가 "다른 사고"로 표시됐다. 실제 출발 사고를 남긴다
+                    trace.update(seeds=list(start), multi=True)
             if name == "recs_seed":
                 recs = sorted({p["path"][2]["key"] for p in expand(self.drv, start, "recs", as_of)})
                 trace["recs"] = recs
@@ -375,7 +425,7 @@ class Runner:
             if cond.get("date_from") or cond.get("date_to"):   # 건수의 기준을 답 쓰기·검증이 알 수 있게 적는다(verify-v2에서 더함)
                 basis = {"accident": "사고 발생일", "published": "보고서 공개일"}.get(cond.get("date_basis"), "기준 미정")
                 notes.append(f"건수·기간 기준: {basis} {cond.get('date_from') or '처음'} ~ {cond.get('date_to') or '기준일'}")
-            notes += subset_notes(t.get("subsets"), target)   # 둘째 수: 따로 조회한 집합(첫째 수를 옮겨 쓰지 않음)
+            notes += subset_notes(t.get("subsets"), target, getattr(self, "drv", None))   # 둘째 수: 따로 조회한 집합(첫째 수를 옮겨 쓰지 않음)
             kw = [f"{k}={cond[k]}" for k in ("cause_keywords", "rec_keywords") if cond.get(k)] +                  [f"하위 집계 {sub['label']}: {sub['conditions'][k]}" for sub in t.get("subsets") or []
                   for k in ("cause_keywords", "rec_keywords") if (sub.get("conditions") or {}).get(k)]
             if kw:   # 2026-12-09(확인용 ngl-02·03): 낱말 조건은 후보다. 낱말이 들어 있어도 주제가 아닌 것, 다른 말로 쓴 것이 있다
@@ -657,7 +707,7 @@ def start_incident(traces: list[dict]) -> list[str] | None:
         if (b.startswith("metapath") or b == "recs_seed" or (b == "vector" and tr.get("by_report"))
                 or (b == "recs_t2c" and tr.get("anchor"))) and tr.get("seeds") and not tr.get("missing"):
             # 사내 문서에서 출발했으면(anchor) 그 문서가 다룬 권고의 사고 모두가 출발 사고다
-            return list(tr["seeds"]) if tr.get("by_report") or tr.get("anchor") else tr["seeds"][:1]
+            return list(tr["seeds"]) if tr.get("by_report") or tr.get("anchor") or tr.get("multi") else tr["seeds"][:1]
     return None
 
 
@@ -774,6 +824,20 @@ def spread_recs(runner: Runner, chunk_ids: list[str], sources: dict, k: int) -> 
     return out
 
 
+def branch_plan(branches: list[str]) -> list[tuple[str, int]]:
+    """라우터가 고른 가지 → (가지, 조각 수). 그래프 가지를 고르면 문서 검색(vector)을 늘 바탕으로 함께 돌린다(route-v5).
+
+    2026-12-09(확인용 2회차 ①): 그래프 가지만 돌리면 문서 검색 결과를 통째로 버려, 문서 검색이 1위로 찾은 공단 계획(xmh-03)·
+    점검표(xmh-05)가 근거에 없었다. 그래프 검색은 "문서 검색 대신"이 아니라 "문서 검색 + 그래프 확장"이어야 한다.
+    그래프 가지는 예전과 같은 수(하나면 K, 둘이면 K/2씩)를 받고, 문서 검색은 K/2를 더 받는다.
+    """
+    if branches == ["vector"]:
+        return [("vector", K)]
+    graph = [b for b in branches if b != "vector"]
+    k_each = K if len(graph) == 1 else K // 2
+    return [(b, k_each) for b in graph] + [("vector", K // 2)]
+
+
 def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, published: dict,
              start: str | list[str] | None = None) -> list[P.Evidence]:
     """가지 결과 → 답 쓰기 근거. 그래프 사실(관계·건수·상태)을 가지마다 한 조각으로, 그 뒤에 원문 조각(합쳐서 K개).
@@ -793,6 +857,15 @@ def evidence(runner: Runner, results_b: list[BranchResult], as_of: str, publishe
     pos = {c: i for i, c in enumerate(chunk_ids)}
     chunk_ids = spread_recs(runner, chunk_ids, merge(results_b)["chunks"], K)
     chunk_ids = sorted(keep_deciding(runner, chunk_ids, deciding_docs(results_b), K, deciding_work(results_b)), key=pos.get)
+    # 그래프 가지와 함께 돈 문서 검색(바탕, branch_plan)의 조각은 그래프 조각에 밀리지 않게 K개 밖에 더 싣는다(route-v5)
+    if len(results_b) > 1:
+        base = [ch for r in results_b if r.branch == "vector" for c in r.candidates for ch in c.evidence]
+        base = [c for c in dict.fromkeys(base) if runner.visible(c, as_of, published) and c not in chunk_ids]
+        extra = drop_titles(runner, base)[:K // 2]
+        if starts:
+            other.update({c: inc for c in extra
+                          if (inc := runner.report_incident.get(runner.ret.owner.get(c, ""))) and inc not in starts})
+        chunk_ids = chunk_ids + extra
     no = getattr(runner, "report_no", {})
     ev = [P.Evidence(f"graph:{g.branch}:{i}", "그래프",
                      "보고서 번호 확인" if g.branch == "vector" else f"그래프 조회 결과({g.branch})", as_of, "", "가지 결과",
@@ -896,9 +969,10 @@ def run_method(method: str, rows: list[dict], queries: dict, ctx: dict, dialogue
                     question = rule["user_reply"]
                     query = f"{query} {rule['user_reply']}"
         while len(turns) < 2 and not (turns and "user_reply" not in rule):
-            k_each = K if len(branches) == 1 else K // 2
+            plan = branch_plan(branches)   # 그래프 가지면 문서 검색을 바탕으로 함께(route-v5)
+            branches = [b for b, _ in plan]
             results_b, traces = [], []
-            for b in branches:
+            for b, k_each in plan:
                 res, tr = runner.run_branch(b, r, query, {**item, "question": question}, k_each)
                 results_b.append(res)
                 traces.append(tr)

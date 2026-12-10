@@ -21,7 +21,7 @@ export function verdictOf(item: { judgement: Judgement | null }): Verdict {
 
 /** 질문 ID 앞부분(s1-3 → s1, mh-04 → mh). 형식이 다르면 '기타'. */
 export function scenarioOf(questionId: string) {
-  const m = /^(s\d+)-/.exec(questionId) ?? /^[nx]?(mh|gl|ag|cn)-/.exec(questionId);
+  const m = /^(s\d+)-/.exec(questionId) ?? /^[nxf]?(mh|gl|ag|cn)-/.exec(questionId);
   return m?.[1] ?? "기타";
 }
 
@@ -29,6 +29,8 @@ export function scenarioOf(questionId: string) {
 export const METHOD_NAME: Record<string, string> = {
   vector: "일반 RAG",
   graph_auto: "그래프 RAG",
+  graph_before: "그래프 RAG (튜닝 전)",
+  graph_tuned: "그래프 RAG (튜닝 후)",
   graph_manual: "그래프 RAG (사람이 경로 지정)",
   bm25: "낱말 검색",
   rrf: "낱말+뜻 검색",

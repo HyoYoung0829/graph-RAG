@@ -369,6 +369,9 @@ def anchor_note(anchor: dict) -> str:
     docs = ", ".join(f"{d['doc_no']}({d['date']} 「{d['title']}」)" for d in anchor["docs"])
     if anchor["how"] == "doc_no":
         return f"질문에 적힌 사내 문서 {docs}와 그 앞 문서들이 다룬 권고에서 출발했다"
+    if anchor["how"] == "vector":
+        return (f"질문에 장소·날짜·문서 번호가 없어, 문서 검색 상위 조각이 가리킨 사내 문서 {docs}와 그 앞 문서들이 다룬 "
+                "권고에서 출발했다")
     return (f"질문이 사고를 특정하지 않아, 질문과 가장 가까운 사내 문서 {docs}와 그 앞 문서들이 다룬 권고에서 출발했다"
             f"(유사도 {anchor['sim']}). 질문이 가리킨 계획이 이 문서가 아니면 이 결과는 해당하지 않는다")
 

@@ -7,7 +7,10 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-PROMPT_VERSION = "answer-v7"
+PROMPT_VERSION = "answer-v8"
+# answer-v7 → v8 (2026-12-10, 최종 테스트 100문항 실패 분석): 관계 조건 유형 25개 중 9개가 답은 맞았는데 "참고"에
+# 질문의 기간·노선·조건을 벗어난 다른 사고를 덧붙여 치명 오류가 됐다(fcn-05·07·09·16·17·18·22·23·24). 조건으로 고르거나
+# 세는 질문이면 참고에 조건 밖 사고를 쓰지 않게 했다. 다른 사고의 권고 건수를 이 사고에 붙인 것(fcn-14)도 규칙에 더했다.
 # answer-v6 → v7 (2026-12-08, 유형별 평가 40문항 실패 분석): 근거에 사고별 원인·권고 목록이 있는데도 "확인할 수 없다"로 미뤘다
 # (cn-03·04·06). 목록에서 직접 골라 세게 했다. 원인 유형 순위는 사고 수로 세고(gl-02), 동률은 모두 적게 했다(gl-09).
 # answer-v5 → v6 (2026-12-08, 유형별 평가 개선용에서 나온 일반 문제): 건수 범위 규칙 때문에 집계가 있는데도 범위를
@@ -127,7 +130,13 @@ _OUTPUT_V5 = _OUTPUT_V3.replace(
 
 SYSTEMS = {"answer-v2": _RULES + _OUTPUT_V2, "answer-v3": _RULES + _OUTPUT_V3, "answer-v4": _RULES + _OUTPUT_V4,
            "answer-v5": _RULES_V5 + _OUTPUT_V5, "answer-v6": _RULES_V6 + _OUTPUT_V5,
-           "answer-v7": _RULES_V7 + _OUTPUT_V5}
+           "answer-v7": _RULES_V7 + _OUTPUT_V5,
+           "answer-v8": _RULES_V7 + _OUTPUT_V5.replace(
+    """다른 사고의 내용을 참고로 쓸 때는 다른 사고라고 밝히고 번호를 단다.""",
+    """다른 사고의 내용을 참고로 쓸 때는 다른 사고라고 밝히고 번호를 단다.
+   - 질문이 기간·운영기관·노선·사고 종류·원인 같은 조건으로 사고나 권고를 고르거나 세라고 하면, note에 그 조건에 맞지 않는
+     사고·권고를 쓰지 않는다(기간 밖·다른 노선의 사고를 "참고"로 덧붙이는 것도 조건 위반이다). 그런 질문의 note는 비워 둔다.
+   - 권고 건수·기관별 건수는 그 사고의 보고서에 적힌 수만 쓴다. 근거 조각에 다른 사고의 건수가 보이면 이 사고의 수로 쓰지 않는다.""")}
 SYSTEM = SYSTEMS[PROMPT_VERSION]
 
 

@@ -14,7 +14,7 @@ from . import schemas as S
 
 SCORE = {"correct": 1.0, "partial": 0.5, "wrong": 0.0}
 TYPESET = ROOT / "evaluation/datasets/rail_typeset_v1.jsonl"
-TYPESETS = {p.name: p for p in (TYPESET, ROOT / "evaluation/datasets/rail_typeset_new.jsonl", ROOT / "evaluation/datasets/rail_typeset_new2.jsonl")}   # 유형별 평가 질문(typeset/finalize.py). 결과 config.dataset이 이 이름이다
+TYPESETS = {p.name: p for p in (TYPESET, ROOT / "evaluation/datasets/rail_typeset_new.jsonl", ROOT / "evaluation/datasets/rail_typeset_new2.jsonl", ROOT / "evaluation/datasets/rail_typeset_final.jsonl")}   # 유형별 평가 질문(typeset/finalize.py). 결과 config.dataset이 이 이름이다
 JUDGES = ("gpt-6.2-sol", "gpt-6-sol", "gpt-6.1-terra")
 
 # 탭에 보일 평가. 위에서부터 먼저 보일 순서. 화면은 면접관·처음 보는 사람이 읽는다: 무엇을 알고 싶었나, 무엇을 비교했나,
@@ -35,7 +35,28 @@ TYPES = [
      "2011~2014년 부산 1호선 전동열차 화재 중 부산교통공사는 권고를 받았지만 다른 운영기관 대상 권고는 없던 사고는?"),
 ]
 
+GRAPH_BEFORE = ("그래프 RAG (튜닝 전)", "위 그래프 RAG를 최종 테스트 질문에 처음 돌린 결과(2026-12-10).")
+GRAPH_AFTER = ("그래프 RAG (튜닝 후)", "약한 유형의 탈락 문항을 보고 고친 뒤 같은 질문으로 다시 돌린 결과. 조건으로 고른 질문에서 조건 밖 사고를 "
+               "'참고'로 덧붙이지 않게 했고, 낱말로 고른 후보마다 원인·권고 글을 함께 실었다.")
+
 RUNS: dict[str, dict] = {
+    # 2026-12-11: 최종 테스트 100문항(유형마다 25개). 튜닝 전·후를 한 결과로 보인다. docs/research/type_eval_design.md 7절
+    "typeset_final": {
+        "title": "최종 테스트: 유형마다 25문항, 튜닝 전과 후",
+        "conclusion": "같은 100문항에서 그래프 RAG가 튜닝 전 70.5점, 튜닝 후 86점. 관계 조건(13 → 23.5점, 유형마다 25점 만점)과 "
+                      "집계(18 → 22점)가 가장 많이 올랐다. 전체 요약은 오르지 않았다(19 → 18.5점): 남은 감점은 '이 권고가 질문의 주제를 "
+                      "직접 다뤘나' 같은 경계 판단이 대부분으로, 사람끼리도 갈리는 부분이다. 탈락 문항을 보고 고친 뒤 같은 질문으로 다시 잰 "
+                      "점수라 처음 보는 질문에서는 이보다 낮을 수 있다.",
+        "goal": "일반 RAG가 약한 네 유형에서 그래프 RAG 자체의 정확도를 넉넉한 표본으로 재고, 약한 유형을 고쳐 얼마나 오르는지 본다.",
+        "compare": [GRAPH_BEFORE, GRAPH_AFTER],
+        "questions": "철도사고 조사보고서와 사내 후속 문서로 답할 수 있는 질문 100개(유형마다 25개). 시스템 구조를 모르는 별도 모델"
+                     "(gpt-6.1-terra)이 이전 질문과 겹치지 않게 썼다. 정답을 다른 호출로 대조한 것은 16개뿐이고, 채점 뒤 자료와 맞지 않는 "
+                     "정답 3개를 자료대로 고쳤다.",
+        "types": TYPES,
+        "scoring": "문항마다 정답 1점, 일부 맞음 0.5점, 틀림 0점이다. 다른 사고와 섞기·건수 틀리기처럼 치명적인 실수가 있으면 0점이다. "
+                   "답은 Claude가 쓰고, 다른 모델(gpt-6.2-sol)이 정답과 대조해 채점했다. 채점자는 튜닝 전 답인지 후 답인지 모른다. "
+                   "점수는 100점 만점으로 바꿔 보인다.",
+    },
     # 2026-12-09: 탭은 '단계별 기술 선택과 근거' 다음에 마지막 비교 하나만 보인다. 개선 전·후 회차(typeset_v1_base·v2·v5, typeset_new·
     # new_v5)와 이전 업무 상황 21문항 결과는 파일과 docs/research/type_eval_design.md에만 둔다.
     "typeset_new2": {
@@ -63,7 +84,8 @@ def _questions(config: dict | None = None) -> dict[str, dict]:
 
 def _judged_path(path: Path) -> Path | None:
     for j in (path.with_name(path.stem + "_judged.json"),
-              *(path.with_name(f"{path.stem}_api_{m}_judged.json") for m in JUDGES)):
+              *(path.with_name(f"{path.stem}_{how}_{m}_judged.json") for how in ("codex", "api") for m in JUDGES),
+              path.with_name(f"{path.stem}_subagent_judged.json")):
         if j.exists():
             return j
     return None
