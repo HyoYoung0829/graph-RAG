@@ -7,7 +7,7 @@
 - 장소: 제목의 역·기지·신호소·건널목·터널. 구간 앞쪽 역("북영천-화산역")은 "역"을 붙여 더한다. 노선 이름은 장소에서 뺀다. 같은 역을 여러 기관이 쓰면(신도림역) 장소는
   하나이고, 사고마다 어느 기관 노선에서 났는지가 다르다.
 
-실행 (저장소 루트): cd backend && uv run python -m app.graph.places   → docs/research/place_table.csv
+실행 (저장소 루트): cd backend && uv run python -m app.graph.places   → data/reference/place_table.csv
 """
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ from collections import defaultdict
 from ..ingest.config import ROOT
 from . import orgs
 
-INCIDENTS = ROOT / "docs/research/incident_table.csv"
-PLACE_TABLE = ROOT / "docs/research/place_table.csv"
+INCIDENTS = ROOT / "data/reference/incident_table.csv"
+PLACE_TABLE = ROOT / "data/reference/place_table.csv"
 
 # 제목 첫머리가 기관 이름이 아닐 때. (첫머리 패턴, 운영기관)
 PREFIX_RULES = [

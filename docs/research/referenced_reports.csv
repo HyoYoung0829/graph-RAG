@@ -1,5 +1,0 @@
-﻿board_id,incident_date,registered_date,train,filename,pages,sha256,native_text_chars,source_url
-261009,2023-12-10,2024-10-14,3128,충북선 도안-증평역 사이 화물열차 탈선사고 조사보고서.pdf,57,4959807c616f8ad50a09c93114acd796438e556d2731c7fcfeda9c6cb8feb2b2,35721,https://araib.molit.go.kr/USR/BORD0201/m_34513/DTL.jsp?id=araib0306&idx=261009&mode=view
-259542,2023-10-18,2024-07-15,3956,중앙선 아화-영천역 사이 화물열차 탈선사고 조사보고서1.pdf,96,296e73ad17414d30c72997d35ed59bac5866dedfbf66d6caf1e73b37cb418420,0,https://araib.molit.go.kr/USR/BORD0201/m_34513/DTL.jsp?id=araib0306&idx=259542&mode=view
-242093,2019-03-14,2020-06-19,3398,20190314_한국철도공사 영동선 봉성~봉화역 화물열차탈선 최종보고서.pdf,35,945de5415baf157bd55c242814dd646643323489c34647a9ed10e420c9b90292,19789,https://araib.molit.go.kr/USR/BORD0201/m_34513/DTL.jsp?id=araib0306&idx=242093&mode=view
-242092,2019-02-18,2020-06-19,3081,20190218_한국철도공사 경전선 완사진주역간화물열차탈선사고 최종보고서.pdf,37,24206dd98abf739d5d3a71c4b7a50f05a2e02eb988aa8053b9cfe2486976cd56,21359,https://araib.molit.go.kr/USR/BORD0201/m_34513/DTL.jsp?id=araib0306&idx=242092&mode=view

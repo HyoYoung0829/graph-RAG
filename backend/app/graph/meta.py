@@ -17,8 +17,8 @@ from dataclasses import asdict, dataclass, field
 
 from ..ingest.config import ROOT
 
-META = ROOT / "docs/research/report_metadata.csv"
-BOARD = ROOT / "docs/research/board_registered.csv"
+META = ROOT / "data/reference/report_metadata.csv"
+BOARD = ROOT / "data/reference/board_registered.csv"
 BULK_REGISTERED = "2011-01-07"
 
 
