@@ -29,8 +29,6 @@ export function scenarioOf(questionId: string) {
 export const METHOD_NAME: Record<string, string> = {
   vector: "일반 RAG",
   graph_auto: "그래프 RAG",
-  graph_before: "그래프 RAG (튜닝 전)",
-  graph_tuned: "그래프 RAG (튜닝 후)",
   graph_manual: "그래프 RAG (사람이 경로 지정)",
   bm25: "낱말 검색",
   rrf: "낱말+뜻 검색",
