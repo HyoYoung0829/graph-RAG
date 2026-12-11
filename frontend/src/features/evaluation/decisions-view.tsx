@@ -98,7 +98,7 @@ export function DecisionsSection({ finalComparison }: { finalComparison: ReactNo
         </p>
       </div>
       {stages.length > 0 && (
-        <FilterSelect label="항목" allLabel="마지막 비교와 최종 테스트" value={selectedStage} options={stages.map((stage) => ({ value: stage, label: stage }))} onChange={(value) => setSelectedStage(value ?? undefined)} className="max-w-full" />
+        <FilterSelect label="항목" allLabel="최종 비교: 일반 RAG와 그래프 RAG" value={selectedStage} options={stages.map((stage) => ({ value: stage, label: stage }))} onChange={(value) => setSelectedStage(value ?? undefined)} className="max-w-full" />
       )}
       {selectedStage ? <div className="space-y-4">
         {list.filter((d) => d.stage === selectedStage).map((d) => (
